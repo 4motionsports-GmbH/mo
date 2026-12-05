@@ -688,10 +688,14 @@ lawyer ready to send, the Shopify steps and the frontend prompt: [`WELCOME_VOUCH
       (`openssl rand -hex 32`, one value each), then redeploy. Effect: you log in to the admin once more; customer
       sign-ins in progress start over. If the admin secret was empty, tell C.
    3. **Open — M: if `UNSUBSCRIBE_SECRET` is empty, do NOT set it yet.** Every unsubscribe link in mails already sent
-      is signed with the current value and never expires; a new value would break them all. Tell C: C first changes
-      the code so that the links already sent keep working; then you set the variable.
-   4. **Open — C (after 1–3): remove the three fallbacks.** Not before: removing one while its variable is empty stops
-      all sending or the admin login.
+      is signed with the current value and never expires; a new value would break them all — and with them the
+      deletion links and the countdown pictures in those mails. Tell C: C first changes the code so that the
+      unsubscribe links already sent keep working, and we decide what happens to the old deletion links and countdown
+      pictures; then you set the variable.
+   4. **Open — C (after 1–3): remove the fallbacks of the three variables.** Not before: removing one while its
+      variable is empty stops every marketing send (no unsubscribe link can be built), the admin login or the
+      customer sign-in. What step 3 added stays for good: the old value remains a verify-only key under a name of its
+      own and is never used for signing.
    5. **Open — M: Dev Dashboard.** Which organisation owns the app, and is the store in the same one? From 1 January
       2027 Shopify requires an IP allow-list for custom apps installed on stores outside the owning organisation, and
       Mo runs on Vercel without fixed addresses. The client-credentials grant works only inside one organisation, so

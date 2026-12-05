@@ -2,7 +2,7 @@
 
 **Status:** plan for discussion, version 0.3, 5 December 2026. Nothing in this document is decided or built. It describes what exists in this repository, what a product for many Shopify shops could be, how it would be built from scratch, and what it could earn. Chapter 12 lists the decisions that are yours.
 
-**How to read it:** chapter 1 is the whole plan on one page. Chapters 2–3 look back (what we built, what we learned), 4–6 define the product, 7 is the architecture, 8–9 the money and the route to customers, 10–13 the roadmap, risks, decisions and the questions for the two prospects.
+**How to read it:** chapter 1 is the whole plan on one page. Chapters 2–3 look back (what we built, what we learned), 4 is the market, 5–6 define the product, 7 is the architecture, 8–9 the money and the route to customers, 10–13 the roadmap, risks, decisions and the questions for the two prospects.
 
 **How far to trust it:** facts about the current system were read from this repository and its documents. Market figures, competitor prices and Shopify platform rules come from web-search extracts of 4 and 5 December 2026 — the pages themselves could not be opened, so treat them as planning values (Appendix A). Costs are a model, not measurements (Appendix B). Legal points are summaries, not advice. Version 0.2 was reviewed by five independent critics; this version contains their corrections (Appendix A).
 
@@ -14,7 +14,7 @@
 | Prospects, pilots | The two shops that have asked about the product; "pilots" once they have signed |
 | Advisor | The AI consultant on the storefront |
 | Brain | Everything the advisor knows and how it should behave. Today: the prompt, the team instructions, the product rules and the answer queue |
-| Desk | The screen where a person approves each proposed mail. Today's two screens "Eingang" and "Prüftisch" in one |
+| Desk | The screen where a person approves each proposed mail. Today's screen "Eingang" and the review desk ("Prüftisch") inside the screen "Kampagnen", in one |
 | Play | A reusable recipe for outreach: what happened, who is addressed, what the mail should say, through which channel |
 | Vertical pack | The knowledge of one industry (fitness, bikes, furniture …) as data |
 | Customer X-ray | The free first analysis of a shop's own orders |
@@ -56,9 +56,9 @@
 
 **What it would cost and earn.** The estimated cost of goods is between about a sixth and just under half of the price, depending on how fully a shop uses its allowances. That range rests on an advisor conversation costing €0.06–0.10 — a model, not a measurement, and one that assumes a redesigned prompt; the present design costs about twice the planning value. A Grow shop must gain about €1,500 of extra revenue a month to earn its fee back, which is realistic from about €1M revenue. Three scenarios for month 36: 60, 180 or 450 paying shops — €0.2M, €1.0M or €3.2M of annual recurring revenue; the counts are the research's assumptions for a team of two to four people. Shopify takes a 2.9 % processing fee from the first euro, and a further 15 % once lifetime revenue has passed US$1M. In no scenario does the product pay for its own build in the first 12–18 months.
 
-**How we would build it.** From scratch, as a new public Shopify app: multi-tenant from the first table with row-level security, one modular monolith with a web and a worker process on Postgres, the widget as a theme app extension, the prompt in four layers (platform core, vertical pack, the merchant's Brain, session), settings and legal approvals as audited data. The tested rule cores are ported; everything around them is rewritten. Five phases. If Phase 0 starts in January 2027, the targets are: decisions and foundations until mid-February; the advisor live at both pilots around June 2027; customers, Desk and Proof at the pilots by September–October 2027; the public launch between January and March 2028; widening after that. The dates assume that 70 % of the working time goes into the build, and they are re-dated at the first review milestone.
+**How we would build it.** From scratch, as a new public Shopify app: multi-tenant from the first table with row-level security, one modular monolith with a web and a worker process on Postgres, the widget as a theme app extension, the prompt in four layers (platform core, vertical pack, the merchant's Brain, session), settings and legal approvals as audited data. The tested rule cores are ported; everything around them is rewritten. Five phases. If Phase 0 starts in January 2027, the targets are: decisions and foundations until mid-February; the advisor live at both pilots between mid-May and mid-June 2027; customers, Desk and Proof at the pilots between late August and mid-October 2027; the public launch between January and March 2028; widening after that. The dates assume that 70 % of the working time goes into the build, and they are re-dated at the first review milestone.
 
-**What this route costs.** Two systems run side by side for a year or more; the reference shop stays on the current one until each part can move. The first pilot goes live five to six months after the start. The conservative scenario can be carried by one person; the base scenario cannot.
+**What this route costs.** Two systems run side by side for a year or more; the reference shop stays on the current one until each part can move. The first pilot goes live about five months after the start. The conservative scenario can be carried by one person; the base scenario cannot.
 
 **What must be settled first.**
 
@@ -70,11 +70,11 @@
 
 Chapter 9.1 turns this into eight actions for the next 30 days.
 
-**One thing to check now, whatever is decided:** whether three signing secrets of the current system are each set to their own value in the hosting configuration. Looking takes minutes; it is item 34 of [`ROLLOUT_TODO.md`](./ROLLOUT_TODO.md), and chapter 12 gives the safe order of the change.
+**Two things to check now, whatever is decided:** whether three signing secrets of the current system are each set to their own value in the hosting configuration, and which Shopify organisation owns today's app and the store — a Shopify rule that starts on 1 January 2027 may apply. Looking takes minutes; both are item 34 of [`ROLLOUT_TODO.md`](./ROLLOUT_TODO.md), and chapter 12 gives the safe order of the change.
 
 ## 2. What we have built
 
-One deployment for one shop: Next.js on Vercel (Frankfurt), Neon Postgres, TypeScript around dependency-free tested cores. This chapter is a snapshot of 4 December 2026 and is not maintained. Its status words follow [`ROLLOUT_TODO.md`](./ROLLOUT_TODO.md) as last updated on 26 November 2026; that file stays the only owner of live status.
+One deployment for one shop: Next.js on Vercel (Frankfurt), Neon Postgres, TypeScript around dependency-free tested cores. This chapter is a snapshot of 4 December 2026 and is not maintained. Its status words follow [`ROLLOUT_TODO.md`](./ROLLOUT_TODO.md) as it stood on 26 November 2026 — the entry of 5 December only adds item 34 (chapter 12); that file stays the only owner of live status.
 
 | What | Count |
 | --- | --- |
@@ -100,7 +100,7 @@ How it works today: [`frontend/API_CONTRACT.md`](./frontend/API_CONTRACT.md) · 
 | Capability | Status |
 | --- | --- |
 | Streaming consultation with up to six tool steps per turn; server-opened greeting; page-change notes | Live |
-| Silent need profile during the conversation (level, focus, space, budget, housing, noise …) → one of ten advice modes | Live |
+| Silent need profile during the conversation (level, focus, space, budget, housing, noise …) → one of nine personas, or "not yet determined" | Live |
 | Catalog knowledge: daily sync plus webhooks, need-oriented product documents, vector retrieval, variant-exact recommendations | Live |
 | Guards: sold-out products are never recommended or carted; cards only from tool calls; no silent variant swap; product rules (pairs, quantity steps, floor coverage) | Live |
 | Selling actions: product card, comparison, server-built cart link, combined checkout, contact hand-over, conversation summary by e-mail | Live |
@@ -115,7 +115,7 @@ How it works today: [`frontend/API_CONTRACT.md`](./frontend/API_CONTRACT.md) · 
 
 How it works today: [`frontend/README.md`](./frontend/README.md) · [`CUSTOMER_ACCOUNT.md`](./CUSTOMER_ACCOUNT.md).
 
-Launcher and panel (docked sidebar, modal, full-screen mobile), safe Markdown, local history, nudges, deep links, product-page button, product Q&A tab with structured data, capture form with served consent copy, sign-in through Shopify customer accounts and recognition of shop logins through a signed proxy, account drawer (history, PDF summary, data export, erase everything), telemetry with 35 event names, the attribution stamp on the cart. All live. Weak spots: manual deployment, no version signal, hooks into one theme, accessibility gaps, 19 known bugs.
+Launcher and panel (docked sidebar, modal, full-screen mobile), safe Markdown, local history, nudges, deep links, product-page button, product Q&A tab with structured data, capture form with served consent copy, sign-in through Shopify customer accounts and recognition of shop logins through a signed proxy, account drawer (history, PDF summary, data export, erase everything), telemetry with 35 event names, the attribution stamp on the cart. All live. Weak spots: manual deployment, no version signal, hooks into one theme, accessibility gaps, 14 open known bugs (of 19 listed).
 
 ### 2.3 Customer platform
 
@@ -135,7 +135,7 @@ How it works today: [`CUSTOMERS.md`](./CUSTOMERS.md) · [`REPURCHASE_ANALYSIS.md
 
 How it works today: [`CONSENT_FLOW.md`](./CONSENT_FLOW.md) · [`DATA_RETENTION.md`](./DATA_RETENTION.md) · [`ANWALTSDOSSIER.md`](./ANWALTSDOSSIER.md).
 
-One marketing consent per person shared with Shopify in both directions, resolved by a pure function and logged as events; versioned consent texts served by the backend and echoed byte for byte; double opt-in; suppression list; one-click unsubscribe; objections to profiling and to postal advertising; a fail-closed gate chain in front of every send; one deletion function with tombstones and a test that parses every migration; export and deletion in the customer's own account; 18 retention windows where 0 means "off", never "delete everything"; a lawyer dossier with data inventory and 51 tracked questions. Live, except the Shopify side of deletion (gated). Weak spots: the client's own basics (processor register, impact assessment, privacy policy) are open; approvals are environment switches; single opt-in is allowed in production while the lawyer's written confirmation is open; consents given in the shop carry no evidence of the text shown; `shop/redact` only raises an alert (a deliberate choice for one tenant).
+One marketing consent per person shared with Shopify in both directions, resolved by a pure function and logged as events; versioned consent texts served by the backend and echoed byte for byte; double opt-in; suppression list; one-click unsubscribe; objections to profiling and to postal advertising; a fail-closed gate chain in front of every send; one deletion function with tombstones and a test that parses every migration; export and deletion in the customer's own account; 17 retention windows where 0 means "off", never "delete everything"; a lawyer dossier with data inventory and 51 tracked questions. Live, except the Shopify side of deletion (gated). Weak spots: the client's own basics (processor register, impact assessment, privacy policy) are open; approvals are environment switches; single opt-in is allowed in production while the lawyer's written confirmation is open; consents given in the shop carry no evidence of the text shown; `shop/redact` only raises an alert (a deliberate choice for one tenant).
 
 ### 2.5 Campaigns, mail, offers, letters — a third of the repository
 
@@ -167,7 +167,7 @@ How it works today: [`ORDER_ATTRIBUTION.md`](./ORDER_ATTRIBUTION.md) · [`IMPROV
 
 | Capability | Status |
 | --- | --- |
-| Attribution ledger: token → cart attribute → order webhooks → three named tiers; 30-day window from the last consultation; refunds; unresolved markers counted | Live; a test order through the chat's own checkout link has not yet confirmed that the marker arrives |
+| Attribution ledger: token → cart attribute → order webhooks → three named attribution tiers; 30-day window from the last consultation; refunds; unresolved markers counted | Live; a test order through the chat's own checkout link has not yet confirmed that the marker arrives |
 | KPI screen with about 100 figures in seven groups, period comparison, release annotations | Live |
 | Business snapshot: one versioned, PII-free structure with stable keys for all AI analysis | Live |
 | Conversation analysis (category, quality), insights roll-up | Live, on demand — about 36 % of conversations analysed |
@@ -180,11 +180,11 @@ How it works today: [`ORDER_ATTRIBUTION.md`](./ORDER_ATTRIBUTION.md) · [`IMPROV
 
 How it works today: [`CONFIGURATOR.md`](./CONFIGURATOR.md) · [`GIFT_VOUCHERS.md`](./GIFT_VOUCHERS.md) · [`WELCOME_VOUCHER_TODO.md`](./WELCOME_VOUCHER_TODO.md).
 
-The Home-Gym-Konfigurator (a guided planning page with a media cooperation), gift vouchers with a designer and printed cards (built, not switched on), showroom suggestions, ten fitness personas, euro thresholds for a high-ticket, low-frequency shop. These are the raw material for the guided-selling builder and the fitness pack — not for the platform core.
+The Home-Gym-Konfigurator (a guided planning page with a media cooperation), gift vouchers with a designer and printed cards (built, not switched on), showroom suggestions, nine fitness personas, euro thresholds for a high-ticket, low-frequency shop. These are the raw material for the guided-selling builder and the fitness pack — not for the platform core.
 
 ## 3. What we learned — the part worth more than the code
 
-The code will be rewritten. What must survive are the rules, each paid for by an incident, a rehearsal that failed, a lawyer's question or a wrong number on a screen. The codebase review collected well over a hundred (the full lists are in the archived reports, Appendix A); these twelve principles carry most of them, and each becomes a structural property of the new system rather than a convention.
+The code will be rewritten. What must survive are the rules, each paid for by an incident, a rehearsal that failed, a lawyer's question or a wrong number on a screen. The codebase review collected well over a hundred (the full lists are in the ten reports on the code and documents, which are not in the repository — see Appendix A); these twelve principles carry most of them, and each becomes a structural property of the new system rather than a convention.
 
 | # | Principle | Where it came from | What it becomes |
 | --- | --- | --- | --- |
@@ -194,11 +194,11 @@ The code will be rewritten. What must survive are the rules, each paid for by an
 | 4 | **Exactly-once is designed.** | A rehearsal against a mock mail provider that loses answers showed that a rate-limited retry would send a second mail (found on 11 November 2026, before the first large send) | Atomic claims, an idempotency key that belongs to recipient and content and never changes on retry, the order row before print submission, an approval fingerprint that returns a changed mail to review — and a fault-injecting fake provider in the test suite |
 | 5 | **Webhooks are a hint, the reconcile is the truth.** | All 13 subscriptions vanished for six days in October 2026; nobody noticed, and the attribution of orders that carried the cart marker in those days is still missing | Subscriptions declared with the app and checked on a schedule, a nightly reconcile that also re-runs attribution, a silence alarm per shop that reaches a person, monotonic stage ladders for out-of-order events, health on the home screen |
 | 6 | **Measure the shop, do not assume it.** | The first lifecycle design assumed that bigger purchases mean longer waits; 28,541 orders showed the opposite (median repurchase after 88 / 81 / 68 days across the three value tiers) and that returning buyers add accessories mostly in days 7–30 | Thresholds from the shop's own order history, computed at onboarding and shown to the merchant |
-| 7 | **Honest numbers keep the owner's trust.** | Attribution anchored at the first chat lost returning customers; two sources could count one order twice | Tiers named for what they are, unattributable orders counted, one ledger instead of several approximations, minimum bases, "a KPI changes meaning with a release" as data |
+| 7 | **Honest numbers keep the owner's trust.** | Attribution anchored at the first chat lost returning customers; two sources could count one order twice | Attribution tiers named for what they are, unattributable orders counted, one ledger instead of several approximations, minimum bases, "a KPI changes meaning with a release" as data |
 | 8 | **People approve what reaches a customer — so approval must take seconds.** | About 200 mails per operator-day is the only throughput figure so far, and it is an estimate | The Desk: verdict before detail, precomputed checks, one-key fixes; a different guarantee (one reviewed, frozen content) for bulk |
 | 9 | **Mandatory elements live outside editable text.** | Gmail clips at 102 KB and hides the unsubscribe link; "Hallo ," for 1,481 recipients without a first name; a web-font link counted as a click | Deterministic blocks, a closed block vocabulary, size budget, lints, inert previews in the admin |
 | 10 | **A client you cannot deploy needs a contract.** | The widget lived in a theme we did not control | Additive-only protocol, capability negotiation, version signal — and, now, a theme app extension we do deploy |
-| 11 | **Stable prompts, metered calls.** | Cache misses from byte changes. On 24 November 2026, in Black Week, the provider account's monthly spend limit was reached: the limit is account-wide, so every AI call was refused — visibly the mail designer in the admin, by the same rule the storefront chat. No alarm existed; the operator noticed through the failing tool and raised the limit by hand | Snapshot-pinned prompt layers; cost per call site; separate provider accounts or workspaces for storefront and back office; budgets per shop; an alarm on the first refused call and on the spend rate |
+| 11 | **Stable prompts, metered calls.** | Cache misses from byte changes. On 24 November 2026, in Black Week, the provider account's monthly spend limit was reached: the limit is account-wide, so every AI call was refused — visibly the mail designer in the admin, by the same rule the storefront chat. The provider's notice mail was not acted on and the system had no alarm of its own; the owner noticed through the failing tool, and the limit was raised by hand | Snapshot-pinned prompt layers; cost per call site; separate provider accounts or workspaces for storefront and back office; budgets per shop; an alarm on the first refused call and on the spend rate |
 | 12 | **Configuration by redeploy does not scale past one customer.** | Legal approvals as environment switches; every sender domain a dashboard visit plus a redeploy; migrations by hand | Settings, attestations and flags as audited data; wizards for domains; automatic migrations |
 
 Smaller rules that are easy to lose and expensive to relearn:
@@ -233,7 +233,7 @@ What hurt, and therefore shapes chapter 7:
 | Catalog and vectors as two JSON blobs (about 35 MB together) searched in memory; no hybrid search; no test set | Postgres with full-text and vectors; evaluation set per shop |
 | One 1,502-line prompt in two languages, a third of it fitness, a third the merchant | Four layers: core, vertical pack, merchant Brain, session |
 | Everything heavy inside 300-second scheduled functions; analyses that stop when the browser tab closes | A worker with a transactional queue |
-| Widget copied by hand into one theme; no version; no tests left | Theme app extension, protocol version, contract tests |
+| Widget copied by hand into one theme; no version; no committed tests | Theme app extension, protocol version, contract tests |
 | Rate limits keyed by a header the client sends; no spend cap | Server-issued session tokens; budgets |
 | Every outage so far was found by a person, late — the webhook gap after six days, the spend limit through a failing tool, the stopped send by the owner | Alarms that reach a person from the first pilot; a capacity register of every vendor limit |
 | The builder cannot reach the real shop, mail provider or database, so the first production use is the test | An integration environment (development store, mail sandbox, staging database) that the builder and CI can reach |
@@ -271,7 +271,7 @@ Confidence note for this chapter: every figure is a market figure from web-searc
 
 A shop with 50,000 sessions and 1,000 conversations a month pays an estimated $240–1,200 for chat alone, depending on the vendor — a fivefold spread that shows the market has not settled on a meter.
 
-The four things this product combines, against the three nearest alternatives, as found on 4–5 December 2026:
+Four of the things this product combines, against the three nearest alternatives, as found on 4–5 December 2026:
 
 | | Shopify (free) | Klaviyo | Qualimero | This product |
 | --- | --- | --- | --- | --- |
@@ -307,7 +307,7 @@ The reference system does most of this for one shop. Live are the advisor, the c
 | EU-27 and Switzerland, all verticals above €100k | — | ≈ €242M | extrapolated |
 | Worldwide above €100k | — | ≈ €1.4B | extrapolated |
 
-Reading: the first target market is real but small, and the ideal customers inside it are a third of it. So the product must be vertical-neutral from the first day, and sell to all DACH verticals above roughly €500k revenue — about 7,200 merchants, large enough to pay €300–1,000 a month and too small to staff a CRM team — once two or three references exist. The values in the third column assume that every merchant buys; they show the order of magnitude, nothing more.
+Reading: the first target market is real but small, and the ideal customers inside it are a third of it. So the product must be vertical-neutral from the first day, and sell to all DACH verticals between roughly €500k and €10M revenue — about 7,200 merchants, large enough to pay €300–1,000 a month and too small to staff a CRM team — once two or three references exist. The values in the third column assume that every merchant buys; they show the order of magnitude, nothing more.
 
 Two sobering figures, both modelled by tracker services rather than measured: only about 1.8 % of Shopify stores show detectable app spending above $100 a month, and the top 1 % of apps take an estimated 72 % of app revenue. App Store discovery will not carry this product; references and agencies will.
 
@@ -357,7 +357,7 @@ Seven modules. The first three are the entry product; the next three are what ma
 | **Advisor** | Berater | The storefront consultant: asks about needs, recommends real products with real prices, compares, builds the cart, remembers returning customers, hands over to a human. Guided-selling flows for the shop's hero categories | Chat core, widget, Konfigurator |
 | **Brain** | Beratungswissen | Everything the advisor knows and how it should behave: catalog understanding, policies, tone, advice rules, answers mined from real questions. Versioned, testable, published with one click | The prompt, the team instructions, the product rules and the answer queue (today's screen "Wissen") |
 | **Customers** | Kunden | Every Shopify customer with orders, conversations, mails, measured lifecycle stage and an AI-written profile. Segments from facts, not guesses | Customer platform |
-| **Desk** | Eingang | One screen for the daily decisions: the system proposes individual actions (a personal mail, later a letter or a voucher), each as a finished draft with its reason and checks; the operator approves, edits or skips | Today's two screens in one: the Eingang (what needs a decision) and the Prüftisch (the review of each draft) |
+| **Desk** | Eingang | One screen for the daily decisions: the system proposes individual actions (a personal mail, later a letter or a voucher), each as a finished draft with its reason and checks; the operator approves, edits or skips | Today's Eingang (what needs a decision) and the Prüftisch of the Kampagnen screen (the review of each draft), in one |
 | **Campaigns** | Kampagnen | Audiences from customer facts; one personal AI mail per recipient; single-use offers; routes to the merchant's own e-mail tool for bulk mail | Campaign subsystem |
 | **Proof** | Wirkung | What the product earned and what it cost: the attribution ledger with named attribution tiers, control-group results where they exist, AI and postage cost, a monthly report, and suggestions for what to improve | Attribution, KPIs, Verbesserung, Komplettanalyse |
 | **Trust** | Recht & Sicherheit | One consent ledger shared with Shopify, double opt-in, deletion and export, retention, AI disclosure, audit log, roles, the data-processing paperwork | Consent, erasure, retention |
@@ -425,7 +425,7 @@ A vertical pack is data, not code: need taxonomies and the questions a good sale
 Chapter 6 is the full list, capability by capability. In short:
 
 - **Pilot versions (Phases 1–2):** the Advisor with cards, cart and hand-over, memory from Phase 2 · the Brain with draft, editor and versions; interview and rehearsal as experiments · Customers with mirror, order ledger, measured lifecycle, profiles and the X-ray · the Desk with three plays, our own sending and double opt-in · Proof with ledger, cost, control groups and the monthly report · Trust with the consent record, write-back, deletion, export and audit log · onboarding done with us, billing as far as Shopify's review requires.
-- **Public launch (Phase 3):** the remaining plays and campaigns for audiences · the Klaviyo route · the guided-selling builder (the generalised Konfigurator) · the answer queue (today's "Wissen") with publishing to product pages · the improvement loop with measured effects · order status in chat · a second market and currency · self-service onboarding · accounts for agencies with a view across shops.
+- **Public launch (Phase 3):** the remaining plays and campaigns for audiences · the Klaviyo route · the guided-selling builder (the generalised Konfigurator) · the answer queue (today's "Wissen") with publishing to product pages · the improvement loop with measured effects · order status in chat · a second market and currency · self-service onboarding · accounts for agencies with a view across shops, if decision D18 goes that way.
 - **Later (Phase 4 and after):** letters and postcards · inbound mail with reply drafts · voice · personal Sets and AI images per recipient · the agentic template designer · the Brain published to agent channels, if Shopify offers a way · sampled autopilot for proven plays · a staff view in Shopify POS · cross-shop benchmarks · WhatsApp as an advisor channel · a Shopware connector.
 - **Not building:** a helpdesk or ticket system · a newsletter editor that competes with Klaviyo · SMS, pop-ups, loyalty, reviews · revenue-share pricing on "influenced" revenue · sending without any human approval in year one · shops under €100k revenue as a target.
 
@@ -446,7 +446,7 @@ The bulk newsletter engine ("Rundmail") is the one deliberate omission although 
 | | Page context, nudges, deep links | Keep | 1–2 | |
 | | Order status in chat | Keep | 3 | Needs the customer-data approval of review gate 2; Shopify's own assistant covers the basic case |
 | | Memory for returning customers | Keep | 2 | With the customer platform; only for a proven identity with consent |
-| | Voice | Later | 4 | In use at the reference shop: decide with the client before its widget moves (chapter 10) |
+| | Voice | Later | 4 | Live at the reference shop: decide with the client before its widget moves (chapter 10) |
 | | Showroom suggestion | Generalise | 4 | Shopify locations; same note as voice |
 | Widget | Shell, streaming, history, cards | Redesign | 1 | Theme app extension, Shadow DOM, accessibility |
 | | Shared secret and origin check | Drop | — | Replaced by the signed bootstrap token |
@@ -464,7 +464,7 @@ The bulk newsletter engine ("Rundmail") is the one deliberate omission although 
 | | Consent write-back to Shopify | Keep | 2 | After the check of what already reacts to a new subscriber (chapter 5.5) |
 | | — | New | 2 | Import of consent evidence from the shop's e-mail tool |
 | | Legal switches in the environment | Redesign | 1 | Dated attestations |
-| | Deletion with tombstones, export, retention | Keep | 2 | Offboarding of a whole shop already in Phase 1 |
+| | Deletion with tombstones, export, retention | Keep | 1–2 | Phase 1: the two customer compliance webhooks are answered for everything a pilot shop holds about a person by then — conversations, the capture-form address, the consent record — and a whole shop is offboarded. Phase 2: tombstones, the customer mirror and the Shopify side, retention |
 | | Lawyer dossier | Generalise | 2–3 | Generated legal centre per shop |
 | Outreach | Operator inbox with rule-based items (Eingang) | Generalise | 2 | Becomes the Desk and its plays; thresholds per shop; digest by e-mail; assignee |
 | | AI draft per recipient, deterministic blocks | Keep | 2 | Persona, tone and signature from the Brain |
@@ -477,7 +477,7 @@ The bulk newsletter engine ("Rundmail") is the one deliberate omission although 
 | | Block templates | Redesign | 3 | One or two brand-token designs first; the editor later |
 | | AI designer, AI hero images | Later | 4 | Costly; value not yet shown |
 | | Sender identities | Redesign | 2 | Domain wizard, one subdomain and link host per shop |
-| | — | New | 1 | Transactional mail from a platform domain: conversation summary, hand-over, double-opt-in mail |
+| | Conversation summary, hand-over mail, double-opt-in mail | Redesign | 1 | Sent from a platform domain until the shop's own sending subdomain exists (domain wizard, Phase 2) |
 | | Inbound mail with reply drafts | Later | 4 | Overlaps helpdesks; until then replies go to the merchant's own mailbox |
 | | Letters | Later | 4 | Built today, no letter sent; provider and law differ per country |
 | Proof | Attribution ledger | Generalise | 1 | Net and gross amounts with their currency; codes read from the order webhook and the reconcile |
@@ -488,13 +488,13 @@ The bulk newsletter engine ("Rundmail") is the one deliberate omission although 
 | | Answer queue (today's screen "Wissen") | Generalise | 3 | With publishing to product pages; part of the Brain |
 | | Improvement loop, team instructions | Keep | 3 | Change log as data |
 | | Management report | Generalise | 2–3 | Monthly Proof report in Phase 2; merged with the improvement loop into one "insights" area in Phase 3 |
-| | Holdout for page context (set to 0 % today) | Redesign | 1–2 | Visitor split in the loader in Phase 1; time-boxed tests, control share per play and pooled comparison in Phase 2 (chapter 7.9) |
+| | Holdout for page context (set to 0 % today) | Redesign | 1–2 | Visitor split in the loader in Phase 1; time-boxed tests and the control share per play in Phase 2. The small standing holdout of shops that opted in (D13) collects from the pilots on; a pooled result is shown only once a vertical has the minimum number of shops — not before Phase 3 (chapter 7.9) |
 | | AI cost metering | Generalise | 1 | Price frozen at write; budgets per feature |
 | Platform | One password, cookie fingerprint audit | Redesign | 1 | Shopify identity, roles, named audit log with a viewer |
 | | Settings screen | Redesign | 1 | Brand, advisor, channels, legal, rules, budget, team, plan |
 | | — | New | 1 | Install and offboarding, billing as far as the review requires, alarms, ops console as scripts plus one page |
-| | — | New | 2 | Health page per shop |
-| | — | New | 3 | Self-service onboarding, top-ups, accounts for agencies |
+| | Systemstatus and Shopify-Abgleich cards in the settings | Generalise | 2 | Health page per shop; adds sending reputation and budget |
+| | — | New | 3 | Self-service onboarding, top-ups; accounts for agencies if decision D18 goes that way |
 | Client-specific | Home-Gym-Konfigurator | Redesign | 3 | Guided-selling builder; today's page becomes its first template |
 | | Gift vouchers with printed cards | Later / separate | — | Not live yet; own legal questions and a restricted Shopify scope |
 | | Legacy 1:1 mail path, retired code scopes, first template format | Drop | — | |
@@ -565,7 +565,7 @@ Two rules that the picture hides:
 | --- | --- |
 | Token exchange for embedded apps; expiring offline tokens are mandatory for new public apps (access token 1 hour; refresh token reported as 90 days — to verify) | A token service with single-flight refresh across web and worker and a per-shop health state; never a long-lived secret in configuration |
 | Review, with separate approval for protected customer data (level 1: order data without identity; level 2: name, e-mail, phone, address, each requested separately) and for `read_all_orders` (default window 60 days) | Search extracts say these requests are assessed together with the app review, not on a clock of their own. Week 1: fill in the forms and ask Partner Support in writing when they are assessed and how fields are added later. Plan two review gates (chapter 10). Without the full order history the X-ray can summarise 60 days but cannot show repurchase curves |
-| Mandatory compliance webhooks: `customers/data_request`, `customers/redact`, `shop/redact` (sent 48 hours after uninstall, to be completed within 30 days); declared in the app configuration | Subscriptions declared in the app configuration cannot be lost per shop the way the script-created ones were in October — but a deploy from an outdated configuration file can still remove them. The file lives in the repository, only the pipeline deploys it, a scheduled check compares declared and actual subscriptions per shop and repairs them, and the silence alarm stays. `app/uninstalled` stops all jobs and sends at once (today: missing). `shop/redact` starts the offboarding in 7.10 (today: alert only) |
+| Mandatory compliance webhooks: `customers/data_request`, `customers/redact`, `shop/redact` (sent 48 hours after uninstall, to be completed within 30 days); declared in the app configuration | Subscriptions declared in the app configuration cannot be lost per shop the way the script-created ones were in October — but a deploy from an outdated configuration file can still remove them. The file lives in the repository, only the pipeline deploys it, a scheduled check compares declared and actual subscriptions per shop and repairs them, and the silence alarm stays. `app/uninstalled` stops all jobs and sends at once and starts the offboarding in 7.10 (today: missing). `shop/redact` starts the 30-day purge deadline (today: alert only) |
 | Embedded admin with current App Bridge, no third-party cookies; thin shells are rejected | The admin is built embedded-first (7.11) |
 | Network-access declaration for apps on the storefront (deploys rejected without it from 8 December 2026); script tags stop loading 1 March 2027 | The widget ships as a theme app extension; the hosts it talks to are declared |
 | An IP allow-list is mandatory for public apps since November 2026: fixed addresses, or the hosting provider's network numbers for serverless platforms | The worker gets fixed egress addresses; the web process is allow-listed by provider network and country. One more reason to keep Shopify API calls in the worker |
@@ -577,8 +577,8 @@ Two rules that the picture hides:
 | Phase | Scopes | For |
 | --- | --- | --- |
 | 1 | Read products, inventory, content and policies; read orders (order data only); app proxy; pixel (`write_pixels`, `read_customer_events`) | Catalog, Brain draft, attribution ledger, bootstrap, consent-aware events |
-| 2 | Read and write customers; write discounts; `read_all_orders`; read fulfilments | Customer mirror, consent write-back, single-use offers, X-ray, the set-up-help play |
-| 3 | Write products (only if published answers in app-owned metafields need it — to verify); markets and translations | Published answers on product pages, further markets |
+| 2 | Read and write customers; write discounts; `read_all_orders` | Customer mirror, consent write-back, single-use offers, X-ray |
+| 3 | Write products (only if published answers in app-owned metafields need it — to verify); markets and translations; read fulfilments | Published answers on product pages, further markets, the set-up-help play, order status in chat |
 | Optional | Write products and publications | Personal Sets — intrusive, therefore an optional module |
 
 **Surfaces**
@@ -607,14 +607,14 @@ Two rules that the picture hides:
 - **Delivery:** a loader of a few kilobytes in the app embed; the panel is loaded on first interaction. Shopify suggests at most 10 KB of compressed script per extension schema; today's widget is about 96 KB. The loader ships with the extension (all shops at once); the panel loads from our host, so a new version can go to a few shops first.
 - **Isolation:** Shadow DOM, so chat, cards and consent work in any theme. Two things stay theme-specific: opening the cart drawer and refreshing the cart count go through small adapters per theme family, with the cart page as fallback. Colours and fonts come from the theme's computed styles and can be overridden in the admin.
 - **Authentication:** the loader asks the App Proxy for a bootstrap; our server verifies Shopify's signature and returns a token valid for minutes that names shop, session and — when Shopify vouches for it — the customer. The chat then streams directly from our API. No secret ever sits in a theme. Community reports say the proxy's customer id is sometimes empty with new customer accounts; the proof-strength model of today ("token beats shop claim", one-time codes, never a session id from a URL) stays for that reason.
-- **Abuse and metering:** the proxy signature proves that a request came through Shopify, not that a person sent it — any script can call the shop's own URL. Bootstrap tokens are therefore rate-limited by the client address Shopify forwards (to confirm in the spike) and by network; each session has a cap on turns and tokens; unusual patterns get a challenge or a block. A conversation counts against the merchant's allowance only when a shopper sent a message and got an answer, and never when it is test traffic or flagged as automated. The merchant and we are warned before a shop's daily safety cap; at the cap the advisor answers in a reduced mode instead of switching off.
+- **Abuse and metering:** the proxy signature proves that a request came through Shopify, not that a person sent it — any script can call the shop's own URL. Bootstrap tokens are therefore rate-limited by the client address Shopify forwards (to confirm in the spike) and by network; each session has a cap on turns and tokens; unusual patterns get a challenge or a block. A conversation counts against the merchant's allowance only when a shopper sent a message and got an answer, and never when it is test traffic or flagged as automated. The merchant and we are warned before a shop's daily safety cap; at the cap the advisor pauses and the widget shows the contact form, as at 120 % of the allowance (chapter 8.1) — the quality of an answer is not reduced.
 - **Protocol:** versioned, additive-only, with capability negotiation (`features[]`) and a version signal in every request — the lesson of supporting a widget we could not deploy. From now on we can deploy it; behaviour changes still roll out per shop through flags in the bootstrap response.
 - **Accessibility:** focus trap, live regions, keyboard operation, contrast — WCAG 2.1 AA. The German accessibility law (BFSG) applies to online shops since June 2025 (micro-enterprises are exempt); a widget that leads to a purchase is at risk, and the first warning letters are reported.
 - **Consent:** telemetry and the cart stamp follow Shopify's Customer Privacy API. Today's telemetry is not consent-gated — an open legal question that must not be inherited.
 - **Never break the shop:** every failure of our service leaves the storefront untouched; the loader has a kill switch per shop.
 - **Test mode from the first day:** a merchant (and we) can use the advisor, flows and offers on the live theme with traffic flagged as test and excluded from every figure. The reference system has no such flag; test traces before a launch had to be removed with a dedicated deletion script.
 - **Looks are settings:** six feedback rounds in ten days on the Konfigurator were almost entirely visual. Colours, seals, images and texts are merchant-editable, never code.
-- **Tests:** a contract mock plus headless-browser checks in CI. The earlier suite of 242 checks was lost; it is rebuilt as part of the definition of done.
+- **Tests:** a contract mock plus headless-browser checks in CI. The earlier suite of 242 checks was never committed to a repository; it is rebuilt as part of the definition of done.
 
 ### 7.6 The AI layer
 
@@ -662,9 +662,9 @@ Alternative: a hosted durable-workflow service. Less to operate, but another pro
 
 ### 7.8 Messaging
 
-- **Routes.** *Platform sending* delivers every personal mail and every transactional mail (double opt-in, sign-in codes, summaries, hand-over to the merchant's team) from the merchant's own authenticated subdomain. The *Klaviyo route* carries segments, events and profile properties to the merchant's Klaviyo, whose flows send. Personal mails are not sent through Klaviyo in the first versions: the Desk's guarantees (exactly-once, mandatory blocks, codes minted at send) would not hold there.
+- **Routes.** *Platform sending* delivers every personal mail from the merchant's own authenticated subdomain. Transactional mail (double opt-in, sign-in codes, summaries, hand-over to the merchant's team) goes out from a platform domain in Phase 1 and from the merchant's subdomain once it has been set up (Phase 2). The *Klaviyo route* carries segments, events and profile properties to the merchant's Klaviyo, whose flows send. Personal mails are not sent through Klaviyo in the first versions: the Desk's guarantees (exactly-once, mandatory blocks, codes minted at send) would not hold there.
 - **Consent evidence import.** In a shop that already uses an e-mail tool, the proof of double opt-in lives in that tool. At onboarding we read method, timestamp and opt-in status from Shopify and from the merchant's e-mail tool; the jurisdiction policy says which imported evidence counts, and the merchant attests it. Unsubscribes travel both ways between our system, Shopify and the e-mail tool. Without this step the closed defaults would block most of a new shop's list.
-- **Domain onboarding as a wizard:** create the domain through the provider's API; show the records for signing, return path and DMARC; detect a return-path host that another tool already uses; let the merchant choose between a subdomain and the main domain and say what each means for reputation; poll, send a test mail, display the authentication result. Today this is dashboard + DNS + environment variable + redeploy. For the merchant the target is 20–30 minutes at the DNS host plus waiting.
+- **Domain onboarding as a wizard:** create the domain through the provider's API; show the records for signing, return path and DMARC; detect a return-path host that another tool already uses; propose a sending subdomain and say why the main domain is not offered; poll, send a test mail, display the authentication result. Today this is dashboard + DNS + environment variable + redeploy. For the merchant the target is 20–30 minutes at the DNS host plus waiting.
 - **Replies.** Personal mails invite an answer. In Phase 2 the reply address is the merchant's own mailbox, so the Desk does not see replies; inbound handling with reply drafts comes later (chapter 6).
 - **Reputation isolation:** marketing mail only from the merchant's own subdomain with DMARC; tracking links and images served from that subdomain too; transactional and marketing mail on separate provider accounts or sub-accounts; one send queue per provider account with a fair share per shop. A subdomain separates domain reputation, not the provider account — so pause rules matter. At the volumes of small shops they use counts, not rates (for example two complaints or five hard bounces in 30 days), plus the unsubscribe rate, complaint feeds where a mailbox provider offers them and postmaster data where volume allows. One named person owns the runbook for a provider warning or suspension.
 - **The gate chain is one function:** master approval → consent read fresh → double opt-in proof where required → suppression → frequency cap; checked at audience refresh, at draft, at approval and at send. Jurisdiction becomes a policy per shop with closed defaults.
@@ -673,7 +673,7 @@ Alternative: a hosted durable-workflow service. Less to operate, but another pro
 
 ### 7.9 Measurement
 
-- **The ledger** carries over: opaque token per session and source, cart attribute, order webhooks, three honestly named tiers, window anchored at the *last* consultation, unresolved markers counted, a monotonic refund ladder, a parser that cannot read personal data. New: discount codes are read from every order — from the webhook and again in the nightly reconcile — instead of polling the newest 100 codes; amounts are stored net and gross, each with its currency. Open from today: no test order has yet confirmed that the cart attribute survives the checkout link, and accelerated checkout buttons may not carry cart attributes at all; Phase 0 runs that test and plans a line-item fallback.
+- **The ledger** carries over: opaque token per session and source, cart attribute, order webhooks, three honestly named attribution tiers, window anchored at the *last* consultation, unresolved markers counted, a monotonic refund ladder, a parser that cannot read personal data. New: discount codes are read from every order — from the webhook and again in the nightly reconcile — instead of polling the newest 100 codes; amounts are stored net and gross, each with its currency. Open from today: no test order has yet confirmed that the cart attribute survives the checkout link, and accelerated checkout buttons may not carry cart attributes at all; Phase 0 runs that test and plans a line-item fallback.
 - **Control groups, sized honestly.** A control group (holdout) is the only way to separate "the advisor earned this" from "this customer would have bought anyway". But a small standing holdout cannot reach a verdict at the traffic of the target shops:
 
   | Holdout share | Effect to detect on the shop's conversion | Visitors needed | Months at 20,000 / 50,000 / 150,000 visits a month |
@@ -685,15 +685,15 @@ Alternative: a hosted durable-workflow service. Less to operate, but another pro
   | 50 % | +10 % | ≈ 161,000 | 8 / 3 / 1 |
   | 50 % | +20 % | ≈ 42,000 | 2 / 1 / under 1 |
 
-  (Base conversion 2.0 %, usual test settings: 5 % error, 80 % power. The advisor talks to a small share of visitors, so +5 % on the whole shop's conversion is already a strong effect.) The design follows from the table:
+  (Base conversion 2.0 %; at the 1.5 % used in chapter 8.4 every row needs about a third more visitors. Usual test settings: 5 % error, 80 % power. The advisor talks to a small share of visitors, so +5 % on the whole shop's conversion is already a strong effect.) The design follows from the table:
 
-  1. **Per shop, a time-boxed test instead of a standing small holdout:** a large split (20–50 %) for some weeks, when the merchant chooses to run it. Before it starts, the product shows the expected time to a verdict from the shop's own traffic.
+  1. **Per shop, a time-boxed test instead of a standing small holdout:** a large split (20–50 %) for a fixed period, when the merchant chooses to run it. By the table a +10 % effect needs three to five months at 50,000 visits a month and eight to twelve at 20,000; it is a matter of weeks only at about 150,000 visits, or for a +20 % effect from 50,000 visits. Before it starts, the product shows the expected time to a verdict from the shop's own traffic.
   2. **Across shops, a pooled comparison:** shops that opt in keep a small standing holdout (default 5 %); the pooled result per vertical is the main evidence, shown with its interval. It needs decision D13 and enough shops.
-  3. **For outreach, a holdout per play:** a share of each audience (10–50 %, larger for small audiences) is not contacted, and the comparison accumulates over months. With a 10 % holdout, telling a 3 % order rate from 4.5 % needs about 11,800 recipients; with 50 %, about 5,000.
+  3. **For outreach, a holdout per play:** a share of each audience (10–50 %, larger for small audiences) is not contacted, and the comparison accumulates slowly. With a 10 % holdout, telling a 3 % order rate from 4.5 % needs an audience of about 11,800 (about 10,600 mailed, 1,200 held out); with 50 %, about 5,000 (2,500 mailed). Even if a shop's whole mail allowance went into one play, that is about 27 and 6 months on Grow (400 mails a month), 7 and 2 months on Scale (1,500), and about nine and two years on Start (100). Per shop, a play holdout reaches a verdict within a year only on Scale, or on Grow with a 50 % holdout; for the others the pooled comparison is the route.
   4. **Otherwise the report says what it is:** association by named attribution tier, with "no verdict yet" in plain words.
 
   Stable assignment of a visitor who never opens the widget needs storage in the browser — a consent question for the lawyer. An anonymous experiment id is stamped on carts in both groups, consent permitting, and the comparison counts everyone assigned to a group, whether or not they used the advisor (intention-to-treat).
-- **A billable definition, for later:** direct and assisted tiers only, consulted lines only, net of tax, shipping and refunds, a window in which the fee is taken back when an order is refunded, a cap and a per-order export.
+- **A billable definition, for later:** direct and assisted attribution tiers only, consulted lines only, net of tax, shipping and refunds, a window in which the fee is taken back when an order is refunded, a cap and a per-order export.
 - **Metric registry:** stable keys, one snapshot structure for every AI consumer, change annotations as data (platform changelog + per-shop change log) instead of source code.
 
 ### 7.10 Privacy, security, compliance
@@ -726,7 +726,7 @@ Alternative: a hosted durable-workflow service. Less to operate, but another pro
 | Database | Managed Postgres in the EU with pgvector; row-level security | One system of record, transactional queue, vectors next to data | Dedicated database per large tenant |
 | Queue | Postgres-based | Transactional enqueue, nothing extra to run | Managed queue when volume demands |
 | AI | Provider interface over the current model family, one region policy | 7.6 | — |
-| Mail | One provider with EU region, multi-domain API, batch idempotency, inbound | All four are in use today | Second provider behind the same interface |
+| Mail | One provider with EU region, multi-domain API, batch idempotency, inbound | EU region, batch idempotency and inbound are in use today; domains are still created by hand in the provider's dashboard | Second provider behind the same interface |
 | Tests | Unit tests on cores, tests against a real database seeded with two shops (isolation, the SQL layer), contract tests for the widget, evaluation sets — run by a CI pipeline from the first commit | Today only the pure cores are tested and nothing runs automatically | — |
 | Delivery | Migrations run automatically and forward-only — add the new column first, remove the old one a release later; a staging app and store | Today: by hand before each deploy | — |
 
@@ -740,7 +740,7 @@ Alternative: a hosted durable-workflow service. Less to operate, but another pro
 
 ### 7.13 What is ported and what is rewritten
 
-**Ported, in three groups.** About 190 of the 225 pure cores do not name the client — but only about 55–70 are also free of German text, euro or Berlin constants, the client's code prefixes and fitness vocabulary. Those port unchanged, with their tests: retention options, Shopify retry, throttle and backpressure planners, the bulk-import core, statistics for effect measurement. About 115–130 port after their texts move to message catalogs and their constants become per-shop parameters; their tests assert the German texts and are rewritten with them: consent resolver, gate chains, audience specification, discount placeholder swap and mismatch detection, mail size and Outlook lints, the price-law checks. About 40 name the client and need their content extracted first.
+**Ported, in three groups.** About 185 of the 225 pure cores do not name the client — but only about 55–70 are also free of German text, euro or Berlin constants, the client's code prefixes and fitness vocabulary. Those port unchanged, with their tests: retention options, Shopify retry, throttle and backpressure planners, the bulk-import core, statistics for effect measurement. About 115–130 port after their texts move to message catalogs and their constants become per-shop parameters; their tests assert the German texts and are rewritten with them: consent resolver, gate chains, audience specification, discount placeholder swap and mismatch detection, mail size and Outlook lints, the price-law checks. About 40 name the client and need their content extracted first.
 
 **Redesigned, with the old tests as specification:** order attribution (code prefixes, the cart attribute key), the facts, signal and repurchase cores (euro thresholds measured for one shop, sums without a currency), and the erasure plan (a map of this schema's tables).
 
@@ -776,11 +776,11 @@ Every figure in this chapter is a planning value. The costs are a model, not mea
 | Desk and plays | — | 1 play (consultation follow-up) | all plays | all plays + sampled autopilot (Phase 4) | ✓ |
 | Campaigns, single-use offers, Klaviyo route | — | — | ✓ | ✓ | ✓ |
 | Guided-selling flows | — | 1 | 5 | unlimited | ✓ |
-| Proof | — | ledger; takes part in the pooled comparison | + monthly report, time-boxed tests | + improvement loop | ✓ |
+| Proof | — | ledger with the pay-back figure of 8.7; takes part in the pooled comparison | + monthly report, time-boxed tests | + improvement loop | ✓ |
 | Shops / seats | 1 / 1 | 1 / 2 | 1 / 5 | 3 / 15 | by agreement |
 | Letters (Phase 4) | — | — | add-on | add-on | ✓ |
 | Support | Docs | E-mail | E-mail, onboarding call | Priority, named contact | SLA |
-| Dedicated database; EU-only AI processing if it stays an option (D5) | — | — | — | option | ✓ |
+| Dedicated database (by agreement, set up when a tenant needs it — chapter 7.3) · EU-only AI processing (Phase 4, if D5 keeps it an option) | — | — | — | option | ✓ |
 
 Everything in the table exists at the public launch (Phase 3) unless marked; pilots get what exists in their phase. Annual payment: two months free. Trial: Grow with the advisor live, capped at 150 conversations — 14 days cannot show outreach or proof (a sending domain alone needs days), so the trial is 30 days or runs until the first approved mails have gone out (to settle with D11).
 
@@ -793,12 +793,12 @@ What the mail allowance means in working time: at 30 seconds a mail the Grow all
 | Conversation top-up | €40 per 250 (€0.16 each) | About the level of the cheapest per-conversation vendors and four to six times below per-resolution prices. At the planning cost the top-up leaves 38 % before Shopify's share and about 20 % after it, and a long consultation can cost more than €0.16 — the price is set from measured cost. Start plus three top-ups (1,050 conversations, €269) is cheaper than Grow: limit top-ups per plan |
 | Outreach top-up | €75 per 250 AI mails (€0.30 each) | Counted per approved and sent mail, not per draft |
 | Letters | cost + about 30 % (≈ €1.40 today, ≈ €1.65 from 2027) | A postage increase for 2027 is announced. Once Shopify's 15 % + 2.9 % apply, a 30 % mark-up leaves about 5 %; break-even is 22 %. Then either 45–50 %, or ask Shopify whether postage may be passed through outside its billing |
-| Einarbeitung done with you | €990 once | Brain set-up, rehearsal review, sending domain; waived on annual Grow and above |
+| Set-up done with you | €990 once | Brain set-up including the Einarbeitung, rehearsal review, sending domain; waived on annual Grow and above |
 | Extra shop | 50 % of the plan price | Same organisation. Shopify bills each shop separately, so this is a discounted plan per shop |
 
 **Agencies.** The proposal: agencies run the Desk for their clients and keep their retainer — the product is their tool, not their replacement. They earn 20 % of the subscription for the first 24 months of each shop they bring (€90 a month on Grow — small next to a retainer, so the real offer is the tool, a view across their shops and seats for their staff). No agency has been asked yet; three interviews in Phase 0 come before anything is built for them (decision D18).
 
-**How the plans sit in the market.** A shop with 1,000 conversations a month pays competitors roughly $240–1,200 for chat alone; a shop with 10,000–50,000 profiles pays Klaviyo about $150–720 a month for e-mail (Klaviyo's revenue per customer across all products, including SMS and enterprise, is about $600); a retention agency is reported at $3,000–10,000. Grow at €449 covers the advisor, the customer platform and reviewed outreach. The research recommends €299 and €799 as anchor prices and warns that €99 is a volume product that needs 842 customers per €1M. The plans here sit 24–50 % above those anchors (€449 against €299, €990 against €799) because they include usage others meter separately. The research attaches a condition: a suite at this price sells only if it **replaces** tools, not if it is added to them. This plan sells next to Klaviyo, so the money must come from the agency or labour budget and the AI-chat line — or be new spend that the product earns back (8.7). That is unproven and is **the first thing the price test with the two prospects must show** (chapter 13).
+**How the plans sit in the market.** A shop with 1,000 conversations a month pays competitors roughly $240–1,200 for chat alone; a shop with 10,000–50,000 profiles pays Klaviyo about $150–720 a month for e-mail (Klaviyo's revenue per customer across all products, including SMS and enterprise, is about $600); a retention agency is reported at $3,000–10,000. Grow at €449 covers the advisor, the customer platform and reviewed outreach. The research recommends €299 and €799 as anchor prices and warns that €99 is a volume product that needs 842 customers per €1M. The plans here sit 24–50 % above those anchors (€449 against €299, €990 against €799) because they include usage others meter separately. The research attaches a condition: a suite at this price sells only if it **replaces** tools, not if it is added to them. This plan sells next to Klaviyo, so the money must come from the AI-chat line and the labour budget — or be new spend that the product earns back (8.7); an agency budget is not counted on, because under the proposal above agencies keep their retainer (decision D18). That is unproven and is **the first thing the price test with the two prospects must show** (chapter 13).
 
 ### 8.3 What a unit costs us
 
@@ -807,7 +807,7 @@ All values are model estimates built on list prices. Only the size of the prompt
 | Unit | Estimate | Assumption |
 | --- | --- | --- |
 | Average advisor conversation (4 customer turns), **new prompt design** | €0.06 warm, €0.09–0.10 cold | Sonnet-class model, 18k-token prefix written to the cache once per conversation, 1.8 model calls per turn |
-| The same conversation with **today's design** | about €0.2 (model: €0.17–0.26; bottom-up estimate of the code review: €0.11–0.18) | The current system writes the system part of the prompt to the cache again on every turn, because the retrieved products sit inside it |
+| The same conversation with **today's design** | about €0.2 (model: €0.21–0.26 for a prefix of 13,000–18,000 tokens; bottom-up estimate of the code review: €0.11–0.18) | The current system writes the system part of the prompt to the cache again on every turn, because the retrieved products sit inside it |
 | Long consultation (8 turns), new design | €0.13–0.22 | same, more output |
 | Simple question routed to the small model | < €0.01 | Haiku-class model at current list price |
 | Personal mail draft | €0.01–0.02 | one writer call, including regenerations; half that through the batch interface |
@@ -815,7 +815,7 @@ All values are model estimates built on list prices. Only the size of the prompt
 | Full customer profile | €0.01–0.03 | Sonnet-class, batch. Today it runs on the largest model at about $0.10 |
 | Conversation analysis | < €0.001 | small model |
 | Catalog understanding per 1,000 products | ≈ €0.40 | small model, only changed products afterwards |
-| Monthly strategist report | ≈ €0.50–1.00 | largest model, one run |
+| Monthly strategist report | ≈ €0.45 (counted at €1.00 in the plan model) | largest model, one run |
 | Evaluation run (50 test conversations); onboarding rehearsal | ≈ €3–5; ≈ €5–10 | at the conversation estimate, plus grading |
 | E-mail delivery | €0.10–1.80 per 1,000 | provider list prices |
 | Letter | ≈ €1.06 assumed; ≈ €1.26 from 2027 | a default in the code — take the real price from the print provider's invoices; postage €0.95, announced to rise about 21 % |
@@ -852,7 +852,7 @@ Reading:
 - At the planning value and full use the margin is 53–69 %. **This is not a worst case and not today's cost**: with the reference system's present prompt design the second table applies, somewhere between the €0.18 and €0.23 rows. The measured cost (D9) decides which table is true, and the prompt redesign of chapter 7.6 is what moves the product from the second table to the first.
 - The planning case (€0.10, 60 % use) gives 69–79 %; around 80 % needs the €0.06 target. The 60 % use is an assumption with no data behind it.
 - Scale is the plan to watch: its conversation allowance is the largest cost line, and it is where routing and caching pay first.
-- With the research's assumptions (2 % of sessions start a conversation, 1.5 % of sessions order), a shop with an average order of €150–200 uses up the Grow allowance at about €1.4–1.8M revenue and the Scale allowance at about €4–5.4M; at an average order of €500 the allowances hold across both bands.
+- With the research's assumptions (2 % of sessions start a conversation, 1.5 % of sessions order), a shop with an average order of €150–200 uses up the Grow allowance at about €1.4–1.8M revenue and the Scale allowance at about €4–5.4M; at an average order of €500 the Grow allowance holds across its band and the Scale allowance up to about €13.5M.
 
 **Not in these tables:**
 
@@ -892,7 +892,7 @@ How to read it:
 - **Price mix.** 50 % Start, 35 % Grow, 12 % Scale and 3 % Enterprise at €2,000 give about €410 per shop — before the annual discount, pilot and founding prices, the 50 % rate for extra shops and the agency share. The mix is an assumption and is richer than the research's DACH revenue bands (63 / 25 / 10 / 2 % would give about €345). €1M of annual recurring revenue needs about 186 shops on Grow.
 - **The agency share is in none of these figures.** For a shop an agency brings, it takes a further 20 points of the price for 24 months.
 - **The calendar does not match the research's milestones.** They assume 8 / 20 / 40 paying shops after twelve months; with the roadmap of chapter 10 the public launch is around month 12–14. Only the conservative start is realistic, and the base case then needs faster growth in years 2 and 3 than the table shows.
-- **What the scenarios say about the build.** The conservative case is a good freelance income, not a company. The base case carries three to four people (about €506,000 after Shopify, assuming about €100,000 per person) and cannot be reached by one person: its year 3 needs about 110 net new shops. Both the base and the ambitious case need **onboarding without the founder** — onboarding done personally caps a small team at 25–50 new shops a year. That is why chapter 5.5 is part of the product and not a later polish.
+- **What the scenarios say about the build.** The conservative case is a good freelance income, not a company. The base case carries about five people (about €506,000 after Shopify, assuming about €100,000 per person) and cannot be reached by one person: its year 3 needs about 110 net new shops. Both the base and the ambitious case need **onboarding without the founder** — onboarding done personally caps a small team at 25–50 new shops a year. That is why chapter 5.5 is part of the product and not a later polish.
 - **Assumptions still open:** churn (vendor blogs put Shopify apps at 3–5 % of customers a month — weakly sourced; a product that holds the merchant's customer knowledge should do better, but that must be shown), trial-to-paid conversion (25–35 % in the same sources), and acquisition cost through agencies.
 
 ### 8.7 What the merchant must get back
@@ -905,7 +905,7 @@ The plans are justified above by what competitors charge. The merchant asks a di
 | Grow | €449 | ≈ €1,500 | 3.6 % → 0.6 % | 10 / 5 / 3 |
 | Scale | €990 | ≈ €3,300 | 1.3 % → 0.3 % | 22 / 11 / 7 |
 
-Reading: the research treats a 2–5 % revenue lift from an AI assistant as the range that randomised tests support. A Start shop at €100k needs +6 %, a Grow shop at €500k needs +3.6 % — at the low end of each band the advisor alone will hardly carry the fee. Three consequences: the realistic floor for Grow is about €1M revenue; the value has to come from both halves, the advisor *and* the approved mails; and the Proof report shows every merchant this calculation with their own numbers. If it does not add up, they will see it — a product that promises honest numbers must be priced so that honest numbers are good news. The reference shop's real figures (D9) are the first test of this table.
+Reading: the research works with a 2–5 % revenue lift. Its only randomised tests are a few of other AI shopping features (a vendor's compilation — for example +1.2 % conversion and +2.9 % sales for generative search), not of an on-site advisor: for an advisor no randomised study was found (chapter 4.1), and the most sober public figure is Gorgias's 1.9 % of GMV "influenced" (4 % for considered purchases). For this product the range is an assumption. A Start shop at €100k needs +6 %, a Grow shop at €500k needs +3.6 % — at the low end of each band the advisor alone will hardly carry the fee. Three consequences: the realistic floor for Grow is about €1M revenue; the value has to come from both halves, the advisor *and* the approved mails; and the Proof report shows every merchant this calculation with their own numbers. If it does not add up, they will see it — a product that promises honest numbers must be priced so that honest numbers are good news. The reference shop's real figures (D9) are the first test of this table.
 
 ### 8.8 The first three years in cash
 
@@ -917,7 +917,9 @@ Revenue per year, if the paying shops grow evenly between the research's milesto
 | Base | ≈ €59,000 | ≈ €254,000 | ≈ €700,000 |
 | Ambitious | ≈ €156,000 | ≈ €756,000 | ≈ €2.28M |
 
-Two pilots at half of Grow for six months bring about €2,700. So the first 12–18 months are not financed by the product in any scenario: in the conservative case it does not carry one full-time person within three years; in the base case it carries one person in year 2 and three to four in year 3. Where the money for the build comes from — other income, maintenance for the current client, a partner, an investor — is decision D15, and the stop points in chapter 10 exist so that this money is not spent blindly.
+These rows keep the research's milestones (8 / 20 / 40 paying shops after twelve months). The roadmap of chapter 10 does not meet them (8.6): before the public launch around month 12–14 only the two pilots pay, so year 1 of the base and ambitious rows is not reachable. Their years 2 and 3, the people they carry and the US$1M month of 8.6 hold only if growth after the launch catches up with the milestones for months 24 and 36 — and the US$1M month then moves about two months later.
+
+Two pilots at half of Grow for six months bring about €2,700. So the first 12–18 months are not financed by the product in any scenario: in the conservative case it carries about one person, and only in year 3; in the base case it carries one to two people in year 2 and four to five in year 3 (gross profit at 70 % after Shopify, about €100,000 per person). Where the money for the build comes from — other income, maintenance for the current client, a partner, an investor — is decision D15, and the stop points in chapter 10 exist so that this money is not spent blindly.
 
 ## 9. Go-to-market
 
@@ -940,21 +942,21 @@ Nothing here needs code. "You" is the maintainer; where it says "prepared", I ca
 
 The two prospects become paid design partners. Paid, because a free pilot validates nothing about price.
 
-- **What they pay.** A set-up fee for the Einarbeitung and the writing of their vertical pack, under a services contract, because Shopify's billing is not available before the app is approved. Then half of Grow for six months, counted from the day their advisor goes live — not from signing — through Shopify's billing.
+- **What they pay.** A set-up fee for the Brain set-up and the writing of their vertical pack, under a services contract, because Shopify's billing is not available before the app is approved. Then half of Grow for six months, counted from the day their advisor goes live — not from signing — through Shopify's billing.
 - **What they give.** A weekly feedback call; one named person who works the Desk; their legal sign-off for outreach and their sending domain, requested at the start because both took the longest at the reference shop; the right to publish their results, including unimpressive ones; their opt-in to the pooled comparison (D13).
 - **What "success" means,** agreed in writing at the start: the advisor is live after their sign-off of the rehearsal; mails are approved every week; the numbers of chapter 8.7 are measured with their own data.
 - **Exit.** Either side, monthly. If the app review slips, their paid time does not start.
 
 ### 9.3 The sequence
 
-**Two design partners → ten paying shops → agencies → App Store.**
+**Two design partners → the public listing at the end of Phase 3 → ten paying shops → agencies as the channel.**
 
 1. **The two prospects** — as above.
 2. **The reference shop becomes the case study** — with its own measured numbers (D9) and, if the owner agrees, a time-boxed test with a control group once the new system serves it (decision D1 covers the commercial arrangement).
 3. **The Customer X-ray is the free entry offer.** "Install, and in an hour you see your repurchase curves, how many of your returning buyers add accessories, and how many of your best customers have gone quiet." It costs cents, needs no sales call and shows the merchant their own money. It exists from Phase 2 and needs Shopify's approval for the full order history.
 4. **Agencies are the channel — as operators, not as resellers of their own replacement.** App revenue is concentrated in very few apps, so discovery in the App Store will not carry this product. DACH Shopify agencies already sell retention retainers; the product lets them serve more clients with fewer people while they keep the retainer. What they need — a view across shops and seats for their own staff — is built when three agencies have said they want it.
 5. **Content with a point of view:** the legal angle ("AI outreach that survives a German lawyer": double opt-in, § 7 UWG, AI Act labelling) and the honesty angle (published control-group results, including the unimpressive ones, and plain words when there is no verdict yet).
-6. **The App Store listing** comes when onboarding works without us and five shops can be quoted. The "Built for Shopify" badge is a goal for the listing, not for the pilots.
+6. **The App Store listing** comes at the end of Phase 3: when three shops have installed without a call (chapter 10) and the pilots and the reference shop can be quoted. The "Built for Shopify" badge is a goal for the listing, not for the pilots.
 7. **Sell next to Klaviyo, not against it.** The Klaviyo route makes the product an addition to the merchant's stack. The pitch to a Klaviyo shop: keep your flows; we add the advisor, the memory and the personal mails your flows cannot write.
 
 **The size of the funnel.** The base case of chapter 8.6 needs 13–15 new paying shops a month in its third year. At a trial-to-paid rate of 25–35 % that is 40–60 trials a month — the number that agencies and the X-ray have to deliver, and the reason the base case is not a one-person plan.
@@ -975,8 +977,8 @@ The plan is re-dated at the first review milestone in Phase 1, where measured sp
 | Phase | Name used in this plan | Build weeks (target) | Calendar weeks | Ends, if Phase 0 starts in January 2027 | What a merchant can use at the end |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Decisions and foundations | — | 5–6 | Mid-February 2027 | Nothing |
-| 1 | **Pilot: the advisor** | 10–12 | 14–17 | June 2027 | The advisor, live at both pilots after the first app review |
-| 2 | **Pilot with outreach** | 10–12 | 14–17 | September–October 2027 | Customers, X-ray, Desk with three plays, Proof — after the second review and each pilot's legal sign-off |
+| 1 | **Pilot: the advisor** | 10–12 | 14–17 | Mid-May to mid-June 2027 | The advisor, live at both pilots after the first app review |
+| 2 | **Pilot with outreach** | 10–12 | 14–17 | Late August to mid-October 2027 | Customers, X-ray, Desk with three plays, Proof — after the second review and each pilot's legal sign-off |
 | 3 | **Public launch** | 10–12 | 14–17, plus a freeze in November | January–March 2028 | Self-service install, campaigns, Klaviyo route, guided selling, improvement loop |
 | 4 | **Widening** | open | open | 2028 | Letters, autopilot, benchmarks, further channels |
 
@@ -997,7 +999,7 @@ The rebuild is slower to the first live pilot and faster to the tenth shop. The 
 - **Decisions:** take those marked "Phase 0" in chapter 12. Sign the design partners (9.2). Know the vertical of both prospects, and whether D1 allows a prospect in the reference shop's own vertical.
 - **Numbers:** read the real figures from the reference system (action 2 in 9.1), including the time per approved mail and the cache-read share per prompt part.
 - **The reference shop:** go through the open list in `ROLLOUT_TODO.md` with the client and close, cancel or freeze each item (welcome voucher, gift vouchers, Konfigurator discount, the lawyer-gated switches, the sender-address move). Settle who owns the current Shopify app. Close the signing-secret item (chapter 12). Run the open test order: does the cart attribute survive "Zur Kasse" and "Buy it now"?
-- **Shopify:** open the partner organisation and the public app; fill in the data-access forms. On day 1, ask Partner Support in writing: (a) when the customer-data and `read_all_orders` requests are assessed, and how fields are added after approval; (b) whether each pilot may run on an app created in the pilot's own organisation, or on its own custom-distribution app, pointing at the new system; (c) whether an app can write to the knowledge base or the agent feed; (d) whether pilots may pay through a services contract before the app is approved.
+- **Shopify:** open the partner organisation and the public app; fill in the data-access forms. On day 1, ask Partner Support in writing: (a) when the customer-data and `read_all_orders` requests are assessed, and how fields are added after approval; (b) whether each pilot may run on an app created in the pilot's own organisation, or on its own custom-distribution app, pointing at the new system; (c) whether an app can write to the knowledge base or the agent feed; (d) whether pilots may pay through a services contract before the app is approved; (e) in which currency merchants are billed and we are paid.
 - **Spikes, two to three weeks, thrown away afterwards, each with a written pass or fail:** (1) row-level security with a pooled driver while a chat streams, plus token exchange and refresh; (2) hybrid retrieval on the reference catalog with German questions, compared with today's, and exact vector search at 1×, 10× and 20× catalog size; (3) a theme app extension that streams one answer through the bootstrap token, including the forwarded client address for rate limits; (4) billing against the four test cases of chapter 8.5; (5) the keyboard-driven Desk inside the admin frame (D7); (6) the EU inference route: models, prompt caching, batch, price (D5); (7) market prices on cards: Storefront API or contextual prices in the sync; (8) the web framework question.
 - **An integration environment** that the builder and the CI can reach: a development store, a test domain at the mail provider, a staging database, test keys for the AI provider. Today the builder cannot reach the shop, the production database or the real services, so the first production use is the test.
 - **Legal starter kit with a lawyer:** data-processing agreement, sub-processor list with regions, consent texts per country, which imported consent evidence counts; the answers on consent-free telemetry, on storing the control-group assignment in the browser, on marking AI-drafted mails, and on keeping hashed suppression entries after an uninstall.
@@ -1005,13 +1007,13 @@ The rebuild is slower to the first live pilot and faster to the tenth shop. The 
 
 *Exit:* decisions written down; signed pilots; spike results; data-access forms and Partner Support questions sent.
 
-*Stop or re-cut before Phase 1 if:* there is no agreement with the client on rights (D1); no prospect signs a paid pilot; the measured cost per consultation is so high that Grow loses money at realistic use (the €0.30 row in chapter 8.4); or the reference shop's team does not work the Desk and no prospect asks for it — then the outreach half is not the product, and the plan is cut to what the prospects do ask for.
+*Stop or re-cut before Phase 1 if:* there is no agreement with the client on rights (D1); no prospect signs a paid pilot; the measured cost per consultation is €0.30 or more — the last row of the second table in chapter 8.4, where at full allowance Scale loses money and Grow keeps 22 % before Shopify's charges and about 4 % after them; or the reference shop's team does not work the Desk and no prospect asks for it — then the outreach half is not the product, and the plan is cut to what the prospects do ask for.
 
 ### Phase 1 — Pilot: the advisor (target 10–12 build weeks)
 
 Tenancy core with isolation tests · install, token service, declared webhooks with a scheduled check, compliance webhooks with offboarding · catalog import and hybrid retrieval · prompt layers, the fitness pack and one pack per pilot (the need-profile tool becomes pack-driven) · Brain with draft, editor and versions; interview and rehearsal as experiments with both pilots · widget as theme app extension with bootstrap token, abuse limits, accessibility and tests · transactional mail from a platform domain (conversation summary, hand-over to the merchant's team, double-opt-in mail) and the consent record for the capture form (events, double opt-in, suppression) · conversations with automatic analysis · attribution ledger · the visitor split for control groups in the loader (switched on after the lawyer's answer) · cost ledger and budgets · embedded admin (Home, Brain, Conversations, Settings) in German and English · billing as far as the review requires · alarms that reach a person · ops console as scripts plus one page · one market and one currency per shop.
 
-**Review gate 1, about project week 15–17:** a reviewable slice — install, compliance webhooks with offboarding, billing, embedded home, the advisor and the order ledger on a development store — is submitted for app review, with order data (level 1) only. As far as the extracts show, an unreviewed public app installs only on development stores, and developers report about a month for a review. Approval therefore arrives at the very end of the phase: there is no slack, and one rejection round moves the pilots' go-live by weeks. Until approval the pilots work on development stores that we create and fill with their catalogs — Brain, interview and rehearsal need no live traffic. **This milestone is also the re-planning point:** the speed measured so far re-dates Phases 1–3.
+**Review gate 1, about project week 15–17:** a reviewable slice — install, compliance webhooks with offboarding, billing, embedded home, the advisor and the attribution ledger on a development store — is submitted for app review, with order data (level 1) only. As far as the extracts show, an unreviewed public app installs only on development stores, and developers report about a month for a review. Approval therefore arrives at the very end of the phase: there is no slack, and one rejection round moves the pilots' go-live by weeks. Until approval the pilots work on development stores that we create and fill with their catalogs — Brain, interview and rehearsal need no live traffic. **This milestone is also the re-planning point:** the speed measured so far re-dates Phases 1–3.
 
 *Exit, each with a named check:*
 
@@ -1020,6 +1022,7 @@ Tenancy core with isolation tests · install, token service, declared webhooks w
 - the merchant places a guided test order and the system confirms that it reached the ledger;
 - the cost per conversation is measured;
 - the isolation suite is green;
+- a deletion request and a data request for a shopper who used the capture form run end to end;
 - alarms reach a person (the AI provider refuses calls, no webhook from a shop for longer than expected, queue age, sync lag) and a named stand-in can switch off a shop's widget.
 
 *Stop or re-cut before Phase 2 if:* the measured cost per conversation is above €0.20 — then prices or allowances change first (chapter 8.4).
@@ -1028,23 +1031,24 @@ Tenancy core with isolation tests · install, token service, declared webhooks w
 
 **Review gate 2 at the start of the phase:** name, e-mail, address and the full order history. Each pilot's legal sign-off for outreach and its sending domain are requested at the same time.
 
-Customer mirror, order ledger, measured lifecycle and the Customer X-ray (first deliverable of the phase) · identity: recognition through the proxy, one-time codes, merge · AI profiles with fail-closed memory gates · consent write-back to Shopify, consent evidence import, deletion and export, retention · the check of what already reacts to a new subscriber in the shop · platform sending with domain wizard and warm-up · the Desk with three plays (consultation without purchase, accessory gap, second-purchase window) · single-use offers · control groups (time-boxed tests, a holdout per play) and the monthly Proof report · health page.
+Customer mirror, order ledger, measured lifecycle and the Customer X-ray (first deliverable of the phase) · identity: recognition through the proxy, one-time codes, merge · AI profiles with fail-closed memory gates · consent write-back to Shopify, consent evidence import, deletion and export, retention · the check of what already reacts to a new subscriber in the shop · platform sending with domain wizard and warm-up · the Desk with three plays (consultation without purchase, accessory gap, second-purchase window) · single-use offers · control groups (time-boxed tests, a holdout per play; the standing holdout for the pooled comparison only collects) and the monthly Proof report · health page.
 
 *Exit:*
 
 - at each pilot at least 20 personal mails are approved and sent in each of four consecutive weeks (this depends on each pilot's legal sign-off and sending domain);
-- the time per approval is measured at both pilots;
+- the time per approval is measured at both pilots — on the simple list of Phase 2; the 30-second target of chapter 5.6 is checked again when the keyboard mode ships in Phase 3;
 - a control group runs and the product shows its expected time to a verdict;
 - a deletion request runs end to end; an alarm fires when a send stops or pauses;
+- a load rehearsal with fault injection has run, vendor limits are raised for the fourth quarter and the November freeze is dated — Black Week 2027 falls into Phase 3 and runs on the Phase 2 state;
 - "shadow" for the reference shop: 200 recorded conversations of the reference shop are replayed on the new system and cards and cost are compared.
 
 *Stop or re-cut before Phase 3 if:* neither pilot's team works the Desk weekly after a month of availability.
 
 ### Phase 3 — Public launch (target 10–12 build weeks)
 
-Remaining plays and audience campaigns · Klaviyo route · guided-selling builder · the answer queue (today's "Wissen") with product-page publishing · improvement loop with measured effects · further vertical packs · a second market and currency · order status in chat · accounts of our own for agencies, a view across shops · self-service onboarding · the welcome play, after the automation check · public listing, penetration test, status page.
+Remaining plays and audience campaigns · the keyboard mode of the Desk · Klaviyo route · guided-selling builder · the answer queue (today's "Wissen") with product-page publishing · improvement loop with measured effects · further vertical packs · a second market and currency · order status in chat · accounts of our own for agencies and a view across shops, if decision D18 goes that way · self-service onboarding · the welcome play, after the automation check · public listing, penetration test, status page.
 
-*Build exit:* three shops installed without a call; the penetration test is done; the listing is submitted; a load rehearsal with fault injection has run, vendor limits are raised for the fourth quarter and a release freeze for Black Week is dated; the reference shop has moved the advisor, customers, consent and personal mails, and for every capability it uses today that the new system lacks there is a recorded decision (below).
+*Build exit:* three shops installed without a call; the penetration test is done; the listing is submitted; a load rehearsal has run before the listing; the reference shop has moved the advisor, customers, consent and personal mails, and for every capability that is live or built there today and that the new system lacks there is a recorded decision (below).
 
 *Commercial milestone, not a gate for building:* ten paying shops. From then on churn and trial conversion are reported; with ten shops they cannot be judged yet.
 
@@ -1067,9 +1071,9 @@ The move itself is a cut-over plan, not "export and import":
 - The old host keeps answering the links in mails already sent — unsubscribe, deletion, redirects, pictures — for good. Their signatures never expire.
 - One sending identity per domain at a time.
 
-| Capability the shop uses today | During the move |
+| Capability live or built at the shop today | During the move |
 | --- | --- |
-| Bulk mail with the template editor and the AI designer, inbound mail with reply drafts, gift vouchers, letters, the Konfigurator page | Stay on the old system until a successor exists or the capability is dropped by decision |
+| Bulk mail with the template editor and the AI designer, inbound mail with reply drafts, the Konfigurator page; also gift vouchers and letters, which are built but not switched on today | Stay on the old system until a successor exists or the capability is dropped by decision |
 | Voice and showroom suggestion (in the widget); personal Sets and AI hero images (in personal mails) | Cannot stay behind once the widget or the personal mails have moved — decide with the client: build earlier, move later, or drop |
 
 Running two systems for a year or more is the real cost of "from scratch". It is still cheaper than retrofitting a tenant dimension into 83 migrations, about 400 library modules and 153 environment variables.
@@ -1081,9 +1085,9 @@ Running two systems for a year or more is the real cost of "from scratch". It is
 | Shopify or Klaviyo give away more of this | The free Inbox assistant and Klaviyo's agents arrived within one year; Shopify's admin assistant and its campaign automation already overlap with an operator inbox | Stay on the half that needs depth per vertical, a person's approval of each mail, German law and honest proof. The customer platform and the Desk do not depend on where the conversation happens |
 | Shopping moves into external AI agents | Agentic storefronts went live in 2026 | Same answer: customers and Desk are independent of the widget. Publishing the Brain to agent channels is a hypothesis until Shopify confirms an interface |
 | Ownership of what was built for the client | The system was developed with and for one client, and the Shopify app sits in a freelancer's organisation | Clarify rights, reference use, app ownership and any exclusivity in writing before the first line (D1) |
-| The prospects do not wait | The first live pilot is five to six months after the start, outreach nine to ten | Paid pilots that start on development stores; the question to Partner Support about custom apps; the time-boxed bridge as a fallback (D17) |
+| The prospects do not wait | The first live pilot is about five months after the start, outreach eight to nine | Paid pilots that start on development stores; the question to Partner Support about custom apps; the time-boxed bridge as a fallback (D17) |
 | One person is builder, operator of two systems, seller and support | The reference shop alone produced twelve requests in 16 days in November 2026 | A stated share of time for non-build work; stop points per phase; a named stand-in from the first live pilot; a second person before the public listing (D15) |
-| App review and data approvals take longer than planned | An unreviewed app cannot be installed on a live shop; customer data and order history are assessed with the review; several rounds are normal | Two review gates with a rejection round of slack each; day-1 questions to Partner Support; pilots prepare on development stores |
+| App review and data approvals take longer than planned | An unreviewed app cannot be installed on a live shop; customer data and order history are assessed with the review; several rounds are normal | Two review gates (chapter 10). The first has no slack — one rejection round moves the pilots' go-live by weeks; the second is requested at the start of Phase 2. Day-1 questions to Partner Support; pilots prepare on development stores |
 | AI cost above plan | The dominant unit cost is modelled, not measured; today's prompt design costs about twice the planning value | Measure in Phase 0; the prompt redesign, budgets and routing are in the first version; allowances instead of unlimited; a re-pricing stop point |
 | A wrong answer with consequences | Safety in fitness equipment, health claims, prices | Guarantees in code, evaluation sets, the merchant's sign-off before go-live, pack-specific safety notes, liability insurance, clear terms |
 | One shop's data shown to another | The largest risk of any multi-tenant system | Row-level security, isolation tests on every repository function, shop-prefixed keys everywhere, an audit log that can answer "who was affected", an incident process from the first pilot |
@@ -1093,7 +1097,7 @@ Running two systems for a year or more is the real cost of "from scratch". It is
 | Bots eat a shop's allowance | The chat endpoint is public | Rate limits on the bootstrap, caps per session, automated traffic never counted (chapter 7.5) |
 | Control groups never reach a verdict | The arithmetic of chapter 7.9 | Time-boxed tests, pooled comparison across shops, plain words when there is no verdict |
 | The storefront depends on us around the clock | One maintainer | The widget fails invisibly; kill switch per shop; alarms and a named stand-in from the first live pilot; status page; second person for on-call before the public listing |
-| Running two systems | A year or more of double maintenance, and a cut-over with consent and live links | The cut-over plan above; no moves in the fourth quarter; a decision per capability |
+| Running two systems | A year or more of double maintenance, and a cut-over with consent and live links | The cut-over plan above; no moves in November; a decision per capability |
 | Rebuilding too much | The inventory is large and all of it was useful to one client | Chapter 6 is the scope; anything else needs a pilot asking for it twice |
 | Dependence on one AI provider; a model is retired | Prices, limits, residency; every Brain was validated on one model | Provider interface, fallbacks, EU route; evaluation sets make re-validation a run, not a project |
 | Agencies see a threat, not a tool | The first draft of this plan said the product "replaces the retention agency" | Agencies as operators who keep their retainer; three interviews before building for them (D18) |
@@ -1105,7 +1109,7 @@ Each has a recommendation; none is taken. "Needed by" says which phase a decisio
 
 | # | Decision | Recommendation | Needed by |
 | --- | --- | --- | --- |
-| **D0** | **The route.** Rebuild as a new multi-tenant system, copy the current system per shop, or retrofit a tenant into it ([three routes](#three-routes-considered))? | Rebuild. The price is a year or more with two systems, and a first live pilot five to six months after the start | Phase 0 |
+| **D0** | **The route.** Rebuild as a new multi-tenant system, copy the current system per shop, or retrofit a tenant into it ([three routes](#three-routes-considered))? | Rebuild. The price is a year or more with two systems, and a first live pilot about five months after the start | Phase 0 |
 | **D1** | **Rights and relationships.** Who owns the code, the prompts and the fitness know-how; may the shop be named as a reference; does it get exclusivity in its vertical, a discount, a share? And the freelancer whose Shopify organisation holds today's app, its secret and its configuration | Settle in writing before Phase 1. A fair shape for the client: founding-customer price for life and a say in the roadmap, no exclusivity beyond direct competitors for a limited time. Move the app to the client's organisation before the shop is used as a reference | Phase 0 |
 | **D2** | **Name and brand.** One product brand, with the advisor's persona named by each shop — or "Mo" everywhere? | White-label persona per shop (name, tone, avatar), neutral product brand. A merchant's advisor should sound like the merchant | Phase 0 |
 | **D3** | **Distribution.** One public app, unlisted at first — or a custom app per pilot? | Public, unlisted. Shopify's documentation limits a custom app to one store or one Plus organisation, and the type cannot be changed later; a forum reply by Shopify says that cloning an app per merchant breaks the partner agreement. The price: pilots cannot go live before the review (about a month). Ask Partner Support in writing whether each pilot may run on an app in its own organisation that points at the new system. If yes, pilots need no review and no data approval, are invoiced directly, and the public app is submitted when it is complete | Phase 0 |
@@ -1113,12 +1117,12 @@ Each has a recommendation; none is taken. "Needed by" says which phase a decisio
 | **D5** | **The EU promise.** "Stored in the EU, processed under the provider's standard terms" for everyone with EU-only processing as an option — or EU-only for all? | Decide after the Phase-0 spike of the EU route. If it offers the needed models with caching, one EU route for all shops is simpler than two and fits the German positioning; the price difference then goes into chapter 8.3. The data-processing agreement must name the place of processing, so this cannot wait | Phase 0 |
 | **D7** | **Admin.** Embedded in the Shopify admin throughout, or embedded home plus a standalone workspace for the Desk and editors? | Embedded-first, with full-screen mode for the Desk and editors; a standalone workspace only if agencies or screen space force it. The codebase review argues for the hybrid — worth a prototype in the spike | Phase 0 |
 | **D8** | **The current system.** Maintenance only from now on, or continued feature work for the client in parallel? | Maintenance only, with a written list of exceptions agreed with the client. Candidates: welcome voucher, gift-voucher go-live, the lawyer-gated switches, the signing-secret item (below), Black Week 2027. Forced upkeep comes on top | Phase 0 |
-| **D9** | **Read the real numbers.** Cost per consultation, conversations and sessions per month, conversion, mail results and the time per approved mail exist only in the live system | Export them once. They replace every estimate in chapter 8 and are the precondition for showing chapters 4.5 and 5.6 to anyone outside. The recorded AI usage misses aborted streams, so it is a lower bound | Phase 0 |
+| **D9** | **Read the real numbers.** Cost per consultation, conversations and sessions per month, conversion and mail results exist only in the live system. The time per approved mail is not recorded there as a duration — only the approval and send time of each mail, from which a first figure can be derived | Export them once. They replace every estimate in chapter 8 and are the precondition for showing chapters 4.5 and 5.6 to anyone outside. The recorded AI usage misses aborted streams, so it is a lower bound | Phase 0 |
 | **D13** | **Pooled results.** May anonymised results be pooled across shops? | Yes — opt-in in the data-processing agreement, with a minimum number of shops per figure. It is the main route to proof for small shops (chapter 7.9), so it belongs in the first pilot contract | Phase 0 |
 | **D15** | **Company, funding, people.** Which company signs the pilots' contracts and data-processing agreements, with which insurance? And the money: the product does not pay for its own build in any scenario for the first 12–18 months (chapter 8.8) | The conservative scenario can be carried by one person with other income; the base scenario is not a one-person plan and needs a second person within the first year. A named stand-in is needed from the first live pilot in every scenario | Phase 0 |
 | **D16** | **Build order.** (A) Advisor first, as in chapter 10: visible quickly, needs only order data from Shopify, and produces the conversations that the Desk's best play needs — but it is the part a free Shopify feature also offers, so pilots see "a chat" for months. (B) Customers, X-ray and Desk first: no theme work, runs next to Shopify's free chat and shows the differentiating half first — but it needs the heavier approvals, the sending set-up and each pilot's legal sign-off before anything is visible | A, with the Customer X-ray as the first deliverable of Phase 2 — unless both prospects say they want the follow-up first (chapter 13, question 1). Then B | Phase 0 |
 | **D17** | **A bridge for the pilots.** May a pilot start earlier on a separate copy of the current system? | Not by default. Only if a prospect will not wait and is in a similar vertical: one copy, advisor only, with an end date written into the pilot offer. It needs the client's agreement (D1) | Phase 0 |
-| D6 | **Bulk newsletters.** Rebuild the bulk engine, or route to Klaviyo and Shopify's e-mail and keep only individual mail? | The working assumption of this plan is: route. Decide again when ten shops are live and we know how many have no e-mail tool | Phase 3 |
+| D6 | **Bulk newsletters.** Rebuild the bulk engine, or route to Klaviyo and Shopify's e-mail and keep only individual mail? | The working assumption of this plan is: route. Decide again when ten shops are live and we know how many have no e-mail tool | Phase 4 |
 | D10 | **Human review.** Is "a person approves every personal mail" a fixed promise or a per-shop policy? | Promise in year one; sampled autopilot per proven play afterwards, as a policy the merchant sets and signs | Phase 2 |
 | D11 | **Price points and plan rules.** The three prices; whether Start stays (it is below the ideal customer); the lower limit of Grow (at €449 it hardly pays back below about €1M revenue, chapter 8.7 — the research anchor for €500k–2M is €299); allowance sizes and limits on top-ups; the length of the trial; the billing currency | Test €149 / €449 / €990 and the free X-ray with the two prospects before billing is built. Keep Start as a self-service entry only if support for it stays near zero | Phase 1 |
 | D12 | **Control groups.** Time-boxed tests the merchant starts, a small standing holdout that feeds the pooled comparison, or none by default? | Both mechanisms of chapter 7.9, switched on by the merchant; the product shows the expected time to a verdict first. Without a control group the Proof report says "association only" | Phase 1 |
@@ -1131,14 +1135,14 @@ Each has a recommendation; none is taken. "Needed by" says which phase a decisio
 
 Both are item 34 in the open list of [`ROLLOUT_TODO.md`](./ROLLOUT_TODO.md), which is the owner of such items.
 
-**1. Three signing secrets.** `ADMIN_SESSION_SECRET` (the admin session), `UNSUBSCRIBE_SECRET` (the unsubscribe and deletion links in mails, and the countdown token) and `SHOPIFY_CUSTOMER_ACCOUNT_STATE_SECRET` (the customer sign-in) each have a documented fallback when their own variable is empty (`.env.example`). Each should be set to its own long random value. Whether they are set cannot be seen from the repository — please look in the hosting configuration. Why this matters was explained to the maintainer directly and is deliberately not spelled out here.
+**1. Three signing secrets.** `ADMIN_SESSION_SECRET` (the admin session), `UNSUBSCRIBE_SECRET` (the unsubscribe links and the deletion links in mails, and the countdown pictures) and `SHOPIFY_CUSTOMER_ACCOUNT_STATE_SECRET` (the customer sign-in) each have a documented fallback when their own variable is empty (`.env.example`). Each should be set to its own long random value. Whether they are set cannot be seen from the repository — please look in the hosting configuration. Why this matters was explained to the maintainer directly and is deliberately not spelled out here.
 
 The order of the change matters:
 
 1. Look at the three variables.
 2. If `ADMIN_SESSION_SECRET` or `SHOPIFY_CUSTOMER_ACCOUNT_STATE_SECRET` is empty, set it at once. This only ends open admin sessions and sign-ins in progress.
-3. If `UNSUBSCRIBE_SECRET` is empty, do **not** simply set it: the unsubscribe link in every mail already sent is signed with the current value and never expires, so all of them would stop working. The code first has to keep accepting those links; then the variable is set.
-4. Only then are the three fallbacks removed from the code. Removing one while its variable is empty stops all sending or the admin login.
+3. If `UNSUBSCRIBE_SECRET` is empty, do **not** simply set it: the unsubscribe link in every mail already sent is signed with the current value and never expires, so all of them would stop working — and so would the deletion links and the countdown pictures in those mails. The code first has to keep accepting the unsubscribe links already sent; for the deletion links and the countdown pictures it is decided first whether the old value stays valid for them or what the recipient gets instead. Then the variable is set.
+4. Only then are the fallbacks of the three variables removed from the code. What step 3 added stays for good: the old value is kept as a verify-only key under a name of its own and is never used for signing. Removing a fallback while its variable is empty stops every marketing send (no unsubscribe link can be built), the admin login or the customer sign-in.
 
 The new system gives every purpose its own secret (chapter 7.10).
 
@@ -1155,7 +1159,7 @@ Their answers decide the build order, the vertical packs, the first plays and th
 5. Which e-mail tool, and how many subscribers with a recorded double opt-in (not only "subscribed")? Which welcome or follow-up automations already run? Would you send personal mails through our system, or only through your tool?
 6. Who would approve drafts each day, and how many minutes a day are realistic?
 7. What do you pay today for chat, e-mail, an agency? What would this have to replace to be worth €449 a month — and which budget would it come from: apps, agency or staff time?
-8. Would you run a test with a control group — the advisor hidden from part of your visitors for some weeks — and may we publish the result?
+8. Would you run a test with a control group — the advisor hidden from part of your visitors for several months, depending on your traffic — and may we publish the result?
 9. What must be true legally before you switch it on, who signs off, and how long does that take?
 10. Do you work with a Shopify agency? Would you want them to run this for you?
 11. Would you sign and pay for the set-up before go-live, knowing that Shopify's app review takes about a month — and start with the advisor alone until the follow-up arrives?
@@ -1187,22 +1191,22 @@ Their answers decide the build order, the vertical packs, the first plays and th
 - Shopify: the currency of billing and payout; whether pilots may run on apps in their own organisations and pay through a services contract before approval; when customer data and the full order history are assessed; whether an app can write to the knowledge base. All four are questions to Partner Support in Phase 0. That an unreviewed public app installs only on development stores is confirmed by the extracts — re-read at build time.
 - The 90-day refresh token for expiring offline tokens is taken from one changelog entry.
 - Which models the EU inference routes offer, with caching and batch.
-- The time per approved mail, the share of visitors who start a conversation, and the share of customers with a recorded double opt-in: not measured anywhere yet.
+- The time per approved mail, the share of visitors who start a conversation, and the share of customers with a recorded double opt-in: no figure has been read yet (D9). For the time per approved mail the live system records approval and send times but no review duration, so a first figure can only be derived.
 
 ## Appendix B — Assumptions of the cost model
 
-The model is the file [`archive/saas-plan-2026-12/model/unit.mjs`](./archive/saas-plan-2026-12/model/unit.mjs); run it with `node` to reproduce every figure in chapters 7.9 and 8.
+The model is the file [`archive/saas-plan-2026-12/model/unit.mjs`](./archive/saas-plan-2026-12/model/unit.mjs); run it with `node` to reproduce the modelled figures in chapters 7.9 and 8; the rest is simple arithmetic on them.
 
 - Exchange rate 1 USD = 0.92 EUR (the repository's default).
-- List prices per million tokens: advisor and writer model $2 in / $10 out; small model $0.10 / $0.50; largest routine model $4 / $20; cache reads at about a twentieth of the input price, cache writes at 1.25 times; batch interface at half price. Cache lifetime five minutes (one hour at twice the write price). Caches are per model.
+- List prices per million tokens: advisor and writer model $2 in / $10 out; small model $0.10 / $0.50; largest routine model $4 / $20; cache reads at a twentieth of the input price for the two large models and a tenth for the small one, cache writes at 1.25 times; batch interface at half price. Cache lifetime five minutes (one hour at twice the write price). Caches are per model.
 - Advisor, new prompt design: an 18,000-token prefix (core, pack, Brain, tools — today's prompt is about 12,000–15,000 tokens per call), of which 10,000 are the shop's own part; 1.8 model calls per customer turn; 1,200 new input tokens and 450 output tokens per call; 4 turns in an average conversation, 8 in a long one; no thinking tokens. "Cold" adds one cache write of the shop's part of the prefix, "all cold" of the whole prefix. Only the prefix size has a source; the rest are assumptions.
 - Advisor, today's design: the system part of the prompt is written to the cache again on every turn, because the retrieved products sit inside it.
-- Sensitivity, warm cache: 4 turns €0.06, 6 turns €0.10, 8 turns €0.13; 4 turns with 900 output tokens per call €0.09.
+- Sensitivity, warm cache: 4 turns €0.06, 6 turns €0.10, 8 turns €0.13; 4 turns with 900 output tokens per call €0.09. The upper value for a long consultation assumes a cold prefix and 800 output tokens per call.
 - Personal mail: 6,000 input tokens (half cacheable), 700 output tokens, 1.4 generations per sent mail.
-- Usage per plan: allowances as in 8.2; nightly full profiles 5 / 15 / 40; platform sending of 1,500 / 12,000 / 50,000 mails a month at €1 per 1,000; database and hosting share €8 / €15 / €40. The plan model counts a personal mail at €0.03, a full profile at €0.02 and a strategist report at €1.00 — each rounded up from the unit estimates.
+- Usage per plan: allowances as in 8.2; nightly full profiles 5 / 15 / 40; platform sending of 1,500 / 12,000 / 50,000 mails a month at €1 per 1,000 (deliberately high, to leave room for transactional mail); conversation analysis at €0.001 per conversation; database and hosting share €8 / €15 / €40. The plan model counts a personal mail at €0.03, a full profile at €0.02 and a strategist report at €1.00 — each rounded up from the unit estimates.
 - Small-model figures assume that the small model is good enough for purchase profiles and conversation analysis. That is to be tested (Phase 2).
 - Not included: evaluation runs; the rehearsal and the Free plan's playground; trial conversations; the agency share and the annual discount; fixed platform and one-off costs (chapter 8.4); support; Shopify's share and processing fee (chapter 8.5); development.
-- Control-group arithmetic: two-sided test, 5 % error, 80 % power, base conversion 2.0 % for visitors and 3 % order rate for outreach.
+- Control-group arithmetic: two-sided test, 5 % error, 80 % power, base conversion 2.0 % for visitors and 3 % order rate for outreach. Working time is counted at 21 working days a month.
 
 Replace all of it with the recorded usage of the reference shop before fixing prices (decision D9).
 

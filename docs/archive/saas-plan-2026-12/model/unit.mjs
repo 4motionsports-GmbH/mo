@@ -126,8 +126,12 @@ for (const h of [0.05, 0.2, 0.5]) for (const lift of [0.05, 0.10, 0.20]) {
   const n = needed(0.02, lift, h);
   console.log(`holdout ${h * 100}% lift +${lift * 100}% (base 2.0%): visitors ${Math.round(n / 1000)}k; months at 20k/50k/150k visits: ${[20000, 50000, 150000].map(v => Math.round(n / v)).join(' / ')}`);
 }
-// outreach holdout: recipients needed (10 % and 50 % holdout), order rate 3 % vs 4.5 % / 6 %
-for (const h of [0.1, 0.5]) for (const [a, b] of [[0.03, 0.045], [0.03, 0.06]]) { const n = needed(a, b / a - 1, h); console.log(`outreach holdout ${h * 100}%: ${a * 100}% vs ${b * 100}% => recipients ${Math.round(n)}; months at 400 / 1500 mails: ${Math.round(n / 400)} / ${Math.round(n / 1500)}`); }
+// outreach holdout: audience needed (10 % and 50 % holdout), order rate 3 % vs 4.5 % / 6 %.
+// Only the mailed part of the audience, n * (1 - h), uses the plan's mail allowance (Start 100, Grow 400, Scale 1,500 a month).
+for (const h of [0.1, 0.5]) for (const [a, b] of [[0.03, 0.045], [0.03, 0.06]]) {
+  const n = needed(a, b / a - 1, h); const mailed = n * (1 - h);
+  console.log(`outreach holdout ${h * 100}%: ${a * 100}% vs ${b * 100}% => audience ${Math.round(n)}, mailed ${Math.round(mailed)}; months at 100 / 400 / 1500 mails: ${[100, 400, 1500].map(v => Math.round(mailed / v)).join(' / ')}`);
+}
 // (h) what the merchant must get back: fee / gross margin 30 %
 for (const [name, fee, bands] of [['Start', 149, [100e3, 500e3]], ['Grow', 449, [500e3, 3e6]], ['Scale', 990, [3e6, 15e6]]]) {
   const need = fee / 0.30; console.log(name, 'needs extra revenue/month EUR', Math.round(need), ' = share of revenue at band ends:', bands.map(b => r(need / (b / 12) * 100, 1) + '%').join(' .. '), ' orders at AOV 150/300/500:', [150, 300, 500].map(a => r(need / a, 1)).join(' / '));
