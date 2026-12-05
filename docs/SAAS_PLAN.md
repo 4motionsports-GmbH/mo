@@ -1,6 +1,6 @@
 # From Mo to a product — SaaS plan
 
-**Status:** plan for discussion, version 0.1, 4 December 2026. Nothing in this document is decided or built. It describes what exists in this repository, what a product for many Shopify shops could be, how it would be built from scratch, and what it could earn. Chapter 12 lists the decisions that are yours.
+**Status:** plan for discussion, version 0.2, 5 December 2026. Nothing in this document is decided or built. It describes what exists in this repository, what a product for many Shopify shops could be, how it would be built from scratch, and what it could earn. Chapter 12 lists the decisions that are yours.
 
 **How to read it:** chapter 1 is the whole plan on one page. Chapters 2–3 look back (what we built, what we learned), 4–6 define the product, 7 is the architecture, 8–9 the money and the route to customers, 10–13 the roadmap, risks, decisions and the questions for the two prospects.
 
@@ -52,9 +52,10 @@ One deployment for one shop: Next.js on Vercel (Frankfurt), Neon Postgres, TypeS
 
 | | |
 | --- | --- |
-| Source | ≈ 247,000 lines; 649 library modules, 217 test files |
+| Source | ≈ 247,000 lines; 649 library modules, of which 225 are pure rule cores (≈ 66,000 lines) |
+| Tests | 217 test files, 2,738 tests (≈ 46,000 lines) — all on the pure cores; none on the SQL layer, the routes or the interface; no CI pipeline |
 | HTTP routes | 195, of which 135 admin routes — each one re-checks authentication itself |
-| Database | 83 forward-only migrations, no tenant column anywhere |
+| Database | 83 forward-only migrations run by hand, about 50 tables, no tenant column anywhere |
 | Scheduled jobs | 12, all bound by a 300-second function limit |
 | Configuration | 153 environment variables (the example file is 1,019 lines) |
 | Admin | 13 screens, ≈ 54,000 lines, 47 own interface components, German |
@@ -165,6 +166,10 @@ Smaller rules that are easy to lose and expensive to relearn:
 - Long model calls: read the stream to its end, budget from the step's start, lower the effort on retry, make every step claimable.
 - Describe needs, not specifications, when embedding products.
 - Design every widget change for the oldest version still in the wild.
+- A webhook storm (an ERP pushing hundreds of stock updates in minutes) must be absorbed, not answered with errors that trigger redeliveries: acknowledge, coalesce, drain later — per shop.
+- Retry reads, never blindly retry writes to Shopify; a timed-out mutation may already have happened.
+- No signing secret may ever fall back to a value the browser can see; every encryption key needs an identifier so it can be rotated.
+- Every batch queue needs an attempt stamp, or one permanently failing record blocks a slot forever.
 
 What hurt, and therefore shapes chapter 7:
 
@@ -488,7 +493,7 @@ This chapter is a proposal to argue with, not a specification. Each section name
 | App-owned metafields | Published Q&A and advisor texts on product pages | Merchant namespace `custom.qa` |
 | Knowledge base and agent channels | Publishing the Brain outward | — |
 
-**Data in:** bulk operations for the first import; webhooks for changes; a nightly reconcile; a silence alarm per shop. All three layers exist today and stay — webhooks are a hint, the reconcile is the truth. Intake acknowledges first: verify the signature over the raw body, store the event, return, process in the worker.
+**Data in:** bulk operations for the first import; webhooks for changes; a nightly reconcile; a silence alarm per shop. All three layers exist today and stay — webhooks are a hint, the reconcile is the truth. Intake acknowledges first: verify the signature over the raw body, store the event, return, process in the worker. Shopify counts a delivery answered after five seconds as failed, and a merchant's ERP can send hundreds of stock updates in minutes; the backpressure gate that today protects one shop's API budget becomes one gate per shop. Reads are retried, mutations never blindly.
 
 **Data out:** one outbox per shop that carries the *target state* (not a list of operations), so retries and reordering are harmless — the pattern of today's `shopify_outbox`.
 
@@ -565,7 +570,7 @@ Alternative: a hosted durable-workflow service. Less to operate, but another pro
 - **Deletion and export** keep their single write paths: one function erases a person (tombstone, Shopify side queued), one applies consent changes (state, event, suppression and outbox in one transaction). A new third one purges a shop.
 - **Data minimisation rules that carry over:** no e-mail addresses, order totals or raw transcripts to the model where a summary suffices; the attribution parser never touches personal fields; admin previews are inert.
 - **AI Act.** Disclosure that the shopper talks to an AI, and marking of AI-generated images, are platform behaviour (the transparency duties apply since 2 August 2026), not merchant options.
-- **Secrets and tokens** encrypted per shop; audit log for every change that affects customers; backups with a stated deletion horizon.
+- **Secrets and tokens** encrypted per shop with envelope encryption and key identifiers, so keys can be rotated (today's single key cannot be). Every purpose has its own signing secret and none falls back to another. Audit log for every change that affects customers; backups with a stated deletion horizon.
 - **Before the public listing:** an external penetration test and a written incident process. Certification (ISO 27001 / SOC 2) only when enterprise deals ask for it.
 
 ### 7.11 The admin
@@ -584,14 +589,16 @@ Alternative: a hosted durable-workflow service. Less to operate, but another pro
 | Queue | Postgres-based | Transactional enqueue, nothing extra to run | Managed queue when volume demands |
 | AI | Provider interface over the current model family, region policy per shop | 7.6 | — |
 | Mail | One provider with EU region, multi-domain API, batch idempotency, inbound | All four are in use today | Second provider behind the same interface |
-| Tests | Unit tests on cores, isolation tests, contract tests for the widget, evaluation sets | 7.3, 7.5, 7.6 | — |
+| Tests | Unit tests on cores, tests against a real database seeded with two shops (isolation, the SQL layer), contract tests for the widget, evaluation sets — run by a CI pipeline from the first commit | Today only the pure cores are tested and nothing runs automatically | — |
 | Delivery | Migrations run automatically, forward-only, expand-then-contract | Today: by hand before each deploy | — |
 
 ### 7.13 What is ported and what is rewritten
 
-**Ported almost as they are** (pure, tested, no tenant assumption): consent resolver, gate chains, erasure plan, retention options, attribution classification and refund ladder, purchase occasions and lifecycle maths, audience specification, discount placeholder swap and mismatch detection, statistics for effect measurement, mail size and Outlook lints, the price-law checks.
+**Ported almost as they are.** About 190 of the 225 pure cores contain no reference to the client; with their tests they carry most of the hard-won logic: consent resolver, gate chains, erasure plan, retention options, Shopify retry, throttle and backpressure planners, bulk-import and outbox cores, attribution classification and refund ladder, purchase occasions and lifecycle maths, signal rules, audience specification, discount placeholder swap and mismatch detection, statistics for effect measurement, mail size and Outlook lints, the price-law checks. Porting still means work: German labels and euro or Berlin assumptions inside some cores move to settings and message catalogs.
 
-**Rewritten around the same ideas:** every store (tenant scope), prompt assembly (layers), retrieval (database instead of two 35 MB JSON blobs held in memory), jobs, the widget, the admin, mail rendering (brand tokens instead of five hard-coded imprint blocks), configuration (data instead of about 113 environment variables).
+**Content to extract first:** the system prompt core, the Konfigurator vocabulary, consent copy, product rules that match by product name — these mix platform logic with the client's content.
+
+**Rewritten around the same ideas:** every store (tenant scope — and this is where the risk sits: many edge cases live in the untested TypeScript stores, not in the cores), prompt assembly (layers), retrieval (database instead of two 35 MB JSON blobs held in memory), jobs, the widget, the admin, mail rendering (brand tokens instead of five hard-coded imprint blocks), configuration (data instead of about 113 environment variables).
 
 **Not carried over:** the legacy 1:1 mail path and its code prefix, three generations of offer logic, the first template format, per-instance caches, browser-driven step loops.
 ## 8. Pricing and economics
@@ -716,6 +723,16 @@ Assumptions still open: churn (vendor blogs put Shopify apps at 3–5 % of custo
 
 Effort is given in build weeks for the current way of working (one maintainer with AI pair-building); the reference system — 247,000 lines — was built that way within months. The ranges are honest uncertainty, not padding. Every phase ends with exit criteria, and the next phase does not start until they are met.
 
+### Three routes considered
+
+| Route | What it means | Verdict |
+| --- | --- | --- |
+| **Retrofit** — add a tenant to the current system | Every query gets a shop filter: about 810 SQL statements in 65 files, written in a style that cannot share a common filter; 49 tables with global unique keys; 95 files that read configuration from the environment; about 20 in-memory caches; the client's name in 97 code files | Not recommended. One forgotten filter shows one shop's customers to another, and no test covers the SQL layer today |
+| **Silo** — one copy of the current system per shop | Own deployment, own database, own Shopify app owned by the merchant's organisation, as today; no app review | Works within weeks for two to five shops once the client's content is moved out of the code into configuration. Operations, updates and theme work grow with every shop; no self-service, no listing. At most a bridge with an end date (decision D3) |
+| **Rebuild** — a new multi-tenant system, rule cores ported | This plan | Recommended |
+
+The rebuild is slower to the first live pilot and faster to the tenth shop. The work the silo route needs first — separating the client's knowledge from the platform — is the same work that produces the first vertical pack and the first Brain, so it is not lost either way.
+
 ### Phase 0 — Decisions and foundations (weeks 1–4)
 
 - Take decisions D1–D9 (chapter 12); sign the two design partners.
@@ -779,7 +796,7 @@ Ordered by when they block work. Each has a recommendation; none is taken.
 | --- | --- | --- | --- |
 | **D1** | **Rights and relationship with the current client.** Who owns the code, the prompts and the fitness know-how; may the shop be named as a reference; does it get exclusivity in its vertical, a discount, a share? | Settle in writing before Phase 1. A fair shape: founding-customer price for life and a say in the roadmap, no exclusivity beyond direct competitors for a limited time | Phase 0 |
 | **D2** | **Name and brand.** One product brand, with the advisor's persona named by each shop — or "Mo" everywhere? | White-label persona per shop (name, tone, avatar), neutral product brand. A merchant's advisor should sound like the merchant | Phase 0 |
-| **D3** | **Distribution.** Public app, unlisted first — or one custom app per pilot? | Public, unlisted. Shopify's rules restrict a custom app to one merchant, forbid cloning it per merchant, and the choice cannot be changed later. The price is that pilots cannot go live before the review (about a month) — ask partner support whether an app owned by the pilot's own organisation is an acceptable bridge | Phase 0 |
+| **D3** | **Distribution, and a bridge for the pilots.** Public app, unlisted first — or one custom app per pilot? And may a pilot start earlier on a separate copy of the current system? | Public, unlisted. Shopify's rules restrict a custom app to one merchant, forbid cloning it per merchant, and the choice cannot be changed later. The price: pilots cannot go live before the review (about a month). No bridge by default. Only if a prospect will not wait: one separate copy of the current system for that shop ([three routes](#three-routes-considered)), advisor only, with an end date, and after asking partner support whether an app owned by the pilot's own organisation is acceptable | Phase 0 |
 | **D4** | **Isolation model.** Shared database with row-level security, or one database per shop? | Shared with row-level security and a dedicated-database option for large tenants | Phase 0 |
 | **D5** | **The EU promise.** "Stored in the EU" for everyone and "processed only in the EU" as an option — or EU-only for all? | Option on the higher tiers; verify model availability on the EU routes first | Phase 1 |
 | **D6** | **Bulk newsletters.** Rebuild the bulk engine, or route to Klaviyo and Shopify's e-mail and keep only individual mail? | Route in year one. Decide again when ten shops are live and we know how many have no e-mail tool | Phase 3 |
@@ -795,7 +812,15 @@ Ordered by when they block work. Each has a recommendation; none is taken.
 
 ### One thing to check in the current system today
 
-While reading the admin code for this plan: the admin session cookie is signed with `ADMIN_SESSION_SECRET` and falls back to `CHAT_SHARED_SECRET` when that variable is empty (`src/lib/admin-auth.ts`, `sessionSecret()`). `CHAT_SHARED_SECRET` is the value the storefront widget sends from the shopper's browser in the `x-ms-chat-key` header, so it is not secret. If `ADMIN_SESSION_SECRET` is not set in production, an admin cookie could be forged. Please confirm it is set; the fallback should be removed either way.
+Found while reading the code for this plan. Three signing secrets fall back to `CHAT_SHARED_SECRET` when their own variable is empty:
+
+| Variable | What it signs | Where |
+| --- | --- | --- |
+| `ADMIN_SESSION_SECRET` | The admin session cookie | `src/lib/admin-auth.ts`, `sessionSecret()` |
+| `UNSUBSCRIBE_SECRET` | The unsubscribe and erase links in mails, and the countdown token | `src/lib/email-capture-store.ts`, `src/lib/email-countdown-token.mjs` |
+| `SHOPIFY_CUSTOMER_ACCOUNT_STATE_SECRET` | The state parameter of the customer sign-in | `src/lib/shopify-customer-account.ts`, `authStateSecret()` |
+
+`CHAT_SHARED_SECRET` is the value the storefront widget sends from every shopper's browser in the `x-ms-chat-key` header ([`frontend/API_CONTRACT.md`](./frontend/API_CONTRACT.md)), so it is not a secret. Where one of the three variables is empty in production, the token it protects can be forged by anyone who reads that header — in the worst case an admin cookie, or an erase link for another person's address. Whether they are set cannot be seen from the repository. Please confirm all three in the Vercel project; the fallbacks should be removed either way, and the new system has no secret in the browser at all (chapters 7.5 and 7.10).
 
 ## 13. Questions for the two prospects
 
