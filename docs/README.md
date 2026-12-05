@@ -18,7 +18,7 @@ defaults („default off in code“), never what is currently live. Screenshots 
 
 | Document | What it covers |
 | --- | --- |
-| [`SAAS_PLAN.md`](./SAAS_PLAN.md) | The plan for turning Mo into a multi-tenant product for other Shopify shops: what exists, the product, the architecture of a rebuild, pricing and economics, roadmap, open decisions. A proposal — it changes nothing in the current system and links to the documents below for how Mo works today. |
+| [`SAAS_PLAN.md`](./SAAS_PLAN.md) | The plan for turning Mo into a multi-tenant product for other Shopify shops: what exists, the product, the architecture of a rebuild, pricing and economics, roadmap, open decisions. A proposal — it changes nothing in the current system and links to the documents below for how Mo works today. Its market research and cost model are in [`archive/saas-plan-2026-12/`](./archive/saas-plan-2026-12/README.md). |
 
 ## Backend (`docs/`)
 
