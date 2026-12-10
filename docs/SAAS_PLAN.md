@@ -1,6 +1,6 @@
 # From Mo to a product — SaaS plan
 
-**Status:** plan for discussion, version 0.3, 5 December 2026. Nothing in this document is decided or built. It describes what exists in this repository, what a product for many Shopify shops could be, how it would be built from scratch, and what it could earn. Chapter 12 lists the decisions that are yours.
+**Status:** plan, version 0.4, 10 December 2026. The decisions that block the start were taken on 10 December 2026 (chapter 12, "Decided on 10 December 2026"); nothing is built yet. It describes what exists in this repository, what a product for many Shopify shops could be, how it would be built from scratch, and what it could earn. Chapter 12 lists the decisions that are yours.
 
 **How to read it:** chapter 1 is the whole plan on one page. Chapters 2–3 look back (what we built, what we learned), 4 is the market, 5–6 define the product, 7 is the architecture, 8–9 the money and the route to customers, 10–13 the roadmap, risks, decisions and the questions for the two prospects.
 
@@ -1130,6 +1130,34 @@ Each has a recommendation; none is taken. "Needed by" says which phase a decisio
 | D18 | **Agencies.** Partners who run the Desk for their clients and keep their retainer — or a competitor the product replaces? | Partners (chapter 8.2). Decide after the three interviews of chapter 9.1; build nothing for them before | Phase 3 |
 
 **Proposed defaults that nobody has decided yet.** They are written into the plan as if settled, and each can be changed: the admin in German and English from the first day; a 30-day trial; an agency share of 20 % for 24 months; a pilot price of half of Grow for six months; 70 % of working time for the build; liability insurance before the first live pilot; the allowance rule of chapter 8.1.
+
+### Decided on 10 December 2026
+
+The maintainer answered the questions of this chapter on 10 December 2026. Where the answer was "what you recommend", the recommendation below is now the decision. The table further down keeps the original options and reasons; where it differs from this list, this list wins.
+
+| # | Decision | Consequence for the plan |
+| --- | --- | --- |
+| D0 | **Rebuild from scratch**, multi-tenant, AI-native. The current system is the specification and the source of the tested rule cores, not the base | Chapter 10 stands |
+| D1 | **A joint venture of the maintainer and the client.** Both own what was built. The app and the store sit in the client's own Shopify organisation; the maintainer has admin access. A freelancer's organisation is not involved | Still to do: put ownership, the transfer of the rights into the new company and reference use in writing. The IP allow-list rule of 1 January 2027 does not apply (app and store in one organisation) |
+| D2 | **Neutral product brand; each shop names its own advisor** (name, tone, avatar) | The product name is still open and is chosen in Phase 0 with the partner, because domain, app and contracts need it |
+| D3 | **One public app, unlisted at first.** The Partner Support questions of Phase 0 are sent | — |
+| D4 | **One shared database with row-level security**; a dedicated database only by agreement for large tenants | — |
+| D5 | **One EU processing route for all shops**, if the Phase-0 spike finds the needed models with prompt caching there. If not, "stored in the EU, processed under the provider's terms" with EU-only as an option. Decided by the end of Phase 0 | The data-processing agreement names the place of processing |
+| D7 | **Embedded in the Shopify admin**, with a full-screen mode for the Desk and the editors | — |
+| D8 | **The current system stays with the client as a playground** for new ideas until the new product covers what the shop needs. Ideas that prove themselves there are written down as a requirement for the new system, not ported as code | Changes chapter 10 ("maintenance only"): feature work on the current system is allowed but competes with the build for the same time |
+| D9 | **The real numbers are exported** from production | First task of Phase 0; the queries are prepared |
+| D15 | **A new company is founded** for the product | It must exist before the pilots sign; the pilots' contracts and data-processing agreements are signed by it. A named stand-in is still needed from the first live pilot |
+| D16 | **Advisor first** (route A). In addition, the Customer X-ray is run by hand for both prospects in Phase 0 from their order exports, with the existing repurchase analysis | The prospects see the customer half months before it is built |
+| D17 | **No bridge copy of the current system.** Pilots start on the new product once it is production-ready and gives value | — |
+| Market | **Germany first, then Austria and Switzerland (DACH, German language).** The GDPR and § 7 UWG depth, the German consent texts and German services such as Pingen are the advantage. The code is multi-language and multi-currency from the first commit (message catalogs, no hard-coded euro or Berlin) so that English-language markets need no rewrite | Chapter 4.4: the first market is small (≈ 1,400 ideal shops), enough for the conservative and the base scenario |
+| Stack | **Shopify's React Router app template**, web and worker on one container host in Frankfurt, managed Postgres in the EU with pgvector | Closes spike 8 of Phase 0: Shopify's tooling, token exchange and extensions target this template; one host gives a fixed outbound address and no 300-second limit |
+| Pilots | **Two further Shopify shops** have said they would pay for a subscription. They become the paid design partners of chapter 9.2 | — |
+
+**Defaults, now decided:** a 30-day trial; an agency share of 20 % for 24 months; a pilot price of half of Grow for six months; liability insurance before the first live pilot; the allowance rule of chapter 8.1. Changed from the proposal: the admin is built with message catalogs from the first day but ships in German only until Phase 3; the calendar assumes **60 %** of working time for the build instead of 70 %, because the client's playground and the founding of the company take time.
+
+**On "a few weeks until it is perfect".** The maintainer wants to build for a few weeks before showing the prospects one complete system. The plan keeps its phases, because the parts that take longest — Shopify's app review, the data approvals, each pilot's legal sign-off and sending domain — do not get shorter by building more first. What changes: the prospects see a working demo on a development store filled with their own catalog at the end of every phase, not only at the end.
+
+**Still open:** the product name; the written joint-venture agreement; D6, D10, D11, D12, D13, D14, D18 in their phases.
 
 ### Two things to check in the current system now
 
