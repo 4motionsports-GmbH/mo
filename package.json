@@ -26,6 +26,7 @@
     "konfigurator:reset": "node --env-file=.env scripts/reset-konfigurator-data.mjs",
     "gif:shrink": "node scripts/shrink-gif.mjs",
     "analyze:repurchase": "node --env-file=.env scripts/analyze-repurchase.mjs",
+    "analyze:xray": "node --env-file=.env scripts/customer-xray.mjs",
     "hero:gradient": "node scripts/hero-gradient.mjs",
     "hero:compare": "node --env-file=.env scripts/hero-quality-compare.mjs",
     "db:proxy": "node scripts/dev-neon-proxy.mjs",
