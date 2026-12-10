@@ -118,3 +118,28 @@ Nur abgeschlossene Käufe zählen (`PAID`, `PARTIALLY_REFUNDED`) — dieselbe
 Definition wie in `shopify-orders.ts`. Gast-Checkouts ohne Kundenzuordnung
 werden verworfen und in der Datengrundlage ausgewiesen, damit sichtbar bleibt,
 wie viel der Historie die Analyse nicht sehen kann.
+
+## Kunden-Röntgen (Customer X-ray)
+
+`npm run analyze:xray` rechnet dieselben Fragen verallgemeinert für **jeden**
+Shop — die kostenlose Erstanalyse, die der SaaS-Plan als „Customer X-ray“
+vorsieht. Es liest nur das lokale Ledger (`customers`-Einwilligungsspalten und
+`customer_orders`), nie Shopify, und gibt nur Aggregate aus.
+
+Unterschiede zu dieser Analyse, alle in
+[`src/lib/customer-xray.mjs`](../src/lib/customer-xray.mjs) (pur, getestet; die
+Regeln für Kaufgelegenheiten und Ankerwert kommen unverändert aus
+`repurchase-analysis.mjs`):
+
+- **Wertstufen je Shop** aus p40/p80 der Ankerwerte, auf lesbare Beträge
+  gerundet; `--tiers 150,1500` erzwingt die Stufen dieses Shops zum Vergleich.
+- **Zensierte Wiederkaufskurve** (Kaplan–Meier): wer vor 40 Tagen zum ersten Mal
+  kaufte, zählt als „bis Tag 40 nicht zurück“, nicht als „nie“.
+- **Zubehör-Regel**: gepflegte Ergänzungen (`compatibleWith` bzw. Shopifys
+  Search & Discovery), sonst ein Ersatzmaß — andere Kategorie, unter dem halben
+  Ankerpreis. Der Bericht nennt die verwendete Regel.
+- **Lebenszyklus-Grenzen gemessen** statt fest, dazu Einwilligungs-Mix,
+  stille wertvolle Kunden, Eignungsurteil und Amortisationszeile.
+
+Die Zahlen ersetzen nichts in der Produktion: `campaign-segments.mjs` behält
+seine Grenzen, bis ein Mensch anders entscheidet.
