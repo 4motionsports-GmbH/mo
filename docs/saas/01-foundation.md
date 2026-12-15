@@ -1,0 +1,380 @@
+# 01 — Foundation
+
+> **Owner of:** the binding technical frame of the product — principles, stack, processes and hostnames, repository layout, the tenancy pattern, conventions, the naming registry, phases, the chapter template and the definition of done.
+> **Every other chapter conforms to this one.** Where a chapter and this file disagree, this file wins until it is changed; a change here is a change of the specification and is made first (see [`AGENTS.md`](./AGENTS.md)).
+> **Not here:** what is decided or still open ([`00-decisions.md`](./00-decisions.md)), what the product does ([`02-product.md`](./02-product.md)), the full table definitions ([`03-data-model.md`](./03-data-model.md)), the full interface contracts ([`04-api.md`](./04-api.md)).
+
+Facts about vendors (versions, limits, prices) in this file come from the briefs in [`research/`](./research/), collected on 15 December 2026. Re-read a fact at its source before relying on it in code.
+
+## 1. Principles
+
+| # | Principle | What it means in code |
+| --- | --- | --- |
+| 1 | **EU-only by default** | Personal data that the platform processes is stored and processed in the EU by providers headquartered in the EU. Every third-party service is a row in the sub-processor register ([`41-privacy-security.md`](./41-privacy-security.md)) before it is used. The exceptions are named there and nowhere else. |
+| 2 | **Multi-tenant from the first table** | A shop is a column, a row-level policy and a test — never a convention (section 6). |
+| 3 | **One codebase, four process roles** | `admin`, `edge`, `worker` and the static `site`. One database. No microservices. |
+| 4 | **Pure core, I/O around it** | Rules live in dependency-free, unit-tested functions in `packages/core`. Everything that talks to a database, Shopify, a model or a mail provider lives outside it. |
+| 5 | **The model proposes, code decides** | Anything with legal or monetary weight — product cards, prices, availability, discount codes, consent, statistics, sending — is enforced by code. A model never computes a number the merchant sees. |
+| 6 | **Configuration is data** | Settings, legal attestations, feature flags, plans and jurisdiction rules are rows or versioned files with an author, a date and a history. Environment variables hold infrastructure addresses and secrets only. |
+| 7 | **Fail closed where the law is, fail soft everywhere else** | Consent, sending gates, tenant checks and billing limits refuse on doubt. Background work logs and continues. A failure of ours never breaks the merchant's storefront. |
+| 8 | **Short transactions** | No transaction stays open across a model call, a Shopify call, a mail-provider call or a stream. |
+| 9 | **Everything is reproducible** | Infrastructure, schema, seed data, prompts, vertical packs, plans and legal texts are files in the repository. Nothing is configured by hand in a console and left undocumented. |
+| 10 | **Built for people who are not engineers** | No theme code, no terminal, no DNS before the first result. Every step verifies itself and says in plain language what to do next. German and English from the first day. |
+| 11 | **Each fact has one owner** | In the specification and in the code: one function applies consent, one erases a person, one checks the sending gates, one file defines the plans. |
+
+## 2. System overview
+
+```
+ Shopper's browser                 Merchant                               Platform team
+┌──────────────────────┐          ┌───────────────────────────────┐      ┌───────────────┐
+│ Theme app extension  │          │ Shopify admin (embedded app)  │      │ Ops console   │
+│ loader → panel       │          │ or standalone console         │      │ ops.{{domain}}│
+└───┬──────────────┬───┘          └───────────────┬───────────────┘      └───────┬───────┘
+    │ App Proxy    │ token, SSE                   │ session token / session      │ passkey
+    ▼ (bootstrap)  ▼                              ▼                              ▼
+┌───────────────────────────────┐   ┌──────────────────────────────────────────────────────┐
+│ EDGE  api.{{domain}}          │   │ ADMIN  app.{{domain}}                                │
+│ widget API · public API ·     │   │ merchant app (embedded + standalone) · ops console   │
+│ webhook intake · link hosts   │   │                                                      │
+└───────────────┬───────────────┘   └───────────────────────────┬──────────────────────────┘
+                │   every unit of database work: one short transaction scoped to one shop   │
+                ▼                                                                           ▼
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ POSTGRESQL (Hetzner, Germany)  row-level security per shop · vectors · queue · outbox        │
+└───────────────────────────────────────────────┬──────────────────────────────────────────────┘
+                                                ▼
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ WORKER  imports · sync · facts · drafts · sends · analysis · reports · retention · purge     │
+└───────┬───────────────────┬───────────────────────┬──────────────────────┬───────────────────┘
+        ▼                   ▼                       ▼                      ▼
+   AI provider (EU)    Shopify Admin API      Mail provider (EU)     Object storage (Hetzner)
+
+ Visitor ──▶ SITE  www.{{domain}}  static: landing, pricing, legal, help centre, developer docs
+```
+
+### 2.1 Process roles
+
+| Role | Runs | Serves | Scales by | Must survive |
+| --- | --- | --- | --- | --- |
+| `edge` | `apps/edge` (Node, Hono) | Storefront widget API with streaming, public API, webhook intake (Shopify, mail provider), link hosts (unsubscribe, confirm, redirect, offer, data request) | Instances behind the load balancer; stateless | Admin deploys, worker backlog, a slow model (timeouts), a database outage (widget hides itself; links answer with a static page) |
+| `admin` | `apps/admin` (Node, React Router) | The merchant app inside the Shopify admin and as a standalone console; the ops console on its own hostname | Instances; sticky sessions not required | Storefront spikes (separate pool and instances) |
+| `worker` | `apps/worker` (Node, queue consumers and schedules) | Everything longer than a request | Concurrency per queue; fair share per shop | Restarts at any point (checkpoints, idempotency keys) |
+| `site` | `apps/site` (static files) | Landing page, pricing page, legal pages, help centre, developer documentation | A file server | Everything else being down |
+
+All three Node roles are built from one container image and started with a different command. They share the packages below and never call each other over HTTP; they meet in the database (queue, outbox).
+
+### 2.2 Hostnames
+
+`{{domain}}` is the product domain and `{{link_domain}}` a separate registered domain for links in mails; both are open ([`00-decisions.md`](./00-decisions.md)).
+
+| Host | Role | Purpose |
+| --- | --- | --- |
+| `www.{{domain}}` | site | Marketing site, pricing, legal, `/hilfe` and `/help` (help centre), `/developers` |
+| `app.{{domain}}` | admin | Application URL of the Shopify app; standalone console |
+| `api.{{domain}}` | edge | Widget API, public API, webhooks |
+| `ops.{{domain}}` | admin | Ops console; reachable only through the operator VPN |
+| `status.{{domain}}` | external | Status page, hosted outside the main infrastructure |
+| `<shop-slug>.{{link_domain}}` | edge | Default link host of a shop: every link in a mail (unsubscribe, confirm, redirect, offer, data request) and mail images |
+| `<label>.<merchant domain>` | edge | Optional link host on the merchant's own domain (CNAME to us, certificate issued on demand) |
+| `<label>.<merchant domain>` | mail provider | The shop's sending subdomain for marketing mail (DNS at the merchant) |
+| `notify.{{domain}}` | mail provider | Platform sending domain for transactional mail |
+
+Links in mails never go through the Shopify App Proxy, because they must work after an uninstall.
+
+## 3. Stack
+
+One choice per concern. An alternative is used only after an architecture decision record (ADR) replaces the row.
+
+| Concern | Choice | Reason |
+| --- | --- | --- |
+| Language | TypeScript, `strict`, ES modules, on the Node.js LTS line that Shopify's CLI and server package support (22.12 or newer at the time of writing) | One language for server, widget, site and infrastructure scripts; best supported by Shopify's tooling and by coding agents |
+| Package management | pnpm workspaces; task running with Turborepo; every dependency pinned to an exact version; a new release is adopted only after a minimum age of 7 days (package-manager setting), security fixes excepted; Renovate proposes updates | One lockfile, cached builds; several core packages publish daily, and a fresh release is the usual carrier of a supply-chain incident |
+| Lint and format | Biome | One fast tool; import-boundary rules through `dependency-cruiser` |
+| Validation | Zod schemas in `packages/contracts`; types are inferred from them | One definition for runtime checks, TypeScript types and the OpenAPI document |
+| Merchant app | React Router 7 (framework mode; not major 8 while Shopify's package requires 7) scaffolded from Shopify's official React Router template, with Shopify's server package (`@shopify/shopify-app-react-router`) for session tokens and token exchange. Screens are built from Shopify's Polaris web components (`s-*` elements) and App Bridge; navigation is `<s-app-nav>`; the Desk, the mail composer and the Brain editor open full screen in `<s-app-window>`. The app draws no sidebar, top bar or global search of its own. Own React components only inside a page (transcript view, mail preview, charts), styled with the tokens of `packages/ui` | The combination Shopify's template, security fixes and review requirements target; the React Polaris library is no longer maintained (see [`research/shopify-platform.md`](./research/shopify-platform.md)) |
+| Shopify API | GraphQL Admin API only, one pinned version in `packages/shopify` (the latest stable at the start of the build), raised every quarter by a scheduled work package; configuration, scopes, webhooks and network access declared in the app's TOML file | New public apps may not use REST; an unsupported version is served silently by the oldest supported one |
+| Edge API | Hono 4 on Node (major 5 once the OpenAPI and rate-limit middleware support it) | Small, fast, first-class streaming, generates OpenAPI from the Zod contracts |
+| Widget | Preact + TypeScript in a Shadow DOM; loader in the theme app extension, panel bundle served by `edge` | Size budget of the extension; isolation from any theme |
+| Public site and docs | Astro (static output) with Starlight for the help centre and developer docs; Pagefind for search | Static, fast, multilingual, no external search service |
+| Database | PostgreSQL (current stable major) with `pgvector`, `pg_trgm`, `unaccent`; row-level security | One system of record: relational data, vectors, full text, queue and outbox in one transaction |
+| Connection pooling | PgBouncer in transaction mode; one pool per process role | Many short transactions; `SET LOCAL` is transaction-scoped and therefore pool-safe |
+| Database access | Kysely with types generated by `kysely-codegen`; plain SQL migrations run by `dbmate` (numbered, forward-only, strict order, migration lock) | SQL stays visible and reviewable; row-level security is written in SQL |
+| Queue and schedules | `pg-boss` in the same database; the shop id is the fairness group of every tenant job; the worker's listener uses a direct database connection, not the pooler | Transactional enqueue; dead-letter queues, schedules and per-tenant concurrency built in; nothing extra to run |
+| AI | Own provider port in `packages/ai`; adapter for Mistral (default) and an OpenAI-compatible adapter for a second EU route | EU provider; models are roles in configuration, not names in code |
+| Mail | Own provider port in `packages/mail`; one EU provider, a second behind the same port; MJML for rendering | EU data flow; many sending domains by API |
+| Object storage | Hetzner Object Storage (S3 API) | Same provider and jurisdiction as the servers |
+| Authentication | Shopify session tokens for merchants in the admin, verified by Shopify's server package. Own accounts (invited users, agency users, operators) through the Better Auth library inside the `admin` process: e-mail link and passkey, a time-based code as second factor for operators; its tables live in the schema `auth` of our database. Fallback recorded in [`21-auth.md`](./21-auth.md): own session table with `@simplewebauthn/server` | No passwords anywhere; no external identity provider and no further sub-processor |
+| Signing and encryption | `jose` (EdDSA) for short-lived tokens; HMAC-SHA-256 with one key per purpose for links; libsodium envelope encryption for stored secrets | One key per purpose with a key id; no key falls back to another |
+| Internationalisation | `i18next` with ICU messages in `packages/i18n`; the widget uses a minimal lookup over the same catalogs | German and English from the first day; more EU languages are added as catalogs |
+| PDF | Gotenberg (self-hosted HTML-to-PDF) | Reports and agreements from the same HTML templates |
+| Tests | Vitest (unit; integration against a real PostgreSQL started by Testcontainers from the production image), Playwright (end-to-end, accessibility with axe, screenshots), Mailpit (mail sink), k6 (load) | See [`42-quality.md`](./42-quality.md) |
+| Observability | OpenTelemetry in every process; JSON logs with `pino`; an OpenTelemetry Collector feeding self-hosted VictoriaMetrics, VictoriaLogs and VictoriaTraces with Grafana on top; errors to self-hosted GlitchTip through the Sentry SDK; an uptime probe and status page (Gatus) on a small server at a second EU provider | Vendor-neutral; no personal data leaves our servers; the probe must not share the platform's fate |
+| Analytics | Website: self-hosted, cookieless Umami. Product: own event table in PostgreSQL; no third-party script in the admin or the widget | No consent banner on the site; no further sub-processor |
+| Bot defence | Self-hosted proof-of-work challenge (ALTCHA) on public forms, rate limits kept in PostgreSQL, honeypot fields | Nothing leaves our servers; no cookies |
+| Feature flags | Own tables with a typed registry in code (section 7) | No vendor needed |
+| Hosting | Hetzner Cloud, Germany; second Hetzner location for backups | See [`40-infrastructure.md`](./40-infrastructure.md) |
+| Infrastructure as code | OpenTofu (`hcloud` provider) for Hetzner resources including DNS; Ansible for host baseline and the database servers; Kamal 2 for deploying the application containers; secrets as SOPS files encrypted with age keys | Reproducible; small enough for one operator; no secrets server to run |
+| Source and CI | GitHub for source and pull requests; CI on a self-hosted runner on Hetzner; container images in a self-hosted registry backed by Object Storage; every CI action pinned by commit hash; dependency and image scanning in the pipeline (OSV-Scanner, Grype) | Source code contains no personal data; builds, images and deploy credentials stay in the EU |
+
+Concrete versions, the chosen models, the mail provider and server types are fixed in the owner chapters ([`11-advisor.md`](./11-advisor.md), [`17-messaging.md`](./17-messaging.md), [`40-infrastructure.md`](./40-infrastructure.md)) from the research briefs.
+
+## 4. Repository layout
+
+A new repository. This specification moves into its `docs/` folder on the first day.
+
+```
+apps/
+  admin/            merchant app (embedded + standalone) and ops console — React Router
+  edge/             widget API, public API, webhook intake, link hosts — Hono
+  worker/           queue consumers and schedules
+  site/             marketing site, pricing, legal, help centre, developer docs — Astro
+extensions/
+  theme/            theme app extension: app embed (loader) and app blocks
+  pixel/            web pixel extension
+  customer-account/ customer account extension            [P3]
+  admin-blocks/     blocks on customer and order pages    [P3]
+  flow/             Shopify Flow triggers and actions     [P3]
+packages/
+  core/             pure rules, no I/O, 100 % unit-tested (consent, gates, attribution, facts,
+                    statistics, allowances, price-law checks, token formats)
+  contracts/        Zod schemas of every external contract; OpenAPI generation
+  db/               SQL migrations, generated types, tenant transaction helper, isolation tests
+  platform/         configuration, logging, errors, ids, clock, crypto, audit, feature flags, settings
+  shopify/          Admin API client, token service, webhook verification, bulk operations,
+                    rate gate, billing calls
+  ai/               provider port, adapters, model roles, metering, prompt assembly, evaluation harness
+  mail/             provider port, adapters, rendering, sending domains, link signing
+  modules/
+    catalog/  brain/  advisor/  customers/  trust/  outreach/  proof/  billing/  onboarding/
+                    application services of each module: orchestrate core + db + ports
+  widget/           source of loader and panel
+  ui/               shared React components of the merchant app that are not Shopify's
+  i18n/             message catalogs (de, en; later fr, nl, it, es, pl)
+  plans/            plans.json — the single definition of plans, entitlements and allowances
+  packs/            vertical packs as data
+  testing/          fixtures (two seeded shops), fakes for Shopify, AI and mail providers
+infra/
+  tofu/             Hetzner resources
+  ansible/          host configuration
+  deploy/           Kamal configuration
+docs/               this specification, ADRs (docs/adr/), runbooks (docs/runbooks/)
+AGENTS.md           rules for coding agents (from docs/saas/AGENTS.md)
+```
+
+### 4.1 Dependency rules (enforced in CI)
+
+- `packages/core` imports nothing but the standard library.
+- `packages/modules/<m>` exports a public interface from its `index.ts`. Another module or an app imports only that. Cross-module effects travel as domain events (section 8.2) or as calls to the public interface listed in the owner chapter.
+- `apps/*` contain routing, request parsing and rendering only. A rule that could be unit-tested does not live in an app.
+- Only `packages/db` writes SQL. Only `packages/shopify`, `packages/ai` and `packages/mail` talk to their vendors.
+- `apps/edge` never imports React. `packages/widget` imports nothing from the server packages except `contracts`.
+
+## 5. The modules
+
+| Module | German UI name | Package | Requirement prefix | Chapter |
+| --- | --- | --- | --- | --- |
+| Product definition | — | — | `PRD` | [`02-product.md`](./02-product.md) |
+| Shopify app | — | `packages/shopify` | `SHP` | [`10-shopify-app.md`](./10-shopify-app.md) |
+| Advisor and AI layer | Berater | `modules/advisor`, `packages/ai` | `ADV` | [`11-advisor.md`](./11-advisor.md) |
+| Widget | — | `packages/widget`, `extensions/theme` | `WGT` | [`12-widget.md`](./12-widget.md) |
+| Catalog and Brain | Beratungswissen | `modules/catalog`, `modules/brain` | `BRN` | [`13-brain.md`](./13-brain.md) |
+| Customers | Kunden | `modules/customers` | `CUS` | [`14-customers.md`](./14-customers.md) |
+| Trust | Recht & Sicherheit | `modules/trust` | `TRU` | [`15-trust.md`](./15-trust.md) |
+| Desk and Campaigns | Eingang, Kampagnen | `modules/outreach` | `OUT` | [`16-outreach.md`](./16-outreach.md) |
+| Messaging | — | `packages/mail` | `MSG` | [`17-messaging.md`](./17-messaging.md) |
+| Proof | Wirkung | `modules/proof` | `PRF` | [`18-proof.md`](./18-proof.md) |
+| Merchant app | — | `apps/admin`, `packages/ui` | `ADM` | [`19-admin-app.md`](./19-admin-app.md) |
+| Onboarding | Einrichtung | `modules/onboarding` | `ONB` | [`20-onboarding.md`](./20-onboarding.md) |
+| Authentication | — | `packages/platform` | `AUT` | [`21-auth.md`](./21-auth.md) |
+| Plans and billing | Tarif | `modules/billing`, `packages/plans` | `BIL` | [`22-billing.md`](./22-billing.md) |
+| Public website | — | `apps/site` | `WEB` | [`30-site.md`](./30-site.md) |
+| Documentation | — | `apps/site`, `docs/` | `DOC` | [`31-docs.md`](./31-docs.md) |
+| Infrastructure | — | `infra/` | `OPS` | [`40-infrastructure.md`](./40-infrastructure.md) |
+| Privacy and security | — | all | `SEC` | [`41-privacy-security.md`](./41-privacy-security.md) |
+| Quality | — | all | `QA` | [`42-quality.md`](./42-quality.md) |
+| Data model (consolidated) | — | `packages/db` | `DAT` | [`03-data-model.md`](./03-data-model.md) |
+| Interfaces (consolidated) | — | `packages/contracts` | `API` | [`04-api.md`](./04-api.md) |
+| Build plan | — | — | `WP` | [`50-build-plan.md`](./50-build-plan.md) |
+
+## 6. Tenancy
+
+- **Model.** `organizations` → `shops` → `memberships` of `users`. A shop is one Shopify store and the unit of isolation, billing and deletion. Every shop belongs to exactly one organization, created with it; agencies and multi-brand merchants are organizations with several shops.
+- **Column.** Every tenant table has `shop_id uuid not null` as the first column of its primary key or of a unique index, and of every index that serves tenant queries. A unique key that was global in the proof of concept is `(shop_id, …)` here.
+- **Policy.** Every tenant table has row-level security enabled and forced:
+
+  ```sql
+  alter table customers enable row level security;
+  alter table customers force row level security;
+  create policy tenant_isolation on customers
+    using      (shop_id = nullif(current_setting('app.shop_id', true), '')::uuid)
+    with check (shop_id = nullif(current_setting('app.shop_id', true), '')::uuid);
+  ```
+
+  Without a shop set, the expression is null and no row is visible or writable.
+- **Roles.** Three database roles. `app_tenant` (no `BYPASSRLS`): used by `edge`, `admin` and by jobs that work for one shop. `app_platform` (`BYPASSRLS`): used by the queue, schedulers, webhook intake before the shop is known, and the ops console; every use names a reason and is written to the audit log. `app_migrator`: owns the schema, runs migrations, never used at run time.
+- **The two doors.** All database work goes through one of two helpers in `packages/db`; a lint rule forbids any other access.
+
+  ```ts
+  db.withShop(shopId, async (tx) => { /* begin; set_config('app.shop_id', shopId, true); … commit */ })
+  db.asPlatform(reason, async (tx) => { /* platform role; audit row with reason, caller, shop ids touched */ })
+  ```
+
+- **Proof.** Two automated checks block every merge: (a) a migration check — every table has `shop_id` and the policy above, or is on the allow-list of platform tables in `packages/db/platform-tables.ts`; (b) the isolation suite — every exported repository function runs as shop A against a database seeded with shops A and B and must neither read nor change a row of B.
+- **Beyond the database.** Row-level security protects PostgreSQL only. Cache keys, object-storage keys (`shops/<shop_id>/…`), rate-limit keys, queue payloads, log lines and metrics labels carry the shop id; the checklist is in [`41-privacy-security.md`](./41-privacy-security.md).
+- **Dedicated database.** Nothing in the code assumes one database: `db.withShop` resolves the connection from the shop. A dedicated database for a large tenant is the same schema behind another connection string.
+
+## 7. Conventions
+
+| Topic | Rule |
+| --- | --- |
+| Identifiers | `uuid` version 7 for every primary key, generated by the database. Shopify ids are stored as `bigint` (the numeric part) in columns named `shopify_<thing>_id`; global ids are built when calling Shopify. Public tokens are random 128-bit values, base64url, stored hashed. |
+| Time | `timestamptz` in UTC. A shop's time zone (`shops.iana_timezone`) is applied at the edges: schedules, quiet hours, display. Code takes time from an injected clock, never from `Date.now()` directly. |
+| Money | An amount is always `<name>_minor bigint` plus `currency char(3)`. Sums never mix currencies. Net and gross are separate columns where both exist. |
+| Text and language | Every string a person reads comes from a message catalog, keyed `<area>.<screen>.<element>`. Locale tags are BCP 47 (`de`, `en`, `de-AT`). The shopper's language comes from the storefront, the staff member's from their Shopify or account setting. |
+| Numbers and dates in the UI | Through the formatters in `packages/platform/format` (locale, shop time zone, currency). No direct `toLocaleString` in app code. |
+| Personal data | Every column is classified in the migration by a comment `pii:<class>` (`none`, `identifier`, `contact`, `content`, `behaviour`, `sensitive`); the classes and their handling are owned by [`41-privacy-security.md`](./41-privacy-security.md). E-mail addresses are stored normalised (trimmed, lower case) plus a keyed hash `email_hash` used for joins, suppression and tombstones. |
+| Logs and telemetry | Structured JSON. Always: `request_id`, `shop_id`, `role`, `module`. Never: names, e-mail addresses, message or mail content, tokens. A redaction test runs the fixtures through the logger. |
+| Errors | Typed errors from `packages/platform/errors` with a stable `code` in snake case. HTTP responses use one envelope: `{ "error": { "code", "message", "request_id", "details"? } }`; `message` is localised and safe to show. |
+| HTTP | JSON in and out; resources are returned directly, lists as `{ "data": [...], "next_cursor": string \| null }`; cursor pagination only; idempotent writes accept an `Idempotency-Key` header. |
+| Settings | A setting is a row in `shop_settings` with a key from the registry in `packages/platform/settings`, a Zod schema, a default and a history row per change. Feature flags are rows in `feature_flags` with per-shop overrides. |
+| Legal approvals | A named person confirms a specific text version on a date (`attestations`). No attestation, no send. There are no legal switches in the environment. |
+| External calls | Through the ports only, each with a timeout, a retry policy for reads, an idempotency key for writes, and a metering or audit row. |
+| Secrets | From the environment at start, validated by a Zod schema; a missing secret stops the process. Stored secrets (Shopify tokens, provider credentials per shop) are envelope-encrypted with a key id. |
+| Naming | Tables and columns: `snake_case`, plural table names. TypeScript: `camelCase` values, `PascalCase` types. Files: `kebab-case.ts`. Jobs: `<module>.<thing>.<verb>`. Events: `<module>.<entity>.<past participle>`. Routes: `/v1/<surface>/<resource>`. |
+| Feature keys | Entitlements are keys from `packages/plans/plans.json` (for example `desk.plays.all`); code asks `entitled(shop, key)` and never compares plan names. |
+| Test mode | A conversation, a visitor, a mail or an order flagged `is_test` is excluded from every figure, allowance and attribution. The flag exists on every table that feeds a number. |
+
+## 8. Cross-cutting patterns
+
+### 8.1 Jobs
+
+- Enqueue in the same transaction as the change that causes the job. A job payload is `{ shop_id, … }` with ids, never personal data.
+- A handler is wrapped: it loads the shop, checks that the shop is active, opens tenant transactions through `db.withShop`, and records start, end and outcome.
+- Every external effect has an idempotency key derived from the row that owns it. Long jobs proceed in steps with checkpoints and resume after a restart.
+- Fair share per shop on every queue; Shopify's rate limit is tracked per shop ([`10-shopify-app.md`](./10-shopify-app.md)).
+- Schedules are per shop, spread by a hash of the shop id, in the shop's time zone.
+- A job that fails for good lands in the dead-letter view of the ops console and raises an alert.
+
+### 8.2 Domain events and the outbox
+
+A module announces what happened by inserting a row into `outbox_events` in the same transaction. A dispatcher job delivers it to subscribers inside the system (other modules), and from Phase 3 to merchants' webhooks and Shopify Flow. Events carry ids, not personal data. The event names are registered in section 9.4.
+
+### 8.3 Webhook intake
+
+Verify the signature over the raw body, insert into `webhook_inbox` with the vendor's event id as the deduplication key, acknowledge, process in the worker. Webhooks are a hint; the nightly reconcile is the truth.
+
+### 8.4 The Shopify outbox
+
+Writes to Shopify (tags, consent, discount codes, erasure requests) are rows in `shopify_outbox` that carry the **target state**, so retries and reordering are harmless.
+
+### 8.5 The gate chain
+
+One function in `packages/core` decides whether a message may be sent to a person: master approval → consent read fresh → double-opt-in proof where the jurisdiction policy requires it → suppression → objection → frequency cap → plan allowance. It is called at audience refresh, at draft, at approval and at send, and fails closed ([`15-trust.md`](./15-trust.md)).
+
+### 8.6 Single write paths
+
+| Effect | The only function that does it | Owner |
+| --- | --- | --- |
+| Change a consent | `trust.applyConsent` | [`15-trust.md`](./15-trust.md) |
+| Erase a person | `trust.erasePerson` | [`15-trust.md`](./15-trust.md) |
+| Purge a shop | `trust.purgeShop` | [`15-trust.md`](./15-trust.md) |
+| Send a message | `outreach.send` → `mail.deliver` | [`16-outreach.md`](./16-outreach.md), [`17-messaging.md`](./17-messaging.md) |
+| Call a model | `ai.call` (meters every call) | [`11-advisor.md`](./11-advisor.md) |
+| Count usage against an allowance | `billing.count` | [`22-billing.md`](./22-billing.md) |
+| Attribute an order | `proof.attributeOrder` | [`18-proof.md`](./18-proof.md) |
+| Write an audit entry | `platform.audit` | [`21-auth.md`](./21-auth.md) |
+
+## 9. Naming registry
+
+Chapters use these names. A chapter that needs a new name adds it in its own text; the consolidated chapters [`03-data-model.md`](./03-data-model.md) and [`04-api.md`](./04-api.md) are the final registries.
+
+### 9.1 Tables
+
+| Area | Tables |
+| --- | --- |
+| Tenancy and access | `organizations`, `shops`, `shop_installations`, `users`, `memberships`, `invitations`, `auth_sessions`, `auth_passkeys`, `auth_verifications`, `api_keys`, `audit_log` |
+| Configuration | `shop_settings`, `shop_settings_history`, `feature_flags`, `shop_feature_flags`, `attestations`, `brand_tokens` |
+| Billing | `subscriptions`, `usage_periods`, `usage_events`, `top_ups` |
+| Catalog | `products`, `product_variants`, `collections`, `product_collections`, `variant_prices`, `product_documents`, `shop_pages`, `catalog_sync_state` |
+| Brain | `brain_versions`, `brain_items`, `brain_sources`, `interview_sessions`, `interview_answers`, `rehearsal_runs`, `rehearsal_conversations`, `answer_queue_items`, `packs`, `shop_packs`, `eval_sets`, `eval_cases`, `eval_runs`, `eval_results`, `change_log` |
+| Advisor | `visitors`, `conversations`, `messages`, `need_profiles`, `conversation_analyses`, `conversation_feedback`, `handovers`, `ai_calls`, `ai_budgets` |
+| Customers | `customers`, `customer_identities`, `identity_link_codes`, `orders`, `order_lines`, `refunds`, `customer_facts`, `shop_measurements`, `xray_reports`, `customer_profiles`, `merge_candidates` |
+| Trust | `consent_events`, `consent_texts`, `doi_requests`, `suppressions`, `jurisdiction_policies`, `dsr_requests`, `erasure_tombstones`, `retention_policies`, `retention_runs`, `exports`, `processing_agreements` |
+| Outreach | `plays`, `shop_plays`, `signals`, `desk_items`, `drafts`, `approvals`, `campaigns`, `campaign_recipients`, `outbound_messages`, `message_events`, `discount_codes`, `links`, `holdout_assignments` |
+| Messaging | `sending_domains`, `sender_identities`, `link_hosts`, `mail_templates` |
+| Proof | `attribution_tokens`, `attributions`, `experiments`, `experiment_assignments`, `experiment_results`, `metric_snapshots`, `reports`, `pooled_contributions`, `benchmarks`, `improvement_suggestions` |
+| Integration and operations | `webhook_inbox`, `outbox_events`, `shopify_outbox`, `sync_runs`, `webhook_endpoints`, `webhook_deliveries`, `alerts`, `capacity_limits`, `onboarding_states` |
+
+Platform tables without `shop_id` (allow-list): `organizations`, `users`, `auth_*`, `feature_flags`, `packs`, `plays`, `jurisdiction_policies`, `benchmarks`, `capacity_limits`, and the queue's own schema.
+
+### 9.2 Routes
+
+| Surface | Prefix | Authentication |
+| --- | --- | --- |
+| Widget API | `api.{{domain}}/v1/widget/*` | Bootstrap token |
+| App Proxy | `<shop>/apps/<handle>/*` → `api.{{domain}}/proxy/*` | Shopify's proxy signature |
+| Public API [P3] | `api.{{domain}}/v1/*` | API key |
+| Shopify webhooks | `api.{{domain}}/webhooks/shopify` | HMAC over the raw body |
+| Mail-provider webhooks | `api.{{domain}}/webhooks/mail/<provider>` | Provider signature |
+| Link hosts | `/c/<token>` confirm · `/u/<token>` unsubscribe · `/r/<token>` redirect · `/o/<token>` offer · `/d/<token>` data request · `/m/<key>` mail image | Signed token |
+| Merchant app | `app.{{domain}}/app/*` | Shopify session token, or own session |
+| Own sign-in | `app.{{domain}}/auth/*` | — |
+| Ops console | `ops.{{domain}}/*` | Operator session with passkey, VPN |
+| Health | `/healthz` (process), `/readyz` (dependencies) on every role | — |
+
+### 9.3 Jobs
+
+`shop.install` · `shop.offboard` · `shop.purge` · `shopify.webhook.process` · `shopify.outbox.push` · `shopify.token.refresh` · `shopify.reconcile.run` · `catalog.import.run` · `catalog.product.sync` · `catalog.document.generate` · `catalog.document.embed` · `brain.draft.generate` · `brain.rehearsal.run` · `advisor.conversation.analyze` · `customers.import.run` · `customers.facts.compute` · `customers.profile.generate` · `customers.xray.compute` · `trust.dsr.process` · `trust.retention.run` · `trust.export.build` · `outreach.signals.detect` · `outreach.draft.generate` · `outreach.message.send` · `outreach.digest.send` · `mail.event.process` · `mail.domain.verify` · `proof.order.attribute` · `proof.experiment.evaluate` · `proof.report.generate` · `proof.metrics.snapshot` · `billing.usage.rollup` · `platform.events.dispatch` · `platform.alerts.evaluate`
+
+### 9.4 Events
+
+`shop.installed` · `shop.uninstalled` · `shop.purged` · `catalog.product.changed` · `brain.version.published` · `advisor.conversation.started` · `advisor.conversation.finished` · `advisor.handover.requested` · `customers.customer.changed` · `customers.order.recorded` · `trust.consent.changed` · `trust.person.erased` · `outreach.signal.detected` · `outreach.desk_item.created` · `outreach.draft.approved` · `outreach.message.sent` · `mail.message.bounced` · `mail.message.complained` · `proof.order.attributed` · `proof.experiment.concluded` · `billing.allowance.threshold_reached` · `billing.plan.changed`
+
+### 9.5 Environment variables
+
+Infrastructure and secrets only. `APP_ENV` · `APP_ROLE` · `DATABASE_URL_TENANT` · `DATABASE_URL_PLATFORM` · `DATABASE_URL_MIGRATOR` · `PUBLIC_DOMAIN` · `LINK_DOMAIN` · `SHOPIFY_API_KEY` · `SHOPIFY_API_SECRET` · `AI_MISTRAL_KEY_STOREFRONT` · `AI_MISTRAL_KEY_BACKOFFICE` · `AI_SECOND_ROUTE_URL` · `AI_SECOND_ROUTE_KEY` · `MAIL_PROVIDER_KEY_TRANSACTIONAL` · `MAIL_PROVIDER_KEY_MARKETING` · `MAIL_WEBHOOK_SECRET` · `S3_ENDPOINT` · `S3_ACCESS_KEY` · `S3_SECRET_KEY` · `S3_BUCKET_PRIVATE` · `S3_BUCKET_PUBLIC` · `KEK_<id>` (key-encryption keys) · `KEY_<PURPOSE>_<id>` (one signing key per purpose: `BOOTSTRAP`, `SESSION`, `LINK_CONFIRM`, `LINK_UNSUBSCRIBE`, `LINK_REDIRECT`, `LINK_DATA_REQUEST`, `LINK_EXPORT`, `EMAIL_HASH`) · `OTEL_EXPORTER_OTLP_ENDPOINT`. Each is documented in `.env.example` with purpose and format the moment code reads it.
+
+## 10. Phases
+
+The specification tags every requirement with the phase in which it must exist. The work packages and dates are owned by [`50-build-plan.md`](./50-build-plan.md).
+
+| Tag | Phase | Ends when |
+| --- | --- | --- |
+| `[P0]` | Foundations | Repository, CI, infrastructure, tenancy, the Shopify app shell, authentication and observability exist; an empty app installs on a development store and deploys to staging and production |
+| `[P1]` | Advisor pilot | The advisor is live at the pilot shops after Shopify's first review: catalog, Brain, widget, onboarding wizard, consent capture with double opt-in, plans and billing, the website with legal pages, the help centre |
+| `[P2]` | Outreach pilot | Customers, X-ray, Desk with three plays, sending domains, Proof with experiments are live at the pilots after the second review and each pilot's legal sign-off |
+| `[P3]` | Public launch | Self-service from the website to live; all plans and top-ups; remaining plays, campaigns, Klaviyo route, guided selling, published answers, improvement loop, public API and developer docs, App Store listing |
+| `[P4]` | Widening | Further EU languages and markets, letters, inbound mail, voice, autopilot for proven plays, agent channels |
+
+## 11. Chapter template
+
+Chapters 10 to 42 use these headings, in this order.
+
+```
+# NN — Title
+> Owner of: …   Not here: … (links)
+## 1. Purpose and scope            what this part is for; a table "capability × phase"
+## 2. Concepts                     the terms this chapter introduces (the glossary is in 02)
+## 3. Requirements                 grouped; each: ID · [phase] · one testable sentence with "must"
+## 4. Behaviour in detail          flows as numbered steps, state machines, algorithms, rules, defaults
+## 5. Data                         tables: purpose, columns (name, type, pii class), keys, retention class
+## 6. Interfaces                   routes, jobs, events, settings, feature flags, entitlement keys
+## 7. User interface               screens and components, with German and English copy where defined
+## 8. Privacy, security and failure behaviour
+## 9. Acceptance checks            the scenarios and tests that prove the chapter is built
+## 10. Open points                 "OPEN (owner): …" with the default in use; "To verify at build time: …"
+```
+
+## 12. Definition of done
+
+A work package is done when all of this is true:
+
+1. The behaviour matches the requirement ids it names; a deviation is a specification change made first.
+2. Pure rules are in `packages/core` with unit tests; database functions are covered by the isolation suite.
+3. Every new table has `shop_id`, the policy, the `pii:` comments, a retention class and an entry in the erasure and purge plans — or is on the platform allow-list with a reason.
+4. Every user-visible string exists in German and English; every screen works with keyboard only and passes the automated accessibility check.
+5. Every external call goes through a port, has a timeout and an idempotency key or retry policy, and is metered or audited.
+6. Logs and telemetry carry the shop and no personal data.
+7. The help-centre page (and the developer page, if a public contract changed) is written or updated, with screenshots from the end-to-end test.
+8. `pnpm check` is green: lint, types, unit and integration tests, contract tests, the migration check, the build.
+9. A second agent or person has reviewed the change against the checklist in [`42-quality.md`](./42-quality.md).
