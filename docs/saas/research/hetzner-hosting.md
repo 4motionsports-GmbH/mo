@@ -4,13 +4,15 @@ Collected on 15 December 2026.
 
 **How.** Web-search extracts only. Every page fetch failed in this session (DNS resolution is blocked by the session's network policy; `docs.hetzner.com`, `www.hetzner.com`, `docs.hetzner.cloud` and the third-party sites would have to be allowed). Each fact therefore rests on a search-engine extract of the cited page, not on a full read. "Official" means the vendor's or project's own page; "tracker" means a third-party price or status site. Prices are EUR net (excl. VAT) per month unless stated. Numbers in brackets refer to the source list at the end, which carries URL and date.
 
+A second reading on the same day re-checked the version and API facts against the projects' own Git repositories and package registries [46]. It could not reach any Hetzner page either, so prices, limits and legal texts are marked "not confirmed" where they appear. What changed is listed under "Second reading" at the end.
+
 ## Recommendation
 
 **Use Hetzner Cloud, but plan for the Hetzner of 2026, not the one of 2024.** Three things changed this year and drive the design:
 
 - Prices rose twice (1 April, 15 June). On 15 June alone the shared-vCPU CPX line rose by 144–175 % and the dedicated-vCPU CCX line by 113–173 %, on top of April [1][2][5].
 - Capacity is short. Hetzner restricted server creation for new customers from 26 June to 27 November 2026, and the cheap CX and CAX lines have been "currently not available" since about August [6][7].
-- Hetzner still has no managed PostgreSQL and no managed Kubernetes [16].
+- Hetzner still has no managed PostgreSQL and no managed Kubernetes [16][46].
 
 The concrete choice:
 
@@ -19,7 +21,7 @@ The concrete choice:
 | Provider and zone | Hetzner Cloud, network zone `eu-central`. Compute and database primary in one German location (`nbg1` or `fsn1`, whichever has stock), database standby in the other German location, second backup repository in Helsinki (`hel1`). |
 | Ingress | One Hetzner Load Balancer (LB11) with managed certificate and TLS termination; the DNS zone hosted at Hetzner DNS. Targets over the private network. |
 | App and worker | Docker images deployed with Kamal 2 (kamal-proxy for zero-downtime switch). No Kubernetes, no Coolify, no Dokploy. |
-| Database | Self-managed PostgreSQL 18 on CCX servers: one primary, one asynchronous streaming standby, PgBouncer 1.26 in transaction mode, pgBackRest with WAL archiving to two Object Storage buckets in two locations. Manual, scripted failover. Patroni only at the 500-shop stage, if at all. |
+| Database | Self-managed PostgreSQL 18 on CCX servers: one primary, one asynchronous streaming standby, PgBouncer 1.26.1 or later in transaction mode, pgBackRest with WAL archiving to two Object Storage buckets in two locations. Manual, scripted failover. Patroni only at the 500-shop stage, if at all. |
 | Infrastructure as code | OpenTofu with the `hcloud` provider; SOPS + age for secrets; no secrets server. |
 | Egress | Primary IPv4 addresses as separate, protected resources on the worker nodes; these are the addresses for any allow-list. |
 | Monitoring | Small monitoring node from 50 shops, plus an uptime probe outside Hetzner from day one. |
@@ -52,13 +54,15 @@ If the owner does not want to carry database on-call alone, the clean alternativ
 | 15 Jun 2026 | Second rise, new orders and rescales only; existing servers keep their price | [2][3] official |
 | 26 Jun – 27 Nov 2026 | "Limited availability of cloud instances": creation restricted for new customers and randomly selected existing ones | [6] status mirrors |
 | Aug – Dec 2026 | CX and CAX lines shown as not available; reports on CPX conflict | [7] trackers |
-| 5 Oct 2026 | Load Balancer IPv4 billed as a separate Primary IP (total unchanged) | [5] tracker |
+| 5 Oct 2026 | Load Balancers can be created with an existing Primary IP (API change, confirmed). A tracker adds that the Load Balancer IPv4 is billed as a separate Primary IP since then, total unchanged (not confirmed) | [46] official; [5] tracker |
 | 10 Nov 2026 | CPX and CCX in Helsinki 15 % cheaper for new orders and rescales | [4] official |
-| 1 Dec 2026 | Hetzner Inference API becomes a paid product | [18] official |
+| 1 Dec 2026 | Hetzner Inference API generally available, billed by usage | [18][46] official |
+
+Second reading: the rows of 5 October and 1 December are confirmed by Hetzner's API changelog as quoted in its own client libraries [46]. The price adjustments of 1 April and 15 June, the capacity notice and the Helsinki reduction could not be re-checked and are **not confirmed** beyond the first reading's search extracts.
 
 ### 1.2 Servers (Germany, new orders, since 15 June 2026)
 
-Add EUR 0.50 per public IPv4. Figures are from trackers that agree with each other; Hetzner's own table was not readable [5].
+Add EUR 0.50 per public IPv4. Figures are from trackers that agree with each other; Hetzner's own table was not readable [5]. **Not confirmed:** neither reading saw Hetzner's own price list, so read every price in the Console before ordering. Stock per location can be read from the API instead of from trackers: since April 2026 `hcloud server-type list` has the columns `location_available` and `location_recommended` [46].
 
 | Line | Type | vCPU / RAM / disk | EUR / month | Orderable Dec 2026 |
 | --- | --- | --- | --- | --- |
@@ -81,26 +85,26 @@ EU locations are Falkenstein (`fsn1`), Nuremberg (`nbg1`) and Helsinki (`hel1`).
 | LB21 | 20,000 | 15 | 75 | 25 | 20.99–21.49 |
 | LB31 | 40,000 | 30 | 150 | 50 | 42.49–42.99 |
 
-Limits are from the official overview (whose price column is stale); prices from trackers [5][9]. HTTP, HTTPS and TCP services; TLS termination; HTTP-to-HTTPS redirect; active and passive health checks; sticky sessions by cookie; PROXY protocol per service (a target that does not speak it becomes unreachable). Managed certificates are Let's Encrypt with DNS-01 and renew automatically, but **the zone must be hosted at Hetzner DNS** [9]. Targets can be private IPs when the Load Balancer is in the same Network. The Load Balancer talks plain HTTP to its targets by default; Hetzner's tutorial advises a private network or TLS on that leg [9]. Default limit 20 Load Balancers per account. Load Balancers and Firewalls are outside the availability commitment [22].
+Limits are from the official overview (whose price column is stale); prices from trackers [5][9]. Limits and prices are not confirmed by the second reading; read them with `hcloud load-balancer-type list` at build time. HTTP, HTTPS and TCP services; TLS termination; HTTP-to-HTTPS redirect; active and passive health checks; sticky sessions by cookie; PROXY protocol per service (a target that does not speak it becomes unreachable). Managed certificates are Let's Encrypt with DNS-01 and renew automatically, but **a zone for the domain must exist at Hetzner DNS** [9]. The domain itself does not have to move: Hetzner's tutorial keeps the domain at an external DNS host and delegates only `_acme-challenge.<domain>` to Hetzner's name servers with `NS` records; a zone in another project must be shared with the Load Balancer's project [9]. Hosting the whole zone at Hetzner remains the simpler choice and is what Hetzner recommends. Wildcard names work (`*.example.com` in the provider's example) [46]. Targets can be private IPs when the Load Balancer is in the same Network. The Load Balancer talks plain HTTP to its targets by default; Hetzner's tutorial advises a private network or TLS on that leg [9]. Default limit 20 Load Balancers per account. Load Balancers and Firewalls are outside the availability commitment [22].
 
 ### 1.5 Firewalls, IPs, storage
 
 - **Firewalls:** free, stateful; up to 5 per server, 50 per account, 500 effective rules each [10].
-- **Primary IPv4:** EUR 0.50, static, a resource of its own that can outlive the server; IPv6 free. **Floating IPv4:** EUR 3.00 [11]. A server's Primary IPv4 is its egress address. With several nodes the allow-list holds several addresses, or outbound traffic is routed through one self-built NAT node. A managed NAT gateway did not appear in any extract.
+- **Primary IPv4:** EUR 0.50, static, a resource of its own that can outlive the server; IPv6 free. **Floating IPv4:** EUR 3.00 [11]. A server's Primary IPv4 is its egress address. With several nodes the allow-list holds several addresses, or outbound traffic is routed through one self-built NAT node. A managed NAT gateway did not appear in any extract; the official Terraform provider (v1.71.0) and CLI (v1.72.1) have no such resource, and Hetzner's own OpenTofu tutorial of March 2026 builds the gateway from a regular server with a network route [46]. The prices in this bullet are not confirmed by the second reading.
 - **Volumes:** 10 GB–10 TB, grow only, EUR 0.0572 per GB. **Snapshots:** EUR 0.0143 per GB. **Backups:** +20 % of the server price, seven slots, same location but another data centre. Backups and snapshots do **not** include Volumes [12].
-- **Object Storage:** EUR 6.49 base per account including 1 TB storage and 1 TB egress across all buckets; further storage EUR 0.0087 per TB-hour (about EUR 6.47 per TB-month); egress EUR 1.00 per TB; ingress and traffic inside `eu-central` free. Locations `fsn1`, `nbg1`, `hel1`. Up to 100 buckets of 100 TB. S3 compatibility is "basic": Signature V4 only, SSE-C only, versioning, Object Lock (must be enabled at bucket creation, turns on versioning), lifecycle expiry. Not supported: bucket replication, notifications, website hosting, tagging, logging, custom domains, CopyObject across buckets, conditional writes on versioned buckets [13].
+- **Object Storage:** EUR 6.49 base per account including 1 TB storage and 1 TB egress across all buckets; further storage EUR 0.0087 per TB-hour (about EUR 6.47 per TB-month); egress EUR 1.00 per TB; ingress and traffic inside `eu-central` free. Locations `fsn1`, `nbg1`, `hel1`. Up to 100 buckets of 100 TB. S3 compatibility is "basic": Signature V4 only, SSE-C only, versioning, Object Lock (must be enabled at bucket creation, turns on versioning), lifecycle expiry. Not supported: bucket replication, notifications, website hosting, tagging, logging, custom domains, CopyObject across buckets, conditional writes on versioned buckets [13]. Prices and the feature list are not confirmed by the second reading. Confirmed from Hetzner's tutorials: the endpoint is `https://<location>.your-objectstorage.com`, path-style addressing works (the OpenTofu S3 backend example sets `use_path_style = true`), and a custom domain needs a reverse proxy in front of the bucket [46].
 - **Storage Box:** BX11 1 TB EUR 3.20, BX21 5 TB EUR 10.90 (page figures, possibly older than April) [14]. Not needed in this design.
 
 ### 1.6 DNS, managed services, GPU, mail ports, limits
 
 - **DNS:** since 10 November 2025 part of the Hetzner Console and the Cloud API (zones and record sets, with protection); the old DNS Console and its API were scheduled to shut down in May 2026. The Terraform provider manages zones [15][23].
-- **Managed database:** none (product overview checked by a reseller in November 2026). **Managed Kubernetes:** none; a Hetzner job advertisement says one is in development [16].
-- **GPU:** only dedicated servers, no cloud GPU instances. GEX44 (RTX 4000 SFF Ada, 20 GB) launched at EUR 184 plus EUR 79 setup; an extract of the 2026 price table shows EUR 232.30 plus EUR 114. GEX131 carries an RTX PRO 6000 Blackwell (96 GB) at a four-digit monthly price [17]. For embeddings, the Hetzner Inference API (OpenAI-compatible, BGE-M3 among the models, EU data centres, no retention of prompts, 100 requests per minute per model per token) is the cheaper route than a GPU server [18].
-- **SMTP:** outbound ports 25 and 465 are blocked on all cloud servers; after one month and a paid first invoice an unblock can be requested and is decided case by case. Port 587 is open [19]. Mail goes through a provider API, so this does not matter.
+- **Managed database:** none (product overview checked by a reseller in November 2026). **Managed Kubernetes:** none; a Hetzner job advertisement says one is in development [16] (job advertisement not confirmed by the second reading). Confirmed from Hetzner's own tools: the Terraform provider v1.71.0 (2 December 2026) and the CLI v1.72.1 (3 December 2026) have resources for servers, networks, Load Balancers, Firewalls, IPs, volumes, certificates, DNS zones, Storage Boxes and Inference tokens, and none for a database or a Kubernetes cluster [46].
+- **GPU:** only dedicated servers, no cloud GPU instances. GEX44 (RTX 4000 SFF Ada, 20 GB) launched at EUR 184 plus EUR 79 setup; an extract of the 2026 price table shows EUR 232.30 plus EUR 114. GEX131 carries an RTX PRO 6000 Blackwell (96 GB) at a four-digit monthly price [17]. For embeddings, the Hetzner Inference API (OpenAI-compatible, BGE-M3 among the models, EU data centres, no retention of prompts, 100 requests per minute per model per token) is the cheaper route than a GPU server [18]. Second reading: confirmed are the endpoint `https://inference.hetzner.com/v1`, general availability of the management API on 1 December 2026, usage-based tokens (type `usgb`) with an optional monthly cost cap, and per-model prices for input, output and cached tokens [46]. **Not confirmed:** that BGE-M3 or any embedding model is offered (Hetzner's examples show only chat and transcription models), EU-only hosting, the no-retention statement, the rate limit and the GPU server prices. Run `hcloud inference model list` before the specification relies on it.
+- **SMTP:** outbound ports 25 and 465 are blocked on all cloud servers; after one month and a paid first invoice an unblock can be requested and is decided case by case. Port 587 is open [19] (not confirmed by the second reading). Mail goes through a provider API, so this does not matter.
 - **Account limits:** per-account resource limits shown in the Console under "Limits"; increases are handled manually in business hours. Default 20 projects. New accounts may be asked for an ID document or a card prepayment. Server default limit not published [20].
 - **DDoS protection:** automatic, free, for all customers [21].
-- **SLA:** "commercially reasonable efforts" for 99.9 % per month per cloud server; compensation as credits on request within 14 days, capped at the server's monthly fee; denial-of-service attacks excluded [22].
-- **API and Terraform:** `terraform-provider-hcloud` v1.68.0 is the newest release seen. v1.66/1.67 removed `datacenter` in favour of `location`; v1.57 added the Storage Box API as experimental [23]. OpenTofu uses the same provider.
+- **SLA:** "commercially reasonable efforts" for 99.9 % per month per cloud server; compensation as credits on request within 14 days, capped at the server's monthly fee; denial-of-service attacks excluded [22] (wording and exclusions not confirmed by the second reading; quote the legal text itself in any promise to merchants).
+- **API and Terraform:** `terraform-provider-hcloud` v1.71.0 (2 December 2026) is the newest release; v1.68.0 was of 28 July 2026 [46]. v1.67.0 removed `datacenter` from servers and Primary IPs in favour of `location`; v1.70.0 lets a Load Balancer be created with an existing Primary IP (`ipv4_id`, `ipv6_id`); v1.70.2 marks the DNS zone TSIG key as sensitive (it was printed in plan output before, advisory GHSA-jx87-47g9-rmx3); v1.71.0 adds experimental Inference resources; v1.57 added the Storage Box API as experimental [23][46]. Pin v1.70.2 or later. OpenTofu uses the same provider.
 
 ## 2. Compliance
 
