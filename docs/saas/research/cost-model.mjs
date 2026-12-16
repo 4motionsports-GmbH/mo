@@ -78,7 +78,7 @@ console.log('first import, 20,000 purchase profiles', round(20_000 * profilePurc
 
 // Infrastructure per shop and month (hetzner-hosting.md, reference topologies), EUR
 const INFRA = { pilots: 137 / 2, at50: 315 / 50, at500: 700 / 500 };
-const MAIL_SEND = 0.001; // EUR per sent mail at an EU provider (planning value; see eu-email-delivery.md)
+const MAIL_SEND = 0.0015; // EUR per sent mail: EUR 15 for 10,000 mails at the marketing provider (eu-email-delivery.md, 16 Dec 2026)
 const SHOPIFY_FEE = 0.029; // processing fee on every charge; revenue share is 0 % up to USD 1M lifetime
 
 const PLANS = [
