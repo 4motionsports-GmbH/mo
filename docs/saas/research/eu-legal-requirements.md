@@ -13,7 +13,7 @@ Marks: **C** primary source or several consistent extracts · **S** secondary so
 5. **No automated decision about a person**: a human approves every outreach mail; no per-person prices. Ship a DPIA template; German merchants need one.
 6. **AI Act: vendor = "provider", merchant = "deployer".** AI notice at the start of every chat and a permanent label; machine-readable marking of generated text and images; a visible label on generated images. A new product has no grace period.
 7. **Data Act: build as if in scope** — full structured export, switching clauses, no exit fee.
-8. **Widget to WCAG 2.1 AA**, with a conformance statement.
+8. **Widget to WCAG 2.1 AA** as the legal floor, built to WCAG 2.2 AA (section 7), with a conformance statement.
 9. **The advisor states prices, discounts and health effects only from checked data**; the merchant is liable for what it says (OLG Hamm, May 2026).
 10. **Model calls: EU endpoint, zero data retention, no training, minimised prompts, no content in logs.**
 
@@ -41,13 +41,13 @@ From `../../ANWALTSDOSSIER.md` and `../../SAAS_PLAN.md` 7.10: chat storage on Ar
 
 | Flow | Honest description |
 | --- | --- |
-| Shopify | The merchant's own processor: Shopify International Ltd (Ireland) for EMEA; platform data hosted by Google Cloud Canada; transfers to Shopify Inc. under the Canada adequacy decision and SCCs, also where data is stored in Europe [G4] (C, extracts). Whatever the app writes to Shopify follows that path |
+| Shopify | The merchant's own processor: Shopify International Ltd (Ireland) contracts with merchants in EMEA. Store, order and customer data of new European merchants are stored at rest in Europe by default (Shopify's help page, extract; storage is balanced across Google Cloud regions, the region is NC). Google Cloud Canada (Canada) and US cloud hosting stay on the sub-processor list for platform data. Transfers to Shopify Inc. rely on the Canada adequacy decision, transfers to other group entities and sub-processors on SCCs; Shopify states that international transfers take place even where the data is stored in Europe [G4][R13] (C, extracts). So: stored in Europe, processed with transfers to Canada and the US. Whatever the app writes to Shopify follows that path |
 | Mail recipients | Mail goes to the recipient's mailbox provider, often in the US: transmission to the recipient, not a sub-processor (A) |
 | Model provider's infrastructure | Inference in the EU/EEA, partly on EU subsidiaries of US cloud groups (`eu-ai-providers.md`). Say "processed in the EU", not "no US company involved" |
 | Code hosting, CI, AI coding agents | No shopper data in repositories, CI or agent prompts; agents work on synthetic data without production access — otherwise the agent vendor is a third-country sub-processor |
 | Vendor's own tools | Billing, support desk, error tracking: EU vendors, listed |
 
-**1.4 EU-US Data Privacy Framework.** In force. The General Court dismissed the challenge on 3 September 2025 (T-553/23); the appeal C-703/25 P (filed 31 October 2025) is pending; no Advocate General opinion or judgment found [G3] (C). A 2026 US Supreme Court ruling (Trump v. Slaughter) renewed doubts about the independence of the Federal Trade Commission, on which the framework relies [G3b] (S). Why EU-only still matters to German buyers: two predecessor frameworks were annulled; a third annulment would make every US sub-processor an urgent migration; Opinion 22/2024 has the controller verify the whole chain [G1].
+**1.4 EU-US Data Privacy Framework.** In force. The General Court dismissed the challenge on 3 September 2025 (T-553/23); the appeal C-703/25 P (filed 31 October 2025) is pending; Microsoft was admitted as intervener on 4 June 2026; no hearing date, Advocate General opinion or judgment found on 16 December 2026 [G3][R12] (C). The US Supreme Court ruling Trump v. Slaughter (reported as decided on 29 June 2026) renewed doubts about the independence of the Federal Trade Commission, on which the framework relies; the EDPB is reported to have asked the Commission in July 2026 to assess the effect; the adequacy decision is unchanged [G3b][R12] (S). Why EU-only still matters to German buyers: two predecessor frameworks were annulled; a third annulment would make every US sub-processor an urgent migration; Opinion 22/2024 has the controller verify the whole chain [G1].
 
 ## 2. Device storage and tracking
 

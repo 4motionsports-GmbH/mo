@@ -241,6 +241,7 @@ AGENTS.md           rules for coding agents (from docs/saas/AGENTS.md)
 | External calls | Through the ports only, each with a timeout, a retry policy for reads, an idempotency key for writes, and a metering or audit row. |
 | Secrets | From the environment at start, validated by a Zod schema; a missing secret stops the process. Stored secrets (Shopify tokens, provider credentials per shop) are envelope-encrypted with a key id. |
 | Naming | Tables and columns: `snake_case`, plural table names. TypeScript: `camelCase` values, `PascalCase` types. Files: `kebab-case.ts`. Jobs: `<module>.<thing>.<verb>`. Events: `<module>.<entity>.<past participle>`. Routes: `/v1/<surface>/<resource>`. |
+| Roles of people | A shop membership has one role: `owner`, `admin`, `editor`, `viewer`. A member of the platform team has `operator` or `operator_admin`. "Operator" always means the platform team; the person who works in the Desk is a shop member. Permission keys are `<module>.<resource>.<action>` ([`21-auth.md`](./21-auth.md) owns the model, [`19-admin-app.md`](./19-admin-app.md) the matrix). |
 | Feature keys | Entitlements are keys from `packages/plans/plans.json` (for example `desk.plays.all`); code asks `entitled(shop, key)` and never compares plan names. |
 | Test mode | A conversation, a visitor, a mail or an order flagged `is_test` is excluded from every figure, allowance and attribution. The flag exists on every table that feeds a number. |
 
@@ -297,7 +298,7 @@ Chapters use these names. A chapter that needs a new name adds it in its own tex
 | Billing | `subscriptions`, `usage_periods`, `usage_events`, `top_ups` |
 | Catalog | `products`, `product_variants`, `collections`, `product_collections`, `variant_prices`, `product_documents`, `shop_pages`, `catalog_sync_state` |
 | Brain | `brain_versions`, `brain_items`, `brain_sources`, `interview_sessions`, `interview_answers`, `rehearsal_runs`, `rehearsal_conversations`, `answer_queue_items`, `packs`, `shop_packs`, `eval_sets`, `eval_cases`, `eval_runs`, `eval_results`, `change_log` |
-| Advisor | `visitors`, `conversations`, `messages`, `need_profiles`, `conversation_analyses`, `conversation_feedback`, `handovers`, `ai_calls`, `ai_budgets` |
+| Advisor | `visitors`, `conversations`, `messages`, `need_profiles`, `conversation_analyses`, `conversation_feedback`, `handovers`, `ai_calls`, `ai_budgets`, `recommendations` |
 | Customers | `customers`, `customer_identities`, `identity_link_codes`, `orders`, `order_lines`, `refunds`, `customer_facts`, `shop_measurements`, `xray_reports`, `customer_profiles`, `merge_candidates` |
 | Trust | `consent_events`, `consent_texts`, `doi_requests`, `suppressions`, `jurisdiction_policies`, `dsr_requests`, `erasure_tombstones`, `retention_policies`, `retention_runs`, `exports`, `processing_agreements` |
 | Outreach | `plays`, `shop_plays`, `signals`, `desk_items`, `drafts`, `approvals`, `campaigns`, `campaign_recipients`, `outbound_messages`, `message_events`, `discount_codes`, `links`, `holdout_assignments` |
@@ -324,7 +325,7 @@ Platform tables without `shop_id` (allow-list): `organizations`, `users`, `auth_
 
 ### 9.3 Jobs
 
-`shop.install` · `shop.offboard` · `shop.purge` · `shopify.webhook.process` · `shopify.outbox.push` · `shopify.token.refresh` · `shopify.reconcile.run` · `catalog.import.run` · `catalog.product.sync` · `catalog.document.generate` · `catalog.document.embed` · `brain.draft.generate` · `brain.rehearsal.run` · `advisor.conversation.analyze` · `customers.import.run` · `customers.facts.compute` · `customers.profile.generate` · `customers.xray.compute` · `trust.dsr.process` · `trust.retention.run` · `trust.export.build` · `outreach.signals.detect` · `outreach.draft.generate` · `outreach.message.send` · `outreach.digest.send` · `mail.event.process` · `mail.domain.verify` · `proof.order.attribute` · `proof.experiment.evaluate` · `proof.report.generate` · `proof.metrics.snapshot` · `billing.usage.rollup` · `platform.events.dispatch` · `platform.alerts.evaluate`
+`shop.install` · `shop.offboard` · `shop.purge` · `shopify.webhook.process` · `shopify.outbox.push` · `shopify.token.refresh` · `shopify.reconcile.run` · `catalog.import.run` · `catalog.product.sync` · `catalog.document.generate` · `catalog.document.embed` · `brain.draft.generate` · `brain.rehearsal.run` · `advisor.conversation.analyze` · `customers.import.run` · `customers.facts.compute` · `customers.profile.generate` · `customers.xray.compute` · `trust.dsr.process` · `trust.retention.run` · `trust.export.build` · `outreach.signals.detect` · `outreach.draft.generate` · `outreach.message.send` · `outreach.digest.send` · `mail.event.process` · `mail.domain.verify` · `proof.order.attribute` · `proof.experiment.evaluate` · `proof.report.generate` · `proof.metrics.snapshot` · `proof.benchmarks.compute` · `billing.usage.rollup` · `platform.events.dispatch` · `platform.alerts.evaluate`
 
 ### 9.4 Events
 
