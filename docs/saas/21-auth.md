@@ -133,7 +133,7 @@ One rule set for every caller: staff in the Shopify admin, people with an accoun
 
 ### 3.11 Audit
 
-- **AUT-062 [P0]** `platform.audit` must be the only writer of both audit tables, write in the transaction of the change it records, and accept ids and codes only, besides the typed reason of an operator act (`reason`).
+- **AUT-062 [P0]** `platform.audit` must be the only writer of both audit tables, write in the transaction of the change it records, and accept ids and codes only, besides a typed reason (`reason`: an operator act, or a lifted suppression of TRU-028).
 - **AUT-063 [P0]** Run-time database roles must hold only `INSERT` and `SELECT` on the audit tables; rows leave through the retention function alone.
 - **AUT-064 [P1]** Audit rows and access logs must answer "which shops and actors used credential type X or key id Y between two times", because both sign-in flaws of the PoC needed that query.
 - **AUT-065 [P1]** A merchant must be able to read the own shop's audit rows; operator actions appear as "Support" with the reason.
@@ -377,7 +377,7 @@ Exact shapes are fixed in [`03-data-model.md`](./03-data-model.md). Tables in sc
 | `identity_link_codes` | Single-use record of customer grants | `shop_id`, `code_hash`, `kind` (`proxy_grant`), `shopify_customer_id` (identifier), `visitor_id`, `outcome` (`linked`, `renewed`, `handed_over`), `redeemed_at` | Unique `(shop_id, code_hash)`; 30 days; erasure deletes the rows of the person's Shopify id or of one of their visitors |
 | `shop_keys` | Wrapped DEKs | `shop_id`, `id`, `wrapped_dek`, `kek_id`, `retired_at` | Deleted last at purge |
 | `api_keys` [P3] | API keys | `shop_id`, `id`, `key_id`, `secret_hash`, `name`, `scopes`, `created_by`, `last_used_at`, `expires_at`, `revoked_at` | Unique `key_id`; until purge (revoked at uninstall, 4.5) |
-| `audit_log` | Audit trail of a shop | `shop_id`, `id`, `occurred_at`, `actor_kind` (the kinds of 4.1, and `system` for jobs and module code), `actor_id` (`system:<module>` for `system`), `impersonator_id`, `event`, `outcome` (`success`, `denied`, `failure`), `reason_code`, `target_type`, `target_id`, `request_id`, `ip_hash` (identifier), `details` (jsonb), `reason` (content: the typed reason of an operator act, copied from `acting_reason` in a support view, AUT-065) | Indexes `(shop_id, event, occurred_at)`, `(shop_id, actor_id, occurred_at)`; 24 months |
+| `audit_log` | Audit trail of a shop | `shop_id`, `id`, `occurred_at`, `actor_kind` (the kinds of 4.1, and `system` for jobs and module code), `actor_id` (`system:<module>` for `system`), `impersonator_id`, `event`, `outcome` (`success`, `denied`, `failure`), `reason_code`, `target_type`, `target_id`, `request_id`, `ip_hash` (identifier), `details` (jsonb), `reason` (content: the typed reason of an operator act, copied from `acting_reason` in a support view, AUT-065, or of a lifted suppression, TRU-028) | Indexes `(shop_id, event, occurred_at)`, `(shop_id, actor_id, occurred_at)`; 24 months |
 | `platform_audit_log` | Audit trail without a single shop | As `audit_log` without `shop_id`; plus `shop_ids uuid[]`, `reason` | 24 months |
 | `rate_limit_buckets` | Counters (unlogged) | `key`, `window_start`, `count`, `expires_at` | 24 hours |
 

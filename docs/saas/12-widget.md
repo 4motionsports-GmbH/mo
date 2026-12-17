@@ -397,7 +397,7 @@ The bootstrap `config`, for the request's locale: `shop_name`, `persona` (`name`
 | `POST /v1/widget/consent` [P2] | The answer to the consent card of chapter 15 (`consent_text_id`, `answer`: `yes` or `no`); `trust.applyConsent` decides |
 | `POST /v1/widget/captures` | Takes address, `purpose` (`contact`, `summary`), `marketing`, `consent_text_id`, `locale`, proof-of-work; returns `marketing.status`: `pending`, `confirmed`, `none` |
 | `POST /v1/widget/handovers` | Takes the form fields and proof-of-work (`advisor.submitHandover`) |
-| `POST /v1/widget/feedback` | Takes `message_id`, `rating` (`1`, `-1`), `comment?` up to 300 characters |
+| `POST /v1/widget/feedback` | Takes `message_id`, `rating` (`1`, `-1`), `comment?` up to 300 characters; a second rating of the message replaces the first |
 | `POST /v1/widget/events` | Takes at most 20 events of section 4.10 |
 | `POST /v1/widget/attribution` | Section 4.9 |
 | `DELETE /v1/widget/visitor` | Ends the key |
@@ -430,7 +430,7 @@ The widget shows its own catalog text per code, and `error.generic` for a code i
 | Kind | Name | Values and default |
 | --- | --- | --- |
 | Setting | `widget.position`, `widget.offset_x`, `widget.offset_y` | `bottom-right`, `bottom-left`; 0–96 px, default 20 |
-| Setting | `widget.launcher_icon`, `widget.launcher_label` | `chat`, `sparkle`, `avatar`; text per locale up to 24 characters, default empty |
+| Setting | `widget.launcher_icon`, `widget.launcher_label` | `chat`, `sparkle`, `avatar` (default `chat`); text per locale up to 24 characters, default empty |
 | Setting | `widget.greeting`, `widget.starters` | Text per locale up to 300 characters; up to 4 texts of 60 characters; defaults from the catalog |
 | Setting | `widget.templates_excluded` | Template names; `["cart"]` |
 | Setting [P2] | `widget.nudge` | `enabled` (false), `delay_s` 15–120 (25), text per locale |
@@ -588,6 +588,7 @@ One catalog file per locale loads with the panel. Dates and amounts use `Intl` w
 
 - **OPEN (owner):** the public names `ShopAdvisor`, `<shop-advisor>`, `shopadvisor:*` and the URL prefix `advisor` are neutral and independent of the product name. Default: keep them, because a later rename breaks merchants' scripts.
 - **OPEN (owner):** on which plans the product mark in the footer can be hidden. Default: shown on Free and Start, removable from Grow.
+- **OPEN (owner):** a proven (level 2) visitor may see own earlier conversations ([`21-auth.md`](./21-auth.md) 4.6 and its open point 5), but no route serves them: `GET /v1/widget/conversation` returns the open conversation only ([`04-api.md`](./04-api.md) section 2). Default: the panel shows the open conversation only; a list of earlier ones needs that decision and a route in 04.
 - **For the lawyer** (question list in [`41-privacy-security.md`](./41-privacy-security.md)): whether `adv.v` and `adv.open` are strictly necessary and 30 days acceptable; whether stamp mode `consent_or_requested_cart` is allowed (else `consent`); the wording of the AI notice; whether interface choices need the preferences signal (the build takes the strict reading).
 
 To verify at build time:

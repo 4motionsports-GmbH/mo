@@ -204,7 +204,7 @@ Target: 20 to 30 minutes at the DNS host, plus waiting. Screen `/app/settings/se
 4. **Create.** Insert `sending_domains` (`pending_dns`); create provider tenant and domain through the port, idempotent on the row id; write the delegation zone; store the record set.
 5. **Show the records**: type, name written the way this host expects, value, copy button, state; beside them this host's steps with screenshots. From P3 the Domain Connect button comes first.
 6. **Hand-off.** "Send to my IT contact" takes an address; `dns_handoff` carries the records as text and a link to `app.{{domain}}/setup/dns/<token>`, valid 30 days.
-7. **Poll.** `mail.domain.verify` asks the authoritative name servers, not a cache: every 60 seconds for 30 minutes after the page was opened or "Check now" pressed, every 15 minutes for 24 hours, hourly until day 14, then `stalled`. Staff notices follow after 24 hours and 7 days.
+7. **Poll.** `mail.domain.verify` asks the authoritative name servers, not a cache: every 60 seconds for 30 minutes after the page was opened or "Check now" pressed, every 15 minutes for 24 hours, hourly until day 14, then `stalled`. Staff notices (notification type `mail.domain`) follow after 24 hours and 7 days.
 8. **Diagnose.** A wrong record shows the value found and the value expected, with separate messages for the domain appended twice, a proxied CNAME and a missing underscore label.
 9. **Provider check** (`verifying`): poll `getDomain` until the provider reports the domain verified.
 10. **Loopback check** (`auth_check`): send a probe from the new domain to `<nonce>@probe.{{link_domain}}`, an inbound route at the provider that did not send it. Verify the raw message received with a DKIM, SPF and DMARC library and apply MSG-011. No arrival within 10 minutes fails the step.
@@ -305,7 +305,7 @@ Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use th
 | --- | --- | --- | --- | --- | --- | --- |
 | `doi_confirm` | A `doi_requests` row (15) | The address entered | critical, tolerant | service | chapter 15 | P1 |
 | `conversation_summary` | The shopper asks in the widget (11) | The address typed | standard | service | 2 a day per shop | P1 |
-| `handover_team` | `advisor.handover.requested` (11, 19) | Hand-over address, subscribed members | standard | staff | — | P1 |
+| `handover_team` | `advisor.handover.requested` (11, 19) | Hand-over address (`advisor.handover.address`), subscribed members | standard | staff | — | P1 |
 | `digest_weekly`, `digest_desk` | `outreach.digest.send` (19) | Subscribed members | digest | staff | 1 per run | P1, P2 |
 | `staff_notice` | `platform.notification.send` (19) | Members by type | standard; critical for legal and billing | staff | chapter 19 | P1 |
 | `data_request_notice` | `trust.dsr.process` (15) | The requester | critical | service | — | P1 |
@@ -318,6 +318,7 @@ Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use th
 | `support_received` | `platform.support_request.created` ([`31`](./31-docs.md)) | The requesting member | standard | staff | — | P1 |
 | `support_forward` | `platform.support.forward` (31) | `SUPPORT_MAILBOX` | standard | staff | — | P1 |
 | `incident_notice` | A `critical` status post (31 4.15) | Owners and admins of every affected shop | critical | staff | 1 per post | P1 |
+| `security_incident_notice` | An `incident_notices` row for the shop ([`41`](./41-privacy-security.md) 4.11; notification `security.incident` of 19) | Owners and admins of the shop | critical | staff | 1 per notice version | P1 |
 | `site_request_ack` | `site.request.notify` ([`30`](./30-site.md)) | The address typed in the website form | standard | service | 1 per address per 24 hours | P1 |
 | `site_request_team` | `site.request.notify` (30) | `hello@{{domain}}` | standard | staff | — | P1 |
 
@@ -337,7 +338,7 @@ Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use th
 | Imprint, privacy, `mailto:`, `tel:`; every link of a transactional mail | Direct | Never |
 
 - Allowed target hosts: the shop's `primary_domain`, `myshopify_domain`, link hosts, and `mail.link_allowed_hosts`.
-- `/r/<token>` answers `302` to the stored target plus `utm_source`, `utm_medium=email` and `utm_campaign=<play or campaign key>`; none holds a person or message id. Chapter 18's attribution parameter is added only at level `person`.
+- `/r/<token>` answers `302` to the stored target plus `utm_source=<sender id>` (4.5), `utm_medium=email` and `utm_campaign=<play or campaign key>`; none holds a person or message id. Chapter 18's attribution parameter is added only at level `person`.
 - The response sets `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. A valid token whose row is gone leads to the storefront's home page.
 - Scanner rules: no count for `HEAD`, for a user agent on the list in `packages/core`, or when three different links of one message are requested within 5 seconds.
 - Only `href` values of `<a>` are rewritten. The PoC once counted a font style sheet as clicks.
@@ -366,7 +367,7 @@ Images are re-encoded with metadata stripped. `/m/` answers with `Cache-Control:
 | `suppressed` (the provider's own list) | Status `failed` | Suppress for marketing, reason `provider_block` |
 | `failed` | Status `failed` | — |
 
-Status ladder: `queued` < `sending` < `accepted` < `delivered` < `bounced`; `refused`, `failed`, `uncertain` and `cancelled` are final. Suppression is written through `trust.suppress` (chapter 15); provider lists are only a second net. Erasure calls `forgetRecipient` per provider; `manual` opens an operator task.
+Status ladder: `queued` < `sending` < `accepted` < `delivered` < `bounced`; `refused`, `failed`, `uncertain` and `cancelled` are final. Suppression is written through `trust.suppress` (chapter 15); provider lists are only a second net. Erasure calls `forgetRecipient` per provider; `manual` opens an operator task (open point and default in [`15-trust.md`](./15-trust.md) 10).
 
 ### 4.11 Warm-up and pause rules
 
@@ -396,7 +397,7 @@ Shops send from the provider's shared, warm IP addresses. Mailbox groups come fr
 
 Default: the freeze and the pause of a provider account are its open operator alerts (`mail.provider_step_up_frozen`, `mail.provider_paused`, under the internal shop); step-ups and marketing sends of the shops on that provider check them, and an operator lifts them by resolving the alert.
 
-`mail.reputation.evaluate` runs hourly per shop and after every complaint or policy rejection. The hard-bounce rate is 1 %, not the research brief's 2 %, to match the Certified Senders Alliance's ceiling. A second pause within 30 days is lifted only by an operator.
+`mail.reputation.evaluate` runs hourly per shop and after every complaint or policy rejection. The hard-bounce rate is 1 %, not the research brief's 2 %, to match the Certified Senders Alliance's ceiling. A second pause within 30 days is lifted only by an operator. A lift (MSG-052; ops console intent `lift_sending_pause`) is audited as `mail.sending_pause.lifted`.
 
 ### 4.12 Queues and limits
 
@@ -406,7 +407,7 @@ Default: the freeze and the pause of a provider account are its open operator al
 
 ### 4.13 Inbound mail and letters
 
-**P2.** Replies normally go straight to the reply address. Mail sent to the sending domain itself reaches the provider's inbound route; `mail.inbound.forward` re-wraps it (From `"<sender name> via <shop>" <forward@notify.{{domain}}>`, `Reply-To` the original sender) for the identity's reply address. Nothing is stored; at most 50 forwards a day per shop.
+**P2.** Replies normally go straight to the reply address. Mail sent to the sending domain itself reaches the provider's inbound route; `mail.inbound.forward` re-wraps it (From `"<sender name> via <shop>" <forward@notify.{{domain}}>`, `Reply-To` the original sender) for the identity's reply address. Default: the raw message waits in `webhook_inbox.payload` only until the provider accepts the forward, when `mail.inbound.forward` nulls the payload; the row stays 30 days against duplicates, and nothing else is stored. At most 50 forwards a day per shop.
 
 **P4.** Inbound replies become Desk items (chapter 16). This chapter adds the table `inbound_messages` (the sender address encrypted, like `outbound_messages.recipient`), matching by MSG-054, HTML sanitising and a `mailto:` unsubscribe address.
 
@@ -453,9 +454,9 @@ Also needed: `shops.slug` (chapter 10); the settings `legal.imprint` and `legal.
 | Flags | `mail.route.transactional` (`scaleway`), `mail.route.marketing` (`lettermint`), `mail.domain_connect` (off), `mail.inbound_forward` (on) |
 | Permission | `mail.sending.manage` (matrix in chapter 19) |
 | Entitlement keys | None |
-| Alert codes | `mail.domain_dns_failing`, `mail.sending_paused`, `mail.outcome_uncertain`, `mail.quota_high`, `mail.webhook_silent` (mails accepted, no provider event for 24 hours), `mail.provider_step_up_frozen`, `mail.provider_paused` (4.11) |
+| Alert codes | `mail.domain_dns_failing`, `mail.sending_paused`, `mail.outcome_uncertain`, `mail.quota_high`, `mail.webhook_silent` (mails accepted, no provider event for 24 hours), `mail.provider_step_up_frozen`, `mail.provider_paused` (4.11), `mail.provider_unavailable` (the transactional provider refuses definitely for 60 seconds, or a provider account is suspended) |
 | Error codes | `needs_own_domain`, `sending_domain_not_ready`, `sender_identity_invalid`, `sending_paused`, `warmup_cap_reached`, `outside_send_window`, `recipient_suppressed`, `gate_stale`, `mail_content_changed`, `mail_footer_incomplete`, `mail_header_missing`, `mail_too_large`, `mail_lint_failed`, `link_target_not_allowed`, `provider_rejected`, `mail_outcome_uncertain`, `version_conflict` |
-| Environment | Registry: `MAIL_PROVIDER_KEY_TRANSACTIONAL`, `MAIL_PROVIDER_KEY_MARKETING`. New: `MAIL_PROVIDER_KEY_MARKETING_SECOND`; `MAIL_WEBHOOK_SECRET_<PROVIDER>` in place of the single `MAIL_WEBHOOK_SECRET` |
+| Environment | Registry: `MAIL_PROVIDER_KEY_TRANSACTIONAL`, `MAIL_PROVIDER_KEY_MARKETING`. New: `MAIL_PROVIDER_KEY_MARKETING_SECOND`, `MAIL_PROVIDER_KEY_TRANSACTIONAL_SECOND` (the Lettermint transactional fallback of 4.1); `MAIL_WEBHOOK_SECRET_<PROVIDER>` in place of the single `MAIL_WEBHOOK_SECRET` |
 
 ## 7. User interface
 
@@ -493,7 +494,7 @@ Screens are placed by [`19-admin-app.md`](./19-admin-app.md); the wizard is also
 | Dangling DNS | A removed domain's zone names resolve to nothing and its `dns_key` is never reused, so another shop cannot claim an abandoned merchant record. Default: after the purge, when no row holds the key any longer, its 60 random bits make a repeat negligible. |
 | Machine routes | Link hosts and webhook routes are exempt from the proof-of-work challenge and from limits that could block a mailbox provider's one-click request. |
 | DKIM rotation | Yearly, through the idle selector; no merchant action. |
-| Transactional provider down | Class `critical` fails over (section 4.1); other classes wait with back-off; alert. |
+| Transactional provider down | Class `critical` fails over (section 4.1); other classes wait with back-off; alert `mail.provider_unavailable`. |
 | Marketing provider down or account suspended | Messages are held; nothing fails over by itself; the runbook of chapter 40 names who acts. |
 | Offboarding and purge | `trust.purgeShop` removes the provider tenant and domain, the zone records and the shop's images; link hosts then answer the static page of chapter 15. |
 | Database down | `/m/` still serves: the edge keeps its host-to-shop cache while the database is unreachable. `/r/` answers a static page linking to the storefront. |

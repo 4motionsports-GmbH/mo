@@ -387,7 +387,7 @@ Screens, routes, permissions and notifications are chapter 19's. This chapter fi
 - **Data.** Tokens are random and stored hashed; the ledger and assignments hold ids and hashes only; pooled rows hold counts and day values only (PRD-036); benchmarks name no shop. `db.asPlatform('benchmarks')` reads only `pooled_contributions`.
 - **Consent.** Stamps, browser assignment and pixel events need the analytics signal, except the requested-cart stamp. `mail_click` and `customer_match` need person-level measurement and `trust.mayPersonalise` with use `measure`.
 - **Forgery.** Forged events can move counts, never money: revenue comes only from Shopify orders, and a pixel outcome needs a matching valid order.
-- **Failures.** A failed attribution job retries and never blocks order recording. A failing `mintToken` returns no token (WGT-051). Without pixel data a launcher experiment cannot start (`experiment_invalid`). A failed report retries hourly for 24 hours, then stays `failed` and alerts the operator. A model failure drops only the recommendations.
+- **Failures.** A failed attribution job retries and never blocks order recording. A failing `mintToken` returns no token (WGT-051). Without pixel data a launcher experiment cannot start (`experiment_invalid`). A failed report retries hourly for 24 hours, then stays `failed` and raises `proof.report_failed` (warning, operator). A model failure drops only the recommendations.
 
 ## 9. Acceptance checks
 

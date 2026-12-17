@@ -232,7 +232,7 @@ A subscriber in `packages/platform/notifications` turns domain events and shop-s
 | `billing.plan` | Trial ending (`billing.trial.ending`), plan changed, a change scheduled, billing frozen (`billing.plan.changed`) | warning | O A | yes | P1 |
 | `trust.attestation` | A legal text needs a new confirmation (`trust.attestation.required`) | critical | O A | yes | P1 |
 | `trust.request` | A data request arrives (`trust.request.received`); again 7 days before its deadline | critical | O A | yes | P1 |
-| `onboarding.progress`, `onboarding.owner_action` | A set-up step done or waiting; a step that needs the owner; the mails of [`20-onboarding.md`](./20-onboarding.md) 4.12 | info, warning | O A | no; yes for `onboarding.owner_action` (legal) | P1 |
+| `onboarding.progress`, `onboarding.owner_action` | A set-up step done or waiting; a step that needs the owner; the mails of [`20-onboarding.md`](./20-onboarding.md) 4.12 | info, warning | As 20 4.12: the installing member, the members who opened the wizard, O for `onboarding.owner_action`, O A for `onboarding.live` | no; yes for `onboarding.owner_action` (legal) | P1 |
 | `security.incident` | An incident notice for the shop (`incident_notices`); an in-app banner stays until a member chooses „Gelesen“ / "Acknowledge" | critical | O A | yes | P1 |
 | `platform.incident` | A `major` or `critical` status post (`platform.status_incident.posted`, [`31-docs.md`](./31-docs.md) 4.15); a banner with the next update time stays until the incident is resolved | warning (`major`), critical (`critical`) | O A, only for `critical` | for `critical` | P1 |
 | alert code of a module | A health check of section 7.3 fails | by check | O A | no | P1 |
@@ -241,6 +241,8 @@ A subscriber in `packages/platform/notifications` turns domain events and shop-s
 | `digest.weekly` | Monday: the weekly digest of chapter 02, section 4.2 | — | O A E | no | P1 |
 | `digest.desk` | Daily: drafts waiting per play, items expiring today | — | E | no | P2 |
 | `proof.report`, `proof.test` | Monthly report ready (`proof.report.ready`) · `proof.experiment.concluded` | info | O A | no | P2 |
+| `customers.xray` | „Kundenanalyse fertig“ / "Customer X-ray ready" (`customers.xray.ready`, [`14-customers.md`](./14-customers.md) 4.1 step 5) | info | O A | no | P2 |
+| `mail.domain` | The sending domain is still unverified 24 hours and 7 days after its records were shown ([`17-messaging.md`](./17-messaging.md) 4.4 step 7) | warning | O A | no | P2 |
 
 `outreach.digest.send` builds the digests at `notifications.digest_time` (default `07:30`, shop time zone) on `notifications.digest_weekdays` (default Monday to Friday). An unresolved condition sends one mail, one reminder after 72 hours, then none.
 
@@ -281,16 +283,16 @@ The merchant app reads through the public interfaces of the modules. It owns thr
 | Table | Purpose | Columns (pii class) | Key | Retention |
 | --- | --- | --- | --- | --- |
 | `notifications` (tenant) | Attention items | `shop_id`, `id`, `type`, `severity`, `subject_ref` (`identifier`; `<table>:<id>`), `dedupe_key`, `created_at`, `resolved_at`, `last_mailed_at`, `mail_count` (mails sent for the open condition: one mail, one reminder) (all others `none`) | unique `(shop_id, dedupe_key)` | 90 days after resolution |
-| `member_preferences` (tenant) | A member's UI and mail choices | `shop_id`, `membership_id` (`identifier`), `color_scheme`, `shortcuts_enabled`, `mail_types_off` text[] | `(shop_id, membership_id)` | With the membership |
+| `member_preferences` (tenant) | A member's UI and mail choices | `shop_id`, `membership_id` (`identifier`), `color_scheme`, `shortcuts_enabled`, `mail_types_off` text[], `show_test_data` (boolean, default `false`, ADM-019) | `(shop_id, membership_id)` | With the membership |
 | `platform_deadlines` (platform) | Vendor deadlines of the version watch | `id`, `vendor`, `subject`, `due_on`, `source_url`, `state` (`open`, `done`, `not_applicable`), `owner`, `note` (all `none`) | `id` | Kept |
 
 ## 6. Interfaces
 
 - **Screen routes:** sections 7.2, 7.4 and 7.5. Reads are loaders; writes are actions of the same route.
-- **Resource routes** under `/app/api/`: `GET jobs/:id` (progress), `POST support-requests` (a `support_requests` row, [`31-docs.md`](./31-docs.md) 4.16; bucket `support.request`), `POST preferences`, `POST vitals` (route id, shell, metric, value; no actor; recorded as OpenTelemetry histograms), `GET blocks/customer/:id` and `GET blocks/order/:id` (P3).
+- **Resource routes** under `/app/api/`: `GET jobs/:id` (progress), `POST support-requests` (a `support_requests` row, [`31-docs.md`](./31-docs.md) 4.16; bucket `support.request`), `POST preferences`, `POST vitals` (route id, shell, metric, value; no actor; recorded as OpenTelemetry histograms), `GET blocks/customer/:id` and `GET blocks/order/:id` (P3); and, owned by their modules, `POST ai-literacy` (15), `POST try/turns` with its stop route (11; the stream of the widget turn), `POST brain/sources` (13, P3) and `POST support-access` (21) ([`04-api.md`](./04-api.md) section 6).
 - **Error codes shown by screens:** `forbidden`, `stepup_required`, `not_entitled`, `not_found`, `conflict`, `validation_failed`.
 - **Jobs:** `platform.notification.send` (new); `outreach.digest.send` (registry).
-- **Events consumed:** `billing.allowance.threshold_reached`, `billing.plan.changed`, `billing.trial.ending`, `billing.topup.charged`, `billing.topup.failed`, `trust.request.received`, `trust.attestation.required`, `advisor.handover.requested`, `proof.experiment.concluded`.
+- **Events consumed:** `billing.allowance.threshold_reached`, `billing.plan.changed`, `billing.trial.ending`, `billing.topup.charged`, `billing.topup.failed`, `trust.request.received`, `trust.attestation.required`, `advisor.handover.requested`, `proof.experiment.concluded`, `proof.report.ready`, `customers.xray.ready`, `platform.status_incident.posted`.
 - **Settings:** `notifications.digest_time` (`07:30`), `notifications.digest_weekdays` (`[1,2,3,4,5]`).
 - **Feature flags:** `admin.keyboard_mode`, `admin.blocks`. The standalone shell follows `auth.standalone_console`. A navigation entry also names the flag of its module (PRD-002).
 - **Entitlement keys asked** (owned by [`22-billing.md`](./22-billing.md), through `entitled(ctx, key)`): `advisor.live`, `customers.list`, `desk.enabled`, `campaigns.enabled`, `proof.tests`, `proof.reports`, `brain.suggestions`.
@@ -374,7 +376,7 @@ Routes are below `/app`. "W" marks a workspace.
 
 | Page (English · German) | Route | Contents | Phase |
 | --- | --- | --- | --- |
-| General · Allgemein | `/settings/general` | Shop name, time zone and currency (read from Shopify), advisor languages, show test data | P1 |
+| General · Allgemein | `/settings/general` | Shop name, time zone and currency (read from Shopify), advisor languages, show test data (default: each member's own switch, `member_preferences.show_test_data`, off) | P1 |
 | Brand · Marke | `/settings/brand` | Logo, colours, signature, form of address, price note | P1 |
 | Advisor · Berater | `/settings/advisor` | Live or paused, persona, greeting, widget look and position, templates without the widget (`widget.templates_excluded`), handover channel | P1 |
 | Team · Team | `/settings/team` | Members with role and state, `auth.staff_default_role`, invitations (P2), reset of a member's sign-in (P2) | P1 |
@@ -393,13 +395,13 @@ Agreement, Legal texts and AI notice form the legal centre ("Rechtscenter"). The
 
 ### 7.5 Operator console
 
-Hostname `ops.{{domain}}`, reachable only inside the operator VPN through `mon-1` ([`40-infrastructure.md`](./40-infrastructure.md) OPS-013); routes below it. `/health` and `/capacity` show the firing `alerts` rows of their area above their figures.
+Hostname `ops.{{domain}}`, reachable only inside the operator VPN through `mon-1` ([`40-infrastructure.md`](./40-infrastructure.md) OPS-013); routes below it. `/health` and `/capacity` show the firing `alerts` rows of their area above their figures. The audit events of the console's writes (ADM-046) are named in [`04-api.md`](./04-api.md) sections 19.2 and 19.3.
 
 | Screen | Route | Shows · actions |
 | --- | --- | --- |
 | Tenants | `/tenants` | Shops with plan, state, install date, last activity, failing checks · search, open |
-| Shop | `/tenants/:shopId` | Installation, plan and usage, health checks, sync runs, flags, recent errors by code, members by role · start a support view, set a flag, pause the advisor, re-run a job |
-| Health | `/health` | Per role: instances, queue depth and oldest job, webhook lag, AI latency and error rate, mail events; links to Grafana |
+| Shop | `/tenants/:shopId` | Installation, plan and usage, health checks, sync runs, flags, recent errors by code, members by role · start a support view, set a flag, pause the advisor, re-run a job, lift a sending pause (MSG-052); the operator acts of [`22-billing.md`](./22-billing.md) 6 (offer, goodwill, shop link, usage spike) |
+| Health | `/health` | Per role: instances, queue depth and oldest job, webhook lag, AI latency and error rate, mail events; links to Grafana · re-admit an AI route skipped after a refused key or quota ([`11-advisor.md`](./11-advisor.md) 4.12) |
 | Budgets | `/budgets` | `ai_budgets`: spend against cap per shop and for the platform · raise, lower, pause |
 | Flags | `/flags` | Registry with defaults and per-shop overrides · set, clear |
 | Dead letters | `/dead-letters` | Failed jobs by queue: error code, attempts, shop · retry, discard, retry all of one code |
@@ -407,11 +409,14 @@ Hostname `ops.{{domain}}`, reachable only inside the operator VPN through `mon-1
 | Onboarding | `/onboarding` | Shops by set-up step, mode and waiting time; the shop tab „Einrichtung“ · set mode, record an assist, copy a pilot's Brain from its preview store (`operator_admin`) |
 | Incidents | `/incidents` | `security_incidents`: status, kind, severity, scope per shop · open, record containment, notify affected shops with confirmation ([`41-privacy-security.md`](./41-privacy-security.md) 4.11) |
 | Support | `/support` | `support_requests` by `due_at`: reference, shop, category, level, age, state · open, record the first response, create a request from a member's mail, close with a resolution ([`31-docs.md`](./31-docs.md) 4.16) |
-| Requests | `/requests` | Website demo and contact requests ([`30-site.md`](./30-site.md)): reference, kind, locale, country, status and age, without personal data · open the detail behind a typed reason (ADM-046, audited as `data.personal.read`), set the status, add a note without personal data |
+| Requests | `/requests` | Website demo and contact requests ([`30-site.md`](./30-site.md)): reference, kind, locale, country, status and age, without personal data · open the detail behind a typed reason (ADM-046, audited as `data.personal.read` in `platform_audit_log`, target `site_request`), set the status, add a note without personal data |
 | Releases | `/releases` | Panel releases and advisor candidates by ring, their beacon rates, holds and the last deploys · promote, hold promotion, withdraw, clear a rollback hold (`operator_admin`, ADM-046; [`42-quality.md`](./42-quality.md) 4.13) |
-| Versions | `/versions` | Shopify API version and end date; runtime, Shopify packages, model ids with retirement dates; `platform_deadlines` · add or close a deadline |
+| Versions | `/versions` | Shopify API version and end date; runtime, Shopify packages, model ids with retirement dates; `platform_deadlines` · add or close a deadline. An `open` deadline due within 90 days raises `platform.deadline_near` (warning, operator, runbook `version-watch`; ADM-050) |
 | Audit | `/audit` | Platform audit log and support views · filter, export |
 | Operators | `/operators` | Operator accounts · create, disable (`operator_admin` only) |
+| Packs | `/packs` | Pack versions per `pack_key` with status and release kind · release as `normal` or `safety` (`operator_admin`, [`13-brain.md`](./13-brain.md) 4.12) |
+| Policies | `/policies` | Jurisdiction policy versions per country with status · create a draft, review it (a second `operator_admin`, [`15-trust.md`](./15-trust.md) 4.7) |
+| Clearances | `/clearances` | `legal_clearances` by key and version · record a clearance (`operator_admin`, [`41-privacy-security.md`](./41-privacy-security.md) SEC-051) |
 
 Support view:
 
@@ -479,6 +484,7 @@ Product terms and their German words are in the glossary of chapter 02. Navigati
 - OPEN (owner): gender notation in German role names. Default in use: the colon form ("Inhaber:in"). German copy uses "Sie" as chapter 02 sets it.
 - OPEN (owner): the operator console in German and English, as the foundation requires for every string, or English only. Default in use: both.
 - OPEN (owner): nine navigation entries, with Health and Plan outside the navigation. Default in use: as in section 7.1.
+- OPEN (owner): the Health checks „Widget sichtbar“ ("widget visible") and „Kundenimport“ ("customer import") of 7.3 have no alert code, so a failing check writes no notification (4.7). Default: one code per check, owned by the check's module, raised while the check is red: `widget.not_visible` ([`12-widget.md`](./12-widget.md)) and `customers.import_failed` ([`14-customers.md`](./14-customers.md)), both `warning`, audience `shop`, runbook `shopify-sync`.
 - To verify at build time: which single keys reach the app in Shopify's frame and in `<s-app-window>`, and conflicts with admin shortcuts (spike before P3).
 - To verify at build time: whether `polaris-2.js` renders and may be used outside the Shopify admin. If not, an ADR introduces wrappers in `packages/ui` with a second implementation.
 - To verify at build time: whether the host reports a colour scheme; whether `<s-app-nav>` shows badges and limits its entries.

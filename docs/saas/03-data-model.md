@@ -374,14 +374,15 @@ The audit trail of one shop: who did what, with which outcome. Owner: [`21-auth.
 | `actor_kind` | text | no | — | none | CHECK `shopify_staff`, `account`, `operator`, `shopper`, `api_key`, `shopify`, `mail_provider`, `link` (the identity kinds of 21 §4.1), `system` (jobs; section 18) |
 | `actor_id` | text | yes | — | identifier | Membership, user, visitor or API key id, or `system:<module>` |
 | `impersonator_id` | uuid | yes | — | identifier | The operator acting through an impersonation; shown to the merchant as „Support“ with the reason (AUT-065) |
-| `event` | text | no | — | none | Registry key: the audit events of 21 §6 and the module events that name `audit_log` |
+| `event` | text | no | — | none | Registry key: the events of 04 §19.2 (21 §6 and the module chapters); an event that concerns no shop or several goes to `platform_audit_log` (04 §19.1) |
 | `outcome` | text | no | — | none | CHECK `success`, `denied`, `failure` |
 | `reason_code` | text | yes | — | none | Error or reason code |
-| `target_type` | text | yes | — | none | For `data.personal.read`: `customer`, `conversation`, `customer_list`, `export` |
+| `target_type` | text | yes | — | none | As 04 §19.2 names per event; for `data.personal.read`: `customer`, `conversation`, `customer_list`, `export` (a website request is read in `platform_audit_log`) |
 | `target_id` | text | yes | — | identifier | |
 | `request_id` | text | yes | — | none | |
 | `ip_hash` | bytea | yes | — | identifier | |
 | `details` | jsonb | no | `'{}'` | identifier | Object of ids, codes and counts, never names or addresses; `data.personal.read` adds `surface` (`app`, `widget`, `api`, `ops`); `auth.signature.invalid` adds `count` |
+| `reason` | text | yes | — | content | The typed reason of an operator act (ADM-046), copied from `auth_sessions.acting_reason` in a support view (AUT-065), and of `trust.suppression.lifted` (TRU-028); the only free-text column (04 §19.1) |
 | `created_at` | timestamptz | no | `now()` | none | |
 
 Keys and indexes: primary key (`shop_id`, `id`); indexes (`shop_id`, `event`, `occurred_at`), (`shop_id`, `actor_id`, `occurred_at`), (`shop_id`, `target_type`, `target_id`, `occurred_at`). Run-time roles hold only INSERT and SELECT; rows leave only through the retention function (AUT-063).
@@ -396,10 +397,10 @@ The audit trail of actions that touch no single shop or several: platform access
 | `actor_kind` | text | no | — | none | CHECK as `audit_log.actor_kind` |
 | `actor_id` | text | yes | — | identifier | Operator user id, or `system:<job>` for jobs and CI |
 | `impersonator_id` | uuid | yes | — | identifier | |
-| `event` | text | no | — | none | Registry key: `auth.platform_access` (written by `db.asPlatform`), `platform.deploy`, `platform.failover`, `platform.restore`, `platform.restore_drill`, `platform.break_glass`, `platform.release_promoted`, `platform.release_withdrawn`, `platform.release_rolled_back`, `platform.release_hold_cleared` |
+| `event` | text | no | — | none | Registry key: `auth.platform_access` (written by `db.asPlatform`), `platform.deploy`, `platform.failover`, `platform.restore`, `platform.restore_drill`, `platform.break_glass`, `platform.release_promoted`, `platform.release_withdrawn`, `platform.release_rolled_back`, `platform.release_hold_cleared`, and the platform events of 04 §19.3 (operator accounts and sign-ins, key rotation, signature failures before the shop is known, policies, clearances, packs, journal replays, console writes that touch no single shop) |
 | `outcome` | text | no | — | none | CHECK `success`, `denied`, `failure` |
 | `reason_code` | text | yes | — | none | |
-| `target_type` | text | yes | — | none | |
+| `target_type` | text | yes | — | none | As 04 §19.3 names per event; `site_request` for `data.personal.read` of a website request on `/requests` (`details.surface` = `ops`) |
 | `target_id` | text | yes | — | identifier | |
 | `request_id` | text | yes | — | none | |
 | `ip_hash` | bytea | yes | — | identifier | |
@@ -544,6 +545,7 @@ One member's interface and mail choices in one shop. Owner: [`19-admin-app.md`](
 | `color_scheme` | text | no | `'system'` | none | CHECK `system`, `light`, `dark`; the standalone console's scheme (19 §4.1) |
 | `shortcuts_enabled` | boolean | no | `true` | none | ADM-040 [P3] |
 | `mail_types_off` | text[] | no | `'{}'` | none | Mail types of 19 §4.7 the member switched off; mandatory types are refused (ADM-033) |
+| `show_test_data` | boolean | no | `false` | none | ADM-019: rows flagged `is_test` are shown with a "Test" badge; switched on `/settings/general` |
 | `created_at` | timestamptz | no | `now()` | none | |
 | `updated_at` | timestamptz | no | `now()` | none | |
 
@@ -688,7 +690,7 @@ One received webhook delivery of Shopify or a mail provider, stored before it is
 | `shopify_resource_id` | bigint | yes | — | identifier | The object the topic concerns; finds a person's rows for erasure |
 | `triggered_at` | timestamptz | yes | — | none | `X-Shopify-Triggered-At`; orders uninstall and scope topics |
 | `api_version` | text | yes | — | none | |
-| `payload` | jsonb | yes | — | contact | The verified body as received; compliance topics and mail-provider events hold addresses |
+| `payload` | jsonb | yes | — | contact | The verified body as received; compliance topics and mail-provider events hold addresses. An inbound mail [P2] is nulled as soon as its forward is accepted (17 §4.13) |
 | `status` | text | no | `'pending'` | none | CHECK `pending`, `processed`, `ignored` (unknown topic), `failed` (after 5 attempts; dead-letter view) |
 | `attempts` | smallint | no | `0` | none | |
 | `received_at` | timestamptz | no | `now()` | none | |
@@ -724,9 +726,9 @@ A write to Shopify, stored as the target state so that retries and reordering ar
 | --- | --- | --- | --- | --- | --- |
 | `shop_id` | uuid | no | — | none | Tenant key |
 | `id` | uuid | no | `uuidv7()` | none | |
-| `kind` | text | no | — | none | CHECK `metafield.set`, `pixel.ensure` [P1]; `customer.consent`, `customer.ensure`, `customer.tags`, `customer.erasure`, `discount.code` [P2] |
-| `subject_key` | text | no | — | identifier | The object written, e.g. `customer:<customers.id>`, `metafield:<namespace>.<key>`, `pixel`, `discount:<discount_codes.id>`; one row per subject is pushed at a time |
-| `target` | jsonb | no | — | identifier | The target state of the kind (10 §4.9): ids, states and values, never an address or a name |
+| `kind` | text | no | — | none | CHECK `metafield.set`, `pixel.ensure` [P1]; `customer.consent`, `customer.ensure`, `customer.tags`, `customer.erasure`, `discount.code` [P2]; `flow.trigger` [P3] (one row per event, 04 §10) |
+| `subject_key` | text | no | — | identifier | The object written, e.g. `customer:<customers.id>`, `metafield:<namespace>.<key>`, `pixel`, `discount:<discount_codes.id>`; for `flow.trigger` the `outbox_events` id, so two events never collapse; one row per subject is pushed at a time |
+| `target` | jsonb | no | — | identifier | The target state of the kind (10 §4.9): ids, states and values, never an address or a name; `flow.trigger`: `{ handle, properties }` |
 | `status` | text | no | `'pending'` | none | CHECK `pending`, `blocked` (scope missing or token not usable; released by `app/scopes_update` or a new token), `done`, `dead`, `cancelled` |
 | `attempts` | smallint | no | `0` | none | Back-off 1, 5, 15, 30, 60, 120 and 240 minutes; `dead` after 8 attempts or a permanent user error (SHP-043) |
 | `next_attempt_at` | timestamptz | no | `now()` | none | |
@@ -809,7 +811,7 @@ One alert condition, firing or resolved, raised by code or by a monitoring rule.
 | `severity` | text | no | — | none | CHECK `critical`, `warning`, `info` |
 | `source` | text | no | — | none | CHECK `app` (`platform.alert(...)` in code), `rule` (vmalert) |
 | `subject_type` | text | yes | — | none | |
-| `subject_id` | text | yes | — | none | Id of a row or resource |
+| `subject_id` | text | yes | — | none | Id of a row or resource; for `ai.budget_soft` and `ai.budget_hard` the budget key, with `subject_type` `ai_budget` (04 §18.1) |
 | `dedupe_key` | text | no | — | none | One open row per key |
 | `state` | text | no | `'firing'` | none | CHECK `firing`, `acknowledged` (silenced for 2 hours), `resolved` |
 | `first_seen_at` | timestamptz | no | `now()` | none | |
@@ -831,7 +833,7 @@ An attention item for a shop's members, from a domain event or a shop-scoped ale
 | --- | --- | --- | --- | --- | --- |
 | `shop_id` | uuid | no | — | none | Tenant key |
 | `id` | uuid | no | `uuidv7()` | none | |
-| `type` | text | no | — | none | A type of 19 §4.7 (`billing.allowance`, `billing.plan`, `trust.attestation`, `trust.request`, `onboarding.progress`, `onboarding.owner_action`, `security.incident`, `platform.incident`, `advisor.handover`, `support.view`, `digest.weekly`, `digest.desk`, `proof.report`, `proof.test`) or an alert code of audience `shop` |
+| `type` | text | no | — | none | A type of 19 §4.7 (`billing.allowance`, `billing.plan`, `trust.attestation`, `trust.request`, `onboarding.progress`, `onboarding.owner_action`, `security.incident`, `platform.incident`, `advisor.handover`, `support.view`, `digest.weekly`, `digest.desk`, `proof.report`, `proof.test`, `customers.xray`, `mail.domain`) or an alert code of audience `shop` |
 | `severity` | text | yes | — | none | CHECK `info`, `warning`, `critical`; null for a type without an in-app item |
 | `subject_ref` | text | yes | — | identifier | `<table>:<id>` of the subject, e.g. `dsr_requests:<id>` (section 18) |
 | `dedupe_key` | text | no | — | none | A recurrence reopens the row |
@@ -3403,7 +3405,7 @@ Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `provider`, 
 | `identity_link_codes` | 3 | Identifier (`shopify_customer_id`, `visitor_id`) | Delete rows with the person's Shopify id or one of their visitors (D) | Delete | `fixed: 30 days` |
 | `shop_keys` | 3 | No | — | Delete last (makes every remaining copy unreadable, SEC-009) | `fixed: until purge` |
 | `api_keys` [P3] | 3 | Staff identifier (`created_by`) | — (staff only) | Delete | Not stated (gap) |
-| `audit_log` | 3 | Identifier (actor and target ids, `ip_hash`) | Retain: ids only, no contact data (15 §4.11) | Delete | `fixed: 24 months` |
+| `audit_log` | 3 | Identifier (actor and target ids, `ip_hash`); content (`reason`, typed by an operator or member) | Retain: ids only, no contact data (15 §4.11) | Delete | `fixed: 24 months` |
 | `platform_audit_log`ᴾ | 3 | Identifier (ids, `ip_hash`) | Retain: ids only | — (keeps the purged shop's id) | `fixed: 24 months` |
 | `rate_limit_buckets`ᴾ | 3 | Identifier (hashed keys) | — | — | `fixed: 24 hours` (unlogged) |
 | `shop_settings` | 4 | Merchant data (imprint), plain | — | Delete | `fixed: until purge` |

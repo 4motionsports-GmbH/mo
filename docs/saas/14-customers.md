@@ -146,7 +146,7 @@ Phase 1 needs no activation: rows come from links and captures, orders from the 
 | 2. Import | `customers.import.run` runs `customers_import`, then `orders_import` (chapter 10). Every Shopify consent passes `trust.applyConsent` (source `import`). A tombstone stops a person from being created (TRU-050). |
 | 3. Measure | `customers.measurements.compute` (section 4.4). |
 | 4. Facts | `customers.facts.compute` for every customer. |
-| 5. X-ray | `customers.xray.compute`; the notification „Kundenanalyse fertig“ / "Customer X-ray ready" goes to owners and admins. |
+| 5. X-ray | `customers.xray.compute`; the notification „Kundenanalyse fertig“ / "Customer X-ray ready" (type `customers.xray`, on `customers.xray.ready`) goes to owners and admins. |
 | 6. Signals | Chapter 16's detection starts after the first facts run (OUT-004). |
 
 Each step is idempotent and the chain resumes at the first unfinished step. The list shows `not_configured` with the progress of `sync_runs` until step 4 ends. When a shop gains `customers.list`, `customers.import.run` with scope `contacts` (`sync_runs.scope`, [`10-shopify-app.md`](./10-shopify-app.md)) re-reads customers to fill the contact columns that CUS-006 left empty.

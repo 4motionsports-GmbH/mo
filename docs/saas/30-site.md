@@ -460,7 +460,7 @@ The PoC had no public site. Rules it taught: format numbers and dates through on
 | Module `packages/modules/site` | `submitRequest`, `listRequests`, `getRequest`, `setRequestStatus`, `eraseRequests` |
 | Jobs · event | `site.request.notify`, `site.retention.run` · `site.request.received` (`kind`, `locale`, `country_code`) |
 | Templates ([`17`](./17-messaging.md)) | `site_request_ack` (service footer); `site_request_team` (staff, no personal data) |
-| Ops console ([`19`](./19-admin-app.md)) | `/requests`: a list without personal data; a detail needs a typed reason and is audited (ADM-046) |
+| Ops console ([`19`](./19-admin-app.md)) | `/requests`: a list without personal data; a detail needs a typed reason and is audited (ADM-046) as `data.personal.read` in `platform_audit_log`, target `site_request` |
 | Alert · files · commands | `site.state_mismatch` · `/site-state.json`, `/a/` · `pnpm site:build`, `pnpm site:check` (the lints of section 4.15), `pnpm docs:shots` |
 
 ## 7. User interface

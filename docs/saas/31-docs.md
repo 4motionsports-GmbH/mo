@@ -305,6 +305,11 @@ Required beyond [`40-infrastructure.md`](./40-infrastructure.md) 4.14:
 | `status-communication` | Any `major` or `critical` incident | 31 |
 | `support-overdue` | `platform.support_overdue` | 31 |
 | `legal-version` | A new legal document version | 31 |
+| `shopify-sync` | Shopify sync and token codes of [`04-api.md`](./04-api.md) section 18.4 | [`10-shopify-app.md`](./10-shopify-app.md) |
+| `cost-review` | `ai.cost_per_conversation`, `billing.usage_spike`, `billing.cost_ratio`, `auth.session_flood` | [`22-billing.md`](./22-billing.md) |
+| `mail-delivery` | `mail.outcome_uncertain`, `mail.webhook_silent` | [`17-messaging.md`](./17-messaging.md) |
+| `onboarding-follow-up` | `onboarding.stalled`, `onboarding.dropoff` | [`20-onboarding.md`](./20-onboarding.md) |
+| `version-watch` | `platform.deadline_near` | [`19-admin-app.md`](./19-admin-app.md) |
 
 **Onboarding notes.** `docs/engineering/onboarding.md` gives an engineer or coding agent the reading order: [`README.md`](./README.md), [`AGENTS.md`](./AGENTS.md), [`01-foundation.md`](./01-foundation.md), the task's owner chapter. It lists set-up and test commands, the fixture shops and how to find a fact's owner; DOC-029 keeps it runnable.
 
@@ -348,10 +353,10 @@ The widget's release pipeline writes `a11y-report.json`: each check of [`12-widg
 | Level | Meaning | Channels |
 | --- | --- | --- |
 | `minor` | A function slow or failing for some shops; a workaround exists | Status page |
-
-The level follows the severity of [`42-quality.md`](./42-quality.md) 4.18: `sev1` is `critical`, `sev2` `major`, `sev3` `minor`; a `sev4` gets no status post.
 | `major` | A component failing for many shops | Status page, app banner |
 | `critical` | Widget, app or sending down for all shops, or any outage above 4 hours | Status page, banner, mail to owners and admins |
+
+The level follows the severity of [`42-quality.md`](./42-quality.md) 4.18: `sev1` is `critical`, `sev2` `major`, `sev3` `minor`; a `sev4` gets no status post.
 
 1. The on-call person acknowledges the alert ([`40-infrastructure.md`](./40-infrastructure.md) 4.11) and opens `status-communication`.
 2. `pnpm ops:status-post` publishes the post through Gatus on `probe-1`; while the database answers it also writes `status_incidents` and emits `platform.status_incident.posted`, which drives banner and mail.

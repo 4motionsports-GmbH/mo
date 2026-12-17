@@ -376,7 +376,7 @@ The send window is `mail.send_window` of chapter 17: by default Monday to Saturd
 | `outreach.frequency.max_per_30_days` | 3 | 0 to 10 |
 | `outreach.offer.max_percent` | 20 | 0 to 50 |
 | `outreach.offer.code_prefix` | First four letters or digits of the shop slug, upper case | 2 to 8 of `A–Z`, `0–9` |
-| `outreach.route.shopify_tags` | `false` | Boolean |
+| `outreach.route.shopify_tags` | `false` | Boolean; changed with `platform.integrations.manage` |
 
 ### 4.11 Offers and codes
 
@@ -403,7 +403,7 @@ Honest-offer rules:
 6. A struck-through price shows only a reduction the shop itself made, under the 30-day rule (OUT-049).
 7. No block prints a stock count; the `claims` check refuses urgency in prose.
 
-The offer button leads to the offer page `/o/<token>`, a stored random token (chapter 21). The page applies the code and opens the shop. For an expired or redeemed code it says so, applies nothing and links to the shop.
+The offer button leads to the offer page `/o/<token>`, a stored random token (chapter 21). The page's button applies the code through the storefront's discount path (`/discount/<code>` with `redirect` to the offer's target, [`04-api.md`](./04-api.md) section 4) and opens the shop. For an expired or redeemed code it says so, applies nothing and links to the shop.
 
 ### 4.12 Campaigns
 
@@ -454,7 +454,7 @@ The merchant's own tool keeps sending the bulk mail; the route gives it what thi
 
 | Path | Carries | Mechanism |
 | --- | --- | --- |
-| Shopify (works for every tool that reads Shopify) | Segments as customer tags with the product's prefix; events as Flow triggers | Outbox kind `customer.tags`; `extensions/flow` |
+| Shopify (works for every tool that reads Shopify) | Segments as customer tags with the product's prefix; events as Flow triggers | Outbox kinds `customer.tags` and `flow.trigger` (one row per event); `extensions/flow` |
 | Klaviyo adapter | Profile properties and events | `packages/integrations`, `integration_outbox` |
 
 | Pushed | Values |

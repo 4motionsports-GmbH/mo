@@ -460,7 +460,7 @@ Layout and the `not_entitled` state: [`19-admin-app.md`](./19-admin-app.md). `bi
 ## 8. Privacy, security and failure behaviour
 
 - **Privacy.** Billing keeps ids and numbers, never names, addresses or content; usage-record descriptions name no customer. Erasure and purge: section 5.
-- **Security.** Billing intents need the permissions of section 6, held by owners and admins ([`19`](./19-admin-app.md)); they are audited as `billing.*` (BIL-047).
+- **Security.** Billing intents need the permissions of section 6, held by owners and admins ([`19`](./19-admin-app.md)); they are audited as `billing.*` (BIL-047): `billing.plan.chosen`, `billing.offer.accepted`, `billing.change.cancelled`, `billing.topup.requested`, `billing.auto_topup.changed`, and for the ops console `billing.offer.created`, `billing.offer.withdrawn`, `billing.goodwill.granted`, `billing.spike.resolved`, `billing.shop.linked` ([`04-api.md`](./04-api.md) section 19).
 - **Money fails closed, shoppers fail soft.** In doubt, no charge is made; in doubt about a count or a charge, shoppers get the grace rules, never a refusal.
 
 | Failure | Behaviour |

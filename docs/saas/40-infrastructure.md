@@ -331,7 +331,7 @@ The Collector deletes `url.full`, `url.query`, `client.address`, `user_agent.ori
 
 1. Rules run in vmalert; code calls `platform.alert(code, { shopId, subjectType, subjectId, details })`, upserting an `alerts` row by `dedupe_key`.
 2. `platform.alerts.evaluate` (every minute) pushes firing rows to Alertmanager, `endsAt` five minutes ahead.
-3. Alertmanager routes by `infra/oncall.yaml`: `critical` to ntfy at top priority and mail; `warning` to mail and the console.
+3. Alertmanager routes by `infra/oncall.yaml`: `critical` to ntfy at top priority and mail; `warning` to mail and the console. An alert of audience `shop` becomes a notification of [`19`](./19-admin-app.md) 4.7 and reaches operators in the console only, without mail or page.
 4. A heartbeat goes every minute to Gatus on `probe-1`; five missing minutes page through ntfy there.
 5. Acknowledging silences for 2 hours; a `critical` alert unacknowledged after 30 minutes pages the stand-in.
 
@@ -354,7 +354,7 @@ Codes read `<module>.<condition>`. The registry `packages/platform/alerts/regist
 | `platform.clock_skew`, `platform.probe_down`, `platform.infra_drift`, `platform.egress_denied`, `platform.deploy_failed` | As named → warning |
 | `platform.capacity_high`, `platform.capacity_unchecked` | Usage at threshold → warning, at 90 % → critical; manual row past `review_before` → warning |
 | `platform.error_spike` | New error group above 50 events in 10 minutes → warning |
-| `platform.release_rolled_back`, `platform.release_watch_failed` | An automatic rollback → critical; metrics unreadable during the watch → warning ([`42`](./42-quality.md) 4.12) |
+| `platform.release_rolled_back`, `platform.release_watch_failed` | An automatic rollback → critical; metrics unreadable during the watch → critical ([`42`](./42-quality.md) 4.12) |
 | `platform.perf_budget_breach`, `platform.error_budget_spent` | A budget of 42 section 4.15 breached; an SLO's error budget spent → warning |
 | `site.state_mismatch` | `/site-state.json` has differed from the database for 24 hours (checked hourly, WEB-009) → warning |
 | `platform.monitoring_heartbeat_missing` | Heartbeat missing 5 minutes → critical |
@@ -396,10 +396,13 @@ Each `docs/runbooks/<name>.md` follows the template of [`31-docs.md`](./31-docs.
 | `account-locked` | Hetzner blocks the account | Read notice and abuse mailbox; call support; inform merchants; remove the cause; weigh open point 3 |
 | `deploy-failed` | `platform.deploy_failed` | Old version serving?; else `kamal rollback`; drop an invalid index; fix forward; redeploy |
 | `queue-backlog` | `platform.queue_backlog` | Find queue and shop; read dead letters; pause a dominating shop's group; add a worker; record |
-| `provider-refused` | `ai.provider_refused`, `mail.sending_paused`, a suspension | Read console and notice; check the capacity row; raise the limit or appeal; switch routes only as [`11`](./11-advisor.md) or [`17`](./17-messaging.md) allow; update the register |
+| `provider-refused` | `ai.provider_refused`, `mail.provider_unavailable` (a refusal or a suspended account); `mail.sending_paused` follows `mail-reputation` ([`31`](./31-docs.md) 4.10) | Read console and notice; check the capacity row; raise the limit or appeal; switch routes only as [`11`](./11-advisor.md) or [`17`](./17-messaging.md) allow; update the register |
 | `shopify-forbidden` | `shopify.admin_api_forbidden` | `pnpm ops:allowlist-check`; compare the Dev Dashboard; add addresses; retry failed jobs; check bulk operations |
 | `certificate-failing` | `platform.tls_expiring` critical, `platform.tls_issuance_failing` | Caddy log; ACME limits; DNS and CNAME chain; `/internal/tls/allow`; renew by hand |
 | `secret-leak`, `security-incident` | Leak or incident | Rotation of [`21`](./21-auth.md); process of [`41`](./41-privacy-security.md) 4.11 |
+| `platform-degraded` | The `platform.*` codes [`04-api.md`](./04-api.md) section 18.2 maps to it, and `auth.limiter_fault` | Default: find role and host in Grafana; a deploy within the hour → `deploy-failed`; restart or add an instance of the role; status post when merchants are affected (31 4.15); record |
+| `capacity-high` | `platform.capacity_high`, `platform.capacity_unchecked`, `mail.quota_high` | Default: open `/capacity` and the row's usage source; confirm usage at the vendor; raise the limit or move load; edit the row and record the check; record |
+| `shop-restore` [P3] | One shop's data destroyed by an error (4.12) | Agree the restore point with the owner; restore to a drill node at that time; `pnpm ops:shop-restore --shop <id> --at <time>` (4.7; the shop's audit log gets `trust.journal.replayed`); check the shop's Health page; record |
 
 The founder acts on every runbook; the stand-in acts when the founder has not acknowledged within 30 minutes. A suspended mail provider holds messages; nothing fails over by itself ([`17`](./17-messaging.md)).
 
@@ -451,7 +454,7 @@ Events written to `platform_audit_log` ([`21`](./21-auth.md)): `platform.deploy`
 - **Jobs:** `platform.alerts.evaluate` (every minute), `platform.capacity.check` (hourly), `platform.inventory.refresh` (daily 02:00 UTC), `platform.storage.mirror` (daily 03:00 UTC). Host timers run the pgBackRest tasks of 4.7; CI schedules the restore drill and the drift check.
 - **Routes:** `/healthz` through Caddy's port 8081 for the load balancer; `GET /internal/tls/allow?domain=` ([`17`](./17-messaging.md)); `www.{{domain}}/a/*` to Umami.
 - **Commands:** `pnpm deploy:<env>`, `pnpm db:migrate`, `pnpm ops:db-failover`, `pnpm ops:db-restore --to <time>`, `pnpm ops:restore-drill`, `pnpm ops:shop-restore` [P3], `pnpm ops:allowlist-check`, `pnpm ops:sse-rotate`, `pnpm ops:maintenance on|off` (stops the worker; Caddy answers `app` and `api` with 503 and `Retry-After: 300`; link hosts keep working).
-- **Environment, new:** `DATABASE_URL_QUEUE`, `ADMIN_SURFACE` (`app`, `ops`), `S3_SSE_C_KEY_<id>`, `S3_ENDPOINT_SECOND`, `S3_BUCKET_PRIVATE_SECOND`, `HCLOUD_READ_TOKEN_<PROJECT>` (worker), `ERROR_REPORTING_DSN`, `ALERTMANAGER_URL`. Host secrets: `HCLOUD_DNS_TOKEN_ACME`, `PGBACKREST_REPO1_CIPHER_PASS`, `PGBACKREST_REPO2_CIPHER_PASS`, `LUKS_RECOVERY_<node>`, the internal CA key.
+- **Environment, new:** `DATABASE_URL_QUEUE`, `ADMIN_SURFACE` (`app`, `ops`), `S3_SSE_C_KEY_<id>`, `S3_ENDPOINT_SECOND`, `S3_BUCKET_PRIVATE_SECOND`, `HCLOUD_READ_TOKEN_<PROJECT>` (worker), `HCLOUD_DNS_TOKEN_MAIL` (worker, project `prod-dns`), `PDF_RENDER_URL` (Gotenberg), `ERROR_REPORTING_DSN`, `ALERTMANAGER_URL`. Host secrets: `HCLOUD_DNS_TOKEN_ACME`, `PGBACKREST_REPO1_CIPHER_PASS`, `PGBACKREST_REPO2_CIPHER_PASS`, `LUKS_RECOVERY_<node>`, the internal CA key.
 - **Files:** `infra/egress.yaml`, `infra/oncall.yaml`, `infra/shopify-allowlist.txt`, `infra/monitoring/`, `docs/runbooks/`.
 
 ## 7. User interface
@@ -499,6 +502,7 @@ The ops console shows this chapter's data on `/health` and `/capacity` ([`19`](.
 3. An encrypted copy outside Hetzner against an account lock. Default: none before P2; candidate Scaleway Object Storage in `fr-par`, which needs a register entry and statement change in [`41`](./41-privacy-security.md).
 4. The second provider for `probe-1`. Default: Scaleway, `fr-par`, role `no_personal_data`.
 5. Location A. Default: `nbg1`; `fsn1` if `nbg1` lacks capacity.
+6. Merchant webhook endpoints [P3] ([`04-api.md`](./04-api.md) section 10) are arbitrary hosts, while `infra/egress.yaml` lists exact hosts per role (OPS-006). Default: one `worker` entry, used only by the webhook delivery, admits any public host on port 443; the dispatcher resolves each host and refuses private, loopback and link-local addresses before connecting; the entry carries no register key, because the merchant names its own recipient and the payload carries ids only. The owner confirms this reading of SEC-010 with [`41`](./41-privacy-security.md).
 
 **To verify at build time:** prices and types with `hcloud`; Volume latency (4.1); whether Hetzner Firewalls filter private traffic; per-bucket credentials; alias-IP move time; the load balancer's TCP idle timeout; Caddy's Hetzner DNS module, CNAME following and shared storage with SSE-C; SSE-C with lifecycle and versioning; Clevis and Tang on the Debian 13 image; pg-boss grants for `app_tenant`; kamal-proxy loopback binding; the zone limit of Hetzner DNS; ntfy on iOS without a non-EU relay; Alertmanager mail through the transactional provider; the local S3 server; the `probe-1` price.
 
