@@ -57,7 +57,7 @@ The advisor answers a shopper like a specialist salesperson. A model writes the 
 - **ADV-019** [P1] The stored advisor message must hold the text of all rounds, exactly as it left the stream guard, because the PoC stored only the last round.
 - **ADV-020** [P1] Opening the panel, the greeting and a nudge must cause no model call.
 - **ADV-021** [P1] Three caps must hold: 2,000 characters per message (`422 validation_failed`); 6 turns a minute and 60 a day per visitor (`429 rate_limited`); 30 shopper turns per conversation (`conversation_limit_reached`).
-- **ADV-022** [P1] A conversation must be counted through `billing.count` exactly once, when its first shopper message received an answer, and never when `is_test`, `flagged_automated` or a continuation within 24 hours.
+- **ADV-022** [P1] A conversation must be counted through `billing.count` exactly once, when its first shopper message received an answer, and never when `is_test`, `flagged_automated` or a continuation within 24 hours (BIL-014).
 - **ADV-023** [P1] A conversation must become `finished` after 30 minutes without a shopper message and then emit `advisor.conversation.finished` exactly once.
 
 ### 3.3 The prompt
@@ -84,6 +84,7 @@ The advisor answers a shopper like a specialist salesperson. A model writes the 
 - **ADV-040** [P1] `build_cart` must demand a variant ref for a product with several variants, drop unavailable lines, and build its link only through `core.buildCartLink` from numeric variant ids.
 - **ADV-041** [P1] The stream guard must replace a text segment containing a money amount or percentage discount outside the verified set with the fixed price sentence, and flag the turn `price_unverified`.
 - **ADV-042** [P1] The stream guard must reduce a link whose host is no storefront host of the shop to its label, because product and cart links come from cards only.
+- **ADV-080** [P1] The stream guard must drop a sentence that matches a forbidden claim of the shop's active pack version (`brain.checkClaims`, [`13-brain.md`](./13-brain.md) BRN-055) and flag the turn `claim`, because health and healing claims of a vertical must never reach a shopper.
 - **ADV-043** [P1] A tool whose condition in section 4.5 is false must be absent from the request, and its executor must refuse it with `tool_not_available` as well.
 - **ADV-044** [P1] A tool result must be built from typed rows, pass `sanitizeForModel`, and be at most 6,000 characters.
 - **ADV-045** [P1] `capture_contact` must be offered at most `advisor.capture.max_asks` times per conversation, never after a capture or decline, and only while an attested consent text exists for the shop's country and language.
@@ -110,7 +111,7 @@ The advisor answers a shopper like a specialist salesperson. A model writes the 
 
 - **ADV-058** [P1] E-mail addresses and phone numbers in shopper text must be masked before the text reaches a model; payment-card numbers and IBANs must be masked before storage.
 - **ADV-059** [P1] No model input must contain an e-mail address, phone number, postal address, order number, order total, person id, value tier or consent state; a fixture test must prove it.
-- **ADV-060** [P2] `recall_customer_context` must be offered only when `resolveShopperProof` returns level 2 or higher in this turn, `advisor.memory.enabled` is true and `trust.mayPersonalise` allows it.
+- **ADV-060** [P2] `recall_customer_context` must be offered only when `resolveShopperProof` returns level 2 or higher in this turn, `advisor.memory.enabled` is true, the plan holds `advisor.memory` (`entitled(ctx, key)`) and `trust.mayPersonalise` allows it.
 - **ADV-061** [P2] Its result must hold only the fields of section 4.9 and be read fresh on every call.
 - **ADV-062** [P2] A stored result of a personal-data tool must be replayed only while the turn's proof level meets the tool's minimum, and as `{"withheld":true}` otherwise.
 - **ADV-063** [P1] Product and collection ids of the page context must be checked against the catalog; unknown ids must be dropped and titles taken from the database.
@@ -239,7 +240,7 @@ type TurnEvent =
   | { type: 'turn.finished'; reason: 'complete' | 'stopped' | 'limit' | 'error'; aiGenerated: true };
 ```
 
-1. **Admit** (one transaction, no model). Check in order: shop active; `advisor.state` is `live`, or `test` with a test visitor; entitlement `advisor.live`; the allowance check of [`22-billing.md`](./22-billing.md) for a new conversation; the storefront budget (ADV-069); the caps (ADV-021). On the first turn create the conversation and pin release, Brain version, pack version and tool-list variant. Take the lease (`turn_lease_until = now() + 120 s`). Mask and store the shopper message. Commit.
+1. **Admit** (one transaction, no model). Check in order: shop active; `advisor.state` is `live`, or `test` with a test visitor; entitlement `advisor.live`; `billing.checkAllowance(tx, shopId, 'conversations')` for a new conversation, which admits on `allow` and `grace` ([`22-billing.md`](./22-billing.md)); the storefront budget (ADV-069); the caps (ADV-021). On the first turn create the conversation and pin release, Brain version, pack version and tool-list variant. Take the lease (`turn_lease_until = now() + 120 s`). Mask and store the shopper message. Commit.
 2. **Emit** `turn.started` and the status `thinking`, so the shopper sees progress while the model reasons.
 3. **Prepare in parallel**, each step optional and with its own deadline: moderation (1.5 s); reply language (pure code); page-context validation; query embedding and a search for 6 candidates (1.2 s together); the need-profile call (ADV-070, not awaited).
 4. **Act on moderation** (section 4.10). A blocked message ends the turn with a fixed text and no `advisor` call.
@@ -397,7 +398,7 @@ with q as (
 ), cand as materialized (
   select d.id, d.product_id, d.embedding, d.embedding_model, d.tsv, d.search_text
   from product_documents d join products p on p.id = d.product_id
-  where d.locale = $4 and p.status = 'active' and p.advisor_visible
+  where d.locale = $4 and d.state = 'active' and p.status = 'active' and p.advisor_visible
     and ($6::bigint is null or p.price_min_minor <= $6)        -- the cheapest variant fits the upper bound
     and ($7::bigint is null or p.price_max_minor >= $7)
     and (not $8::boolean or p.available)
@@ -475,7 +476,7 @@ Injection defence does not rest on the classifier:
 
 | Budget | Default hard limit | Soft | At soft | At hard |
 | --- | --- | --- | --- | --- |
-| `storefront`, day | Cost of 15 % of the plan's monthly conversations at €0.13; at least €5 | 60 % | Alert `ai.budget_soft` to the owner and to operators | ADV-069; alert `ai.budget_hard` |
+| `storefront`, day | Cost of 15 % of the included conversations of the period (`billing.budgetBasis`, the trial cap during a trial) at €0.13; at least €5 | 60 % | Alert `ai.budget_soft` to the owner and to operators | ADV-069; alert `ai.budget_hard` |
 | `backoffice`, day | €10 | 60 % | Alert to operators | Jobs wait as `blocked` until the next day |
 | `evaluation`, month | €50 | 80 % | Alert to operators | Evaluation jobs refuse |
 | `test`, day | €5 | — | — | Test chats get `advisor_unavailable` |
@@ -496,7 +497,7 @@ Injection defence does not rest on the classifier:
 | Structured output invalid twice | `ai_output_invalid`; the job retries with backoff, then dead-letters |
 | Database unreachable | `edge` answers `503`; the widget hides (foundation, principle 7) |
 
-`advisor.serviceMode(shopId, visitorId?)` answers the bootstrap of [`12-widget.md`](./12-widget.md) without a model call. It returns `handover_only` while `advisor.state` is `paused`, every `advisor` route is skipped (ADV-068), or a new conversation would be refused (allowance, `hard` budget) and the visitor has no open one. Otherwise it returns `advice`.
+`advisor.serviceMode(shopId, visitorId?)` answers the bootstrap of [`12-widget.md`](./12-widget.md) without a model call. It returns `handover_only` while `advisor.state` is `paused`, every `advisor` route is skipped (ADV-068), or a new conversation would be refused (`billing.serviceState` answers `refuse`, or the budget is `hard`) and the visitor has no open one. Otherwise it returns `advice`.
 
 ### 4.13 After the turn and after the conversation
 
@@ -514,7 +515,7 @@ Injection defence does not rest on the classifier:
 | Flag | Fires when |
 | --- | --- |
 | `card_refused` | A display tool call failed its check |
-| `price_unverified`, `link_removed` | The stream guard acted |
+| `price_unverified`, `link_removed`, `claim` | The stream guard acted (ADV-041, ADV-042, ADV-080) |
 | `ungrounded_product` | The text names a catalog title for which the conversation holds no tool result |
 | `no_card` | The answer names a product a tool returned in this turn, and no card followed |
 | `language`, `address_form` | Language or form differs from the context block |

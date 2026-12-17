@@ -205,6 +205,7 @@ Roles, their assignment and who may grant them are owned by [`21-auth.md`](./21-
 | `outreach.plays.configure` | Switch a play, change thresholds and control share | O A |
 | `trust.consent.record` | Record an opt-out a customer asked for | O A E |
 | `customers.person.export` S, `customers.person.erase` S, `customers.merge.decide` | Export, erase or merge a person | O A |
+| `customers.person.ask` [P3] | Ask a question about one customer, answered from that customer's record ([`14-customers.md`](./14-customers.md)) | O A E |
 | `advisor.conversations.annotate`, `advisor.handovers.resolve` | Rate a conversation, mark a handover done | O A E |
 | `advisor.widget.pause` | Pause or resume the advisor | O A |
 | `brain.items.edit`, `brain.rehearsal.run` | Change the draft, answer open questions, run a rehearsal | O A E |
@@ -227,9 +228,10 @@ A subscriber in `packages/platform/notifications` turns domain events and shop-s
 
 | Type | Trigger | In app | Mail to (default) | Mandatory | Phase |
 | --- | --- | --- | --- | --- | --- |
-| `billing.allowance` | Allowance at 80 % and at 100 %; advisor paused | warning, critical | O A | yes | P1 |
-| `trust.attestation` | A legal text needs a new confirmation | critical | O A | yes | P1 |
-| `trust.request` | A data request arrives; again 7 days before its deadline | critical | O A | yes | P1 |
+| `billing.allowance` | Allowance at 80 % and at 100 %; advisor paused; a top-up charged or failed (`billing.topup.charged`, `billing.topup.failed`) | warning, critical | O A | yes | P1 |
+| `billing.plan` | Trial ending (`billing.trial.ending`), plan changed, a change scheduled, billing frozen (`billing.plan.changed`) | warning | O A | yes | P1 |
+| `trust.attestation` | A legal text needs a new confirmation (`trust.attestation.required`) | critical | O A | yes | P1 |
+| `trust.request` | A data request arrives (`trust.request.received`); again 7 days before its deadline | critical | O A | yes | P1 |
 | alert code of a module | A health check of section 7.3 fails | by check | O A | no | P1 |
 | `advisor.handover` | `advisor.handover.requested` | info | O A E | no | P1 |
 | `support.view` | A support view started | — | O | no | P1 |
@@ -284,10 +286,10 @@ The merchant app reads through the public interfaces of the modules. It owns thr
 - **Resource routes** under `/app/api/`: `GET jobs/:id` (progress), `POST preferences`, `POST vitals` (route id, shell, metric, value; no actor; recorded as OpenTelemetry histograms), `GET blocks/customer/:id` and `GET blocks/order/:id` (P3).
 - **Error codes shown by screens:** `forbidden`, `stepup_required`, `not_entitled`, `not_found`, `conflict`, `validation_failed`.
 - **Jobs:** `platform.notification.send` (new); `outreach.digest.send` (registry).
-- **Events consumed:** `billing.allowance.threshold_reached`, `billing.plan.changed`, `advisor.handover.requested`, `proof.experiment.concluded`.
+- **Events consumed:** `billing.allowance.threshold_reached`, `billing.plan.changed`, `billing.trial.ending`, `billing.topup.charged`, `billing.topup.failed`, `trust.request.received`, `trust.attestation.required`, `advisor.handover.requested`, `proof.experiment.concluded`.
 - **Settings:** `notifications.digest_time` (`07:30`), `notifications.digest_weekdays` (`[1,2,3,4,5]`).
 - **Feature flags:** `admin.keyboard_mode`, `admin.blocks`. The standalone shell follows `auth.standalone_console`. A navigation entry also names the flag of its module (PRD-002).
-- **Entitlement keys asked** (owned by [`22-billing.md`](./22-billing.md); names assumed): `advisor.live`, `customers.list`, `desk.enabled`, `campaigns.enabled`, `proof.tests`, `proof.reports`, `brain.suggestions`.
+- **Entitlement keys asked** (owned by [`22-billing.md`](./22-billing.md), through `entitled(ctx, key)`): `advisor.live`, `customers.list`, `desk.enabled`, `campaigns.enabled`, `proof.tests`, `proof.reports`, `brain.suggestions`.
 
 ## 7. User interface
 
@@ -323,7 +325,7 @@ Routes are below `/app`. "W" marks a workspace.
 | Customers · Kunden | `/customers` | customers | P2 | The customer base · search, filter, open |
 | Customer · Kunde | `/customers/:id` | customers | P2 | One person · write personally, record opt-out, export, erase |
 | Merge candidates · Dubletten | `/customers/merges` | customers | P2 | Pairs that may be one person · merge, keep apart |
-| Customer X-ray · Kunden-Check | `/customers/xray` | customers | P2 | The shop's measured order history · recompute, download PDF |
+| Customer X-ray · Kundenanalyse | `/customers/xray` | customers | P2 | The shop's measured order history · recompute, download PDF |
 | Conversations · Gespräche | `/conversations` | advisor | P1 | All conversations with outcome · search, filter, open |
 | Conversation · Gespräch | `/conversations/:id` | advisor | P1 | Transcript, analysis, outcome · rate, improve the answer, open the customer |
 | Handovers · Übergaben | `/conversations/handovers` | advisor | P1 | Shoppers who asked for a person · mark done |

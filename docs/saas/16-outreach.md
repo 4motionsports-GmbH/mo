@@ -512,7 +512,7 @@ All tables are tenant tables with `shop_id` and the policy, except `plays`. Each
 ## 6. Interfaces
 
 - **Public interface of `modules/outreach`:** `send(messageId)`, `detect(shopId, scope?)`, `decide(itemId, decision, actor)`, `generateDraft(itemId)`, `evaluateChecks(draftId)`, `previewAudience(spec)`, `deskCounts(shopId)` (read only), `listMessagesForCustomer(customerId)`, `erasePersonData`, `purgeShopData`.
-- **Calls into other modules** (names assumed until their chapters fix them): `trust.checkGates({ customerId, kind, stage })` → `{ ok, code, permanent }`; `catalog.getSellable(ids, market)`; `customers.getWriterContext(customerId)`; `ai.call` (roles `writer`, `moderate`); `mail.deliver`, `mail.render`; `shopify.enqueueOutbox`; `billing.count('outreach.mail')`, once per accepted non-test mail.
+- **Calls into other modules** (names assumed until their chapters fix them): `trust.checkGates({ customerId, kind, stage })` → `{ ok, code, permanent }`; `catalog.getSellable(ids, market)`; `customers.getWriterContext(customerId)`; `ai.call` (roles `writer`, `moderate`); `mail.deliver`, `mail.render`; `shopify.enqueueOutbox`; `billing.count(tx, { shopId, meter: 'ai_mails', subjectId, isTest, flaggedAutomated: false, aiGenerated })` once per accepted mail (the meter counts only mails with `ai_generated = true`); `billing.checkAllowance(tx, shopId, 'ai_mails', { pending })`, where `pending` is the approved, not yet accepted AI mails plus the open drafts of OUT-019 ([`22-billing.md`](./22-billing.md) 4.5).
 
 Writes are actions of the screens of chapter 19, selected by the field `intent`:
 
@@ -526,9 +526,9 @@ Writes are actions of the screens of chapter 19, selected by the field `intent`:
 
 - **Jobs.** Registry: `outreach.signals.detect`, `outreach.draft.generate`, `outreach.message.send`, `outreach.digest.send`. New: `outreach.desk.sweep` (every 10 minutes per shop), `outreach.campaign.refresh` (nightly, P3), `outreach.integration.push` (P3).
 - **Events emitted.** `outreach.signal.detected`, `outreach.desk_item.created`, `outreach.draft.approved`, `outreach.message.sent`; new: `outreach.offer.redeemed`.
-- **Events consumed.** `advisor.conversation.finished`, `catalog.product.changed`, `trust.consent.changed`, `customers.order.recorded`, `mail.message.bounced`, `mail.message.complained`, `shop.uninstalled` (cancels every `queued` message).
+- **Events consumed.** `advisor.conversation.finished`, `catalog.product.changed`, `trust.consent.changed`, `customers.order.recorded`, `mail.message.bounced`, `mail.message.complained`, `shop.uninstalled` (cancels every `queued` message), `billing.plan.changed` (when `desk.enabled` is lost: detection stops, open items expire and `queued` messages return with reason `plan_changed`; when `campaigns.enabled` is lost, running campaigns pause — [`22-billing.md`](./22-billing.md) 4.9).
 - **Settings.** Section 4.10; read from chapter 17: `mail.send_window`. **Feature flags.** `outreach.desk`, `outreach.offers` (P2); `outreach.campaigns`, `outreach.email_tool_route`, `outreach.klaviyo` (P3); `outreach.autopilot` (P4).
-- **Entitlement keys asked** (chapter 22): `desk.enabled`, `desk.plays.all`, `campaigns.enabled`, `desk.autopilot`. **Attestation kinds asked** (chapter 15): `outreach_master`, `email_tool_klaviyo`, `autopilot_policy`.
+- **Entitlement keys asked** (chapter 22, through `entitled(ctx, key)`): `desk.enabled`, `desk.play.<play_key>` (one key per play), `desk.offers` (an offer above 0 % in a play, a campaign or a composed mail), `campaigns.enabled`, `desk.autopilot`. **Attestation kinds asked** (chapter 15): `outreach_master`, `email_tool_klaviyo`, `autopilot_policy`.
 - **Error codes.** `play_not_available`, `play_not_ready`, `already_decided`, `conflict`, `check_failed`, `gate_refused`, `regenerate_limit`, `schedule_out_of_range`, `offer_out_of_range`, `audience_invalid`, `campaign_closed`.
 - **Returned reasons** (closed list): `changed_after_approval`, `check:<key>`, `gate:<code>`, `mail:<code>`, `offer_not_created`, `campaign_ended`.
 

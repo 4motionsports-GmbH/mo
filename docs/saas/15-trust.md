@@ -212,7 +212,7 @@ Default: the marketing text names personal recommendations from purchases and co
 | 5 | No suppression in scope | `suppressed` | yes; no for `soft_bounce_repeated` |
 | 6 | No profiling objection | `objection` | yes |
 | 7 | Frequency cap: settings `outreach.frequency.*` and the count of OUT-041 ([`16-outreach.md`](./16-outreach.md)) | `frequency_cap` | no |
-| 8 | AI-mail allowance when `ai_generated` ([`22-billing.md`](./22-billing.md)) | `allowance_reached` | no |
+| 8 | AI-mail allowance when `ai_generated`: `billing.checkAllowance(tx, shopId, 'ai_mails', { pending })` ([`22-billing.md`](./22-billing.md) 4.5) | `allowance_reached` | no |
 
 A pass returns `{ ok: true, click_measurement }`.
 
@@ -264,7 +264,8 @@ Soft opt-in stays off until the lawyer confirms the conditions of § 7(3) UWG an
 | Source | Kinds | Identity | Processing |
 | --- | --- | --- | --- |
 | `customers/data_request` | access | Shopify | Export built at once; merchant notified to hand it over |
-| `customers/redact`, `customers/delete` | erasure | Shopify | `erasePerson` at once |
+| `customers/redact` | erasure | Shopify | `erasePerson` at once |
+| `customers/delete` | erasure | Shopify | `erasePerson` after the merge check of CUS-010 found no merge ([`14-customers.md`](./14-customers.md)) |
 | Page `/d/` | access, erasure, objections | Link mailed to the address | Per `trust.requests.mode` |
 | Member, `/trust/requests` or customer page | all, also rectification | Member confirms the identity check | The member acts |
 
@@ -285,7 +286,7 @@ Unsubscribe: `GET /u/<token>` (ref: its `outbound_messages` row) shows the shop 
 3. After commit: delete objects, call `forgetRecipient` per provider, and [P3] queue Shopify's consent off, then `customerRequestDataErasure` (TRU-051).
 4. Close the request. A failure retries with backoff and alerts after 24 hours.
 
-Retained: `ai_calls` counts without conversation, billing usage, audit entries with ids only, the `dsr_requests` row with the hash. A tombstone is deleted 30 days after Shopify confirmed its erasure, else at purge.
+Retained: `ai_calls` counts without conversation, billing usage (`billing.erasePersonData` nulls `usage_events.visitor_id` and keeps the counts), audit entries with ids only, the `dsr_requests` row with the hash. A tombstone is deleted 30 days after Shopify confirmed its erasure, else at purge.
 
 ### 4.12 Retention classes
 

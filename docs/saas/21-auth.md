@@ -54,7 +54,7 @@ One rule set for every caller: staff in the Shopify admin, people with an accoun
 - **AUT-008 [P0]** Embedded mode must use no cookie and no browser storage for authentication, because Shopify requires the app to work without them, also in a private window.
 - **AUT-009 [P0]** A staff member's first request in a shop, and one request every 24 hours after, must run an online token exchange, copy the profile to `memberships` and discard the token unstored.
 - **AUT-010 [P0]** The Shopify account owner must always resolve to role `owner`, whatever the stored role, so that nothing in our app locks the owner out.
-- **AUT-011 [P1]** A staff member seen for the first time must get the role of setting `auth.staff_default_role`; the one who completes the installation gets `admin`.
+- **AUT-011 [P1]** A staff member seen for the first time must get the role of setting `auth.staff_default_role`, or `viewer` while `billing.seatAvailable` answers false (BIL-042); the one who completes the installation gets `admin`.
 
 ### 3.3 Own accounts and operators
 
@@ -76,7 +76,7 @@ One rule set for every caller: staff in the Shopify admin, people with an accoun
 
 - **AUT-025 [P0]** Authorisation must be one pure function `can(principal, permission)` in `packages/core`, fed by one matrix file.
 - **AUT-026 [P0]** Every loader, action and API handler must call `requirePermission(request, key)`; a denial answers `403 forbidden` and is audited; hiding a control is never the check.
-- **AUT-027 [P2]** An invitation must carry a role not above the inviter's, expire after 7 days and be revocable; only an owner grants `owner` or `admin`; nobody changes their own role.
+- **AUT-027 [P2]** An invitation must carry a role not above the inviter's, expire after 7 days and be revocable; only an owner grants `owner` or `admin`; nobody changes their own role; an invitation with a role other than `viewer` fails with `409 seat_limit_reached` while every team seat is taken (BIL-042).
 - **AUT-028 [P0]** Processing `app/uninstalled` must end every live credential of the shop in one transaction (section 4.5).
 - **AUT-029 [P1]** After a reinstall, invited users' memberships must stay suspended until an owner reactivates them, because a reinstall may follow a change of hands.
 
@@ -111,7 +111,7 @@ One rule set for every caller: staff in the Shopify admin, people with an accoun
 
 - **AUT-048 [P0]** Every purpose must have its own key with a key id; a process must exit at start when a purpose it needs has no active key, has two, or shares material with another.
 - **AUT-049 [P0]** Verification must use only keys of the token's own purpose, selected by `kid`; an unknown `kid` is a rejection and no other key is tried.
-- **AUT-050 [P0]** Every stored secret must be encrypted with the shop's DEK, itself wrapped by a KEK, and bound to shop, table, column and row.
+- **AUT-050 [P0]** Every stored secret, and the contact columns of the customer mirror (e-mail, first and last name, [`14-customers.md`](./14-customers.md)), must be encrypted with the shop's DEK, itself wrapped by a KEK, and bound to shop, table, column and row.
 - **AUT-051 [P0]** A process role must receive only the keys section 4.9 assigns to it; a KEK must never be in the database, a backup, a log or an error report.
 - **AUT-052 [P1]** Every key must be replaceable without downtime, and a key that verifies unsubscribe links must stay while a mail signed with it can exist.
 
@@ -120,6 +120,7 @@ One rule set for every caller: staff in the Shopify admin, people with an accoun
 - **AUT-053 [P1]** The limits of section 4.10 must be enforced and answered with `429 rate_limited` and `Retry-After`, or with `challenge_required` where the table says so.
 - **AUT-054 [P1]** A failure limit must slow one factor, address or key only and never disable an account, a membership or a shop.
 - **AUT-055 [P0]** A fault of the limiter itself must let the request pass and raise an alert, because a limiter outage must not lock staff out.
+- **AUT-066 [P1]** The session exchange must set `visitors.flagged_automated` when the user agent belongs to a family listed in `packages/core/automation-agents.ts`, and `edge` must set it when a visitor hits the per-minute turn cap of ADV-021 twice within 10 minutes; such visitors are never counted ([`22-billing.md`](./22-billing.md) BIL-014).
 
 ### 3.10 Web security
 
@@ -259,9 +260,9 @@ Role intent (matrix: chapter 19): `owner` everything, including billing, legal a
 | Path | Purpose | Expiry | State changes on |
 | --- | --- | --- | --- |
 | `/c/<token>` | `LINK_CONFIRM` | As the `doi_requests` row (chapter 15) | `POST` from the page |
-| `/u/<token>` | `LINK_UNSUBSCRIBE` | None | `POST` from the page; one-click `POST` |
+| `/u/<token>` | `LINK_UNSUBSCRIBE` | None; `ref` is the `outbound_messages` row | `POST` from the page; one-click `POST` |
 | `/r/<token>` | `LINK_REDIRECT` | None; the target comes from the `links` row, never from the URL | — |
-| `/d/<token>` | `LINK_DATA_REQUEST` | None | `POST` from the page |
+| `/d/<token>` | `LINK_DATA_REQUEST` | None; `ref` is the `outbound_messages` row or the `dsr_requests` row; a person's export downloads through it for 7 days and at most 3 times ([`15-trust.md`](./15-trust.md)) | `POST` from the page |
 | `app.{{domain}}/auth/export/<token>` | `LINK_EXPORT` | 7 days | `POST` (download) |
 
 `/o/<token>` and `/m/<key>` carry stored random tokens (chapters 16 and 17).
@@ -300,7 +301,8 @@ Material: Ed25519 for the two token purposes, 32 random bytes for all others.
 | `LINK_CONFIRM` | `/c/` | worker signs, edge verifies | 365 days; 30 days |
 | `LINK_UNSUBSCRIBE`, `LINK_REDIRECT`, `LINK_DATA_REQUEST` | `/u/`, `/r/`, `/d/` | worker signs, edge verifies | 365 days; while a mail signed with it can exist |
 | `LINK_EXPORT` | Export link | worker signs, admin verifies | 365 days; 7 days |
-| `EMAIL_HASH` | `email_hash` columns | all | Never by routine; after a leak every row is re-hashed |
+| `EMAIL_HASH` | `email_hash` columns | all | Never by routine. After a leak a new key becomes `active`; rows that still hold the address are re-hashed, rows that hold only the hash (suppressions, erasure tombstones, trust journal) keep their key id and the old key stays `verify` for them ([`15-trust.md`](./15-trust.md) 4.6) |
+| `SEARCH_TOKEN` | `customers.search_token_hashes` (keyed hashes of whole words and their 3–12-character prefixes, [`14-customers.md`](./14-customers.md)) | admin, worker | Never by routine; a rotation recomputes the hashes from the decrypted columns |
 | `IP_HASH` | `ip_hash` in limits and audit | all | 90 days; none |
 | `KEK_<id>` | Wraps DEKs; encrypts TOTP secrets | admin, worker | 365 days; until the rewrap job is done |
 | `SHOPIFY_API_SECRET` | Verifies Shopify's tokens, webhooks and proxy signatures; token exchange | all | When Shopify rotates; `SHOPIFY_API_SECRET_PREVIOUS` verifies for 24 hours |

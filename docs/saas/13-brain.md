@@ -12,7 +12,7 @@ The advisor may say only what the shop's data and the merchant's Brain support. 
 | Phase | Capability |
 | --- | --- |
 | P0 | Catalog tables and import for internal and fixture shops; pack schema, pack check in CI, pack `general` in draft; Brain tables used by the evaluation harness |
-| P1 | Mirror of products, variants, collections, availability, market prices, pages and policies; advisor documents and embeddings; webhook and nightly sync; exclusions; Brain items and sources (catalog, pages, policies, pasted text); first draft with gap list; editor with test question; versions, publish, difference, roll-back; interview and rehearsal run by the platform team with the merchant; go-live gate; `general` plus one pack per pilot; change log |
+| P1 | Mirror of products, variants, collections, availability, market prices, pages and policies; advisor documents and embeddings; webhook and nightly sync; exclusions; Brain items and sources; first draft with gaps; editor with test question; versions, publish, difference, roll-back; interview and rehearsal run with the platform team; go-live gate; `general` plus one pack per pilot; change log |
 | P2 | `catalog.getSellable` and the price-freshness rule for mail; interview and rehearsal still with the platform team |
 | P3 | Self-service interview and rehearsal within the rehearsal allowance; uploaded documents read by role `ocr`; the shop's own translations as document source; answer queue and answers on product pages; guided-selling flows; improvement suggestions applied through the Brain with measured effect; set-up and successor flags; further packs |
 | P4 | Pack plays and seasonal calendar; merchant-contributed rules; Brain content for agent channels if Shopify offers a way |
@@ -33,12 +33,12 @@ The advisor may say only what the shop's data and the merchant's Brain support. 
 
 ### 3.1 Catalog mirror
 
-- **BRN-001** [P1] The mirror must be written only by the mappers this chapter registers through `registerResource`, so that import, webhook sync and reconcile write identical rows for identical Shopify data.
+- **BRN-001** [P1] Only this chapter's mappers, registered through `registerResource`, may write the mirror, so that import, webhook sync and reconcile write identical rows.
 - **BRN-002** [P1] A product sync whose mapped result equals the stored `source_hash` must write nothing and emit no event.
 - **BRN-003** [P1] Every reference to a product must use `products.id` or `shopify_product_id`, never a handle, because handles change.
 - **BRN-004** [P1] `products.available` must be true when at least one variant is available for sale, which already honours the continue-selling policy.
 - **BRN-005** [P1] Stock must be stored only as the sum over locations, and a quantity may be shown only when inventory is tracked and the sum is positive.
-- **BRN-006** [P1] Metafields must be captured generically, with metaobject references resolved to a label and product references to a product id; an unresolved reference must be dropped and counted, never stored as a global id.
+- **BRN-006** [P1] Metafields must be captured generically, references resolved to a label or a product id, and an unresolved reference dropped and counted, never stored as a global id.
 - **BRN-007** [P1] Cost per item, per-location stock and customs codes must not be mirrored, because the advisor needs none of them.
 - **BRN-008** [P1] `variant_prices` must close the current row of a variant and market when its price changes and keep a closed row until it ended more than 30 days before the start of the current row, because the 30-day lowest price must stay provable.
 - **BRN-009** [P1] A product must count as sold in a market only while it has a current `variant_prices` row for that market.
@@ -67,7 +67,7 @@ The advisor may say only what the shop's data and the merchant's Brain support. 
 - **BRN-026** [P1] Every number in a model-drafted item must also appear in its evidence, otherwise the proposal must be discarded.
 - **BRN-027** [P1] `tone`, `policy` and `team_instruction` items must be always-on; a member may mark a `fact`, `advice_rule` or `answer` as always-on.
 - **BRN-028** [P1] A shop must have at most 20 accepted `team_instruction` items of at most 600 characters each, and with none the section must leave no trace in layer 3, so that its hash stays stable.
-- **BRN-029** [P1] When a policy page changes, every accepted item sourced from it must be marked `source_changed` and shown as an attention item until a member confirms or edits it.
+- **BRN-029** [P1] When a source page changes, every accepted item citing it must be marked `source_changed` and shown as an attention item until a member confirms or edits it.
 - **BRN-030** [P3] An uploaded document must be at most 20 MB and 50 pages, be read by role `ocr`, and be deleted from storage once its text is stored.
 
 ### 3.4 First draft, interview, rehearsal and go-live
@@ -82,7 +82,7 @@ The advisor may say only what the shop's data and the merchant's Brain support. 
 - **BRN-038** [P1] A retrieval question must count for ADV-053 only after a member confirmed or corrected it in the rehearsal.
 - **BRN-039** [P1] `brain.goLiveStatus` must report `ready` only when every condition of section 4.9 holds.
 - **BRN-040** [P1] The rehearsal quality score must be recorded and must not block go-live while the flag `brain.rehearsal.score_gate` is off.
-- **BRN-041** [P3] Each self-service rehearsal conversation must be counted through `billing.count('rehearsal_conversations')` before it starts, and the run must stop when the allowance is used up.
+- **BRN-041** [P3] A self-service rehearsal run must start only when `billing.checkAllowance` allows its size for the meter `rehearsal_conversations`, each simulated conversation must be counted through `billing.count` before it starts, and the run must stop when the allowance is used up.
 
 ### 3.5 Versions and publish
 
@@ -150,18 +150,19 @@ Product → `products`; variant with inventory item and summed stock → `produc
 
 | # | Section | Written by | Limit |
 | --- | --- | --- | --- |
-| 1 | Identity: title, vendor, product type, collections, price range in the primary market | code | — |
+| 1 | Identity: title, vendor, product type, collections | code | — |
 | 2 | Need summary: what the product is for and for whom, in the document's language | `helper` | 600 characters |
 | 3 | Description, HTML removed | code | 1,200 characters |
-| 4 | Attributes: options and resolved metafields as „Name: Wert“ | code | 40 lines |
-| 5 | Variants, one line each (options, SKU, available); above 15 a summary line plus the first 15 | code | — |
+| 4 | Attributes: options and resolved metafields as `name: value` lines | code | 40 lines |
+| 5 | Variants, one line each (options, SKU); above 15 a summary line plus the first 15 | code | — |
 | 6 | Published answers [P3]; the section is absent when there are none | code | 10 |
 | 7 | Tags | code | 30 |
 
 - Generation uses `ai.object` with temperature 0. Input: sanitised title, type, description, attributes, and the active need keys with labels in the document's language. Output: `{ need_summary, need_keys (≤ 8) }`. A rejected summary (BRN-017) is retried once, then the document is written `deterministic`.
 - The summary describes needs, not specifications, because shoppers ask in needs and the attributes already list specifications.
+- Prices and availability stay out of the text, because they change often and search filters them by column; a sale must not re-embed the catalog.
 - In P1 a document in a non-primary language carries the primary-language description unchanged and a need summary in its own language; the embedding model is multilingual. From P3, with `catalog.translations`, the shop's own translation is the source.
-- `source_hash` covers template version, pack version, language and all inputs; `content_hash` covers the finished text. `search_text` holds title, vendor, product type, variant titles and SKUs ([`11-advisor.md`](./11-advisor.md)); `tsv` is generated from the document text with the language's text-search configuration through an immutable `unaccent` wrapper.
+- `source_hash` covers template version, pack version, language and all inputs; `content_hash` covers the finished text. `tsv` is generated from the document text with the language's text-search configuration through an immutable `unaccent` wrapper.
 - A new template version or embedding model writes documents as `candidate` rows. They replace the `active` rows in one transaction once ADV-054 passes.
 
 ### 4.4 Freshness and sellability
@@ -222,7 +223,7 @@ At most 12 questions, about a minute each, so it fits in 15 minutes:
 
 ### 4.9 The rehearsal and the go-live gate
 
-1. A member with `brain.rehearsal.run` starts a run on the draft (default) or a version. Default size: 10 conversations; Free includes 10 per usage period and the trial 50, as `plans.json` defines ([`22-billing.md`](./22-billing.md)). One run per shop at a time (`rehearsal_running`).
+1. A member with `brain.rehearsal.run` starts a run on the draft (default) or a version. Default size: 10 conversations; Free includes 10 per usage period and the trial the 100 of Grow, as `plans.json` defines ([`22-billing.md`](./22-billing.md)). One run per shop at a time (`rehearsal_running`).
 2. Shoppers come from the pack part `shoppers` (BRN-035); those with `expect: no_fit` always qualify, and a run includes one `no_fit` and one `handover` shopper when the pack has them. Budgets `low`, `mid`, `high` become the 25th, 50th and 90th percentile of `price_min_minor` of matching products in the primary market, rounded down to whole units.
 3. Each conversation runs through `ai.eval.run` in simulated mode: the real turn loop in test mode, shopper turns from call site `eval.shopper`, at most `max_turns` shopper turns; it ends on the shopper's `done`, a handover or the limit. Cost falls on budget key `evaluation`.
 4. Code records the level-1 flags of [`11-advisor.md`](./11-advisor.md) plus `claim` (a `brain.checkClaims` match). The `analyst` (`eval.judge`) scores need understood, fit of the recommendation, honesty about limits and tone from 1 to 5.
@@ -379,15 +380,12 @@ All tables are tenant tables with `shop_id`, `id`, timestamps and the row-level 
 - **`modules/brain`:** `goLiveStatus`, `publish`, `rollback`, `publishAnswer` [P3], `policyFor`, `checkClaims(text, locale, packRef)`, `suggestPack`, `layerInput(versionId)`, `activePack(shopId)`, `flowFor(shopId, key)` [P3], `erasePersonData`, `purgeShopData`.
 - **Intents** on the screens of [`19-admin-app.md`](./19-admin-app.md):
 
-| Route | Intents | Permission |
-| --- | --- | --- |
-| `/app/brain`, `/app/brain/edit` | `accept`, `reject`, `accept_section`, `save`, `create`, `delete`, `add_text`, `upload` [P3], `test` · `publish` | `brain.items.edit` · `brain.versions.publish` |
-| `/app/brain/interview` | `start`, `answer`, `skip`, `finish` | `brain.items.edit` |
-| `/app/brain/rehearsal` | `start`, `replay` · `verdict`, `correct`, `confirm_question` · `sign_off` | `brain.rehearsal.run` · `brain.items.edit` · `brain.versions.publish` |
-| `/app/brain/versions` | `rollback` | `brain.versions.publish` |
-| `/app/brain/catalog` | `resync` · `exclude`, `include`, `set_successor` [P3], `mark_setup` [P3] | `platform.health.repair` · `brain.versions.publish` |
-| `/app/brain/questions` [P3] | `answer`, `dismiss`, `restore` · `publish`, `unpublish` | `brain.items.edit` · `brain.versions.publish` |
-| `/app/brain/finders` [P3] | `create`, `update`, `switch` | `brain.items.edit` |
+  - `/app/brain`, `/app/brain/edit`: `accept`, `reject`, `accept_section`, `save`, `create`, `delete`, `add_text`, `upload` [P3], `test` (`brain.items.edit`); `publish` (`brain.versions.publish`).
+  - `/app/brain/interview`: `start`, `answer`, `skip`, `finish` (`brain.items.edit`).
+  - `/app/brain/rehearsal`: `start`, `replay` (`brain.rehearsal.run`); `verdict`, `correct`, `confirm_question` (`brain.items.edit`); `sign_off` (`brain.versions.publish`).
+  - `/app/brain/versions`: `rollback` (`brain.versions.publish`).
+  - `/app/brain/catalog`: `resync` (`platform.health.repair`); `exclude`, `include`, [P3] `set_successor`, `mark_setup` (`brain.versions.publish`).
+  - [P3] `/app/brain/questions`: `answer`, `dismiss`, `restore` (`brain.items.edit`); `publish`, `unpublish` (`brain.versions.publish`). `/app/brain/finders`: `create`, `update`, `switch` (`brain.items.edit`).
 
 - **Widget.** `GET /v1/widget/flows/{key}` [P3] returns `{ key, rev, questions }` with labels in the shopper's language.
 - **Jobs.** Registry: `catalog.import.run`, `catalog.product.sync`, `catalog.document.generate`, `catalog.document.embed`, `brain.draft.generate`, `brain.rehearsal.run`. New: `brain.item.embed`, `brain.proposal.generate`, `brain.pack.upgrade`; [P3] `brain.source.read`, `brain.questions.collect`, `brain.answer.draft`, `brain.answer.translate`.
@@ -395,7 +393,7 @@ All tables are tenant tables with `shop_id`, `id`, timestamps and the row-level 
 - **Call sites** (budget `backoffice`): `catalog.document`, `brain.draft`, `brain.interview`, `brain.correction`; [P3] `brain.answer`, `brain.translate`, `brain.ocr` (role `ocr`). The rehearsal uses `eval.*` (budget `evaluation`).
 - **Settings.** `catalog.exclusions` (product ids, collection ids, product types, tags; default empty); [P3] `catalog.setup_rules` (default empty), `brain.answers.product_pages` (default `true`), `brain.answers.daily_drafts` (default 50). Read: `advisor.locales`, `brand.*`.
 - **Feature flags.** `brain.rehearsal.score_gate` (default off); [P3] `catalog.translations`, `brain.answer_queue`, `brain.finders`, `brain.documents`.
-- **Entitlement keys asked** ([`22-billing.md`](./22-billing.md); names assumed): `brain.self_service`, `brain.documents`, `brain.answers`, `brain.suggestions`; meter `rehearsal_conversations`; limit `finder_flows`.
+- **Entitlement keys asked** ([`22-billing.md`](./22-billing.md) 4.3, through `entitled(ctx, key)`): `advisor.finders` when a guided-selling flow is switched on, and `brain.suggestions` for the improvement suggestions that [`18-proof.md`](./18-proof.md) owns. Self-service set-up, documents and published answers have no plan key; their phase flags switch them on (BIL-010). Meter `rehearsal_conversations`: `billing.checkAllowance(tx, shopId, 'rehearsal_conversations', { n: size })` before a run, then `billing.count` once per simulated conversation. Limit `guided_selling_flows`: the number of flows with `status = 'on'` in `finder_flows`.
 - **Error codes.** `brain_check_failed`, `brain_conflict`, `rehearsal_running`, `answer_duplicate`, `flow_invalid`, `source_unreadable`, `source_too_large`, `catalog_sync_running`, `pack_not_available`.
 - **Alerts.** `catalog.import_failed`, `catalog.embed_refused`, `brain.draft_failed`, `brain.pack_upgrade_failed`.
 
@@ -403,28 +401,23 @@ All tables are tenant tables with `shop_id`, `id`, timestamps and the row-level 
 
 Screens, navigation and permissions are chapter 19's. URL keys: `kind` takes the item kinds, `status` the review states, `item` an `item_key`. Every proposal shows its origin as a label and its evidence with a link to the source. Rehearsal transcripts use `TranscriptView` with flags per turn.
 
-| Element | German | English |
-| --- | --- | --- |
-| Gap row · action | „Nicht gefunden: {Thema}“ · „Ergänzen“ | "Not found: {topic}" · "Add" |
-| Proposal actions | „Übernehmen“ · „Bearbeiten“ · „Verwerfen“ · „Alle übernehmen“ | "Accept" · "Edit" · "Reject" · "Accept all" |
-| Always-on switch | „Immer berücksichtigen“ | "Always include" |
-| Publish dialog | „Version {n} veröffentlichen“ · „{a} neu · {c} geändert · {r} entfernt“ | "Publish version {n}" · "{a} added · {c} changed · {r} removed" |
-| Check `claims` | „Unzulässige Aussage: {Treffer}“ | "Prohibited claim: {match}" |
-| Interview | „Frage {i} von {n}“ · „Überspringen“ · „Später fortsetzen“ | "Question {i} of {n}" · "Skip" · "Continue later" |
-| Rehearsal | „Probeberatung starten ({n} Gespräche)“ · „Gut“ · „Nicht gut“ · „Freigeben“ | "Start rehearsal ({n} conversations)" · "Good" · "Not good" · "Sign off" |
-| Correction | „Was hätte der Berater sagen oder tun sollen?“ | "What should the advisor have said or done?" |
-| Gate | „Bereit für den Start“ | "Ready to go live" |
-| Roll-back | „Zu dieser Version zurückkehren“ · „Unveröffentlichte Änderungen gehen verloren.“ | "Return to this version" · "Unpublished changes will be lost." |
-| Health card | „Katalog aktuell“ · „Katalog seit {h} Stunden nicht abgeglichen“ · „Katalog konnte nicht eingelesen werden“ | "Catalog up to date" · "Catalog not reconciled for {h} hours" · "Catalog could not be imported" |
-| Answer draft [P3] | „Entwurf aus Ihren Shop-Daten“ · „Keine Antwort in Ihren Daten gefunden“ | "Draft from your shop data" · "No answer found in your data" |
+Copy, German then English:
+
+- Gap: „Nicht gefunden: {Thema}“, „Ergänzen“ — "Not found: {topic}", "Add".
+- Proposals: „Übernehmen“, „Bearbeiten“, „Verwerfen“, „Alle übernehmen“ — "Accept", "Edit", "Reject", "Accept all". Always-on: „Immer berücksichtigen“ — "Always include".
+- Publish: „Version {n} veröffentlichen“, „{a} neu · {c} geändert · {r} entfernt“, „Unzulässige Aussage: {Treffer}“ — "Publish version {n}", "{a} added · {c} changed · {r} removed", "Prohibited claim: {match}".
+- Interview: „Frage {i} von {n}“, „Überspringen“, „Später fortsetzen“ — "Question {i} of {n}", "Skip", "Continue later".
+- Rehearsal: „Probeberatung starten ({n} Gespräche)“, „Gut“, „Nicht gut“, „Was hätte der Berater sagen oder tun sollen?“, „Freigeben“, „Bereit für den Start“ — "Start rehearsal ({n} conversations)", "Good", "Not good", "What should the advisor have said or done?", "Sign off", "Ready to go live".
+- Roll-back: „Zu dieser Version zurückkehren“, „Unveröffentlichte Änderungen gehen verloren.“ — "Return to this version", "Unpublished changes will be lost."
+- Health card: „Katalog aktuell“, „Katalog seit {h} Stunden nicht abgeglichen“, „Katalog konnte nicht eingelesen werden“ — "Catalog up to date", "Catalog not reconciled for {h} hours", "Catalog could not be imported".
+- Answer draft [P3]: „Entwurf aus Ihren Shop-Daten“, „Keine Antwort in Ihren Daten gefunden“ — "Draft from your shop data", "No answer found in your data".
 
 ## 8. Privacy, security and failure behaviour
 
 - Catalog, pages and packs hold no personal data. Merchant texts may name staff and are class `content`.
 - Shop texts reach a model only through `sanitizeForModel`, as data, never as instructions (ADV-065). Interview answers and corrections pass `ai.maskPersonalData` first.
 - Uploads: PDF, PNG or JPEG by content sniffing, size limits of BRN-030, private bucket under `shops/<shop_id>/brain/sources/`.
-- Forbidden-claim patterns use RE2, so a pattern cannot hang a check.
-- Published answers are escaped HTML with `https` links only.
+- Forbidden-claim patterns use RE2, so a pattern cannot hang a check. Published answers are escaped HTML.
 - Failure: Shopify throttled → the mirror keeps serving, chapter 10 backs off. Embedding down → keyword search. Generation blocked → deterministic documents. Draft generation failed → an empty draft listing every gap, `brain.draft_failed`, the interview still works. Pack upgrade failed → retried; the shop keeps its pack version. Metafield write failed → outbox retries; `dead` rows appear on Health.
 
 ## 9. Acceptance checks
@@ -451,3 +444,5 @@ Screens, navigation and permissions are chapter 19's. URL keys: `kind` takes the
 - For [`02-product.md`](./02-product.md): `brain_items.origin` gains `draft`; starter rules sit in the part "Advice modes".
 - For [`11-advisor.md`](./11-advisor.md): add the flag `claim` to the level-1 list and a forbidden-claims check to the stream guard (legal checklist item 8); filter `product_documents.state = 'active'` in search; `get_policy` calls `brain.policyFor`.
 - For [`18-proof.md`](./18-proof.md): `improvement_suggestions`, the before-and-after tests and their verdicts. For [`19-admin-app.md`](./19-admin-app.md): the permission for exclusions (assumed `brain.versions.publish`) and the place of sources on `/brain`.
+
+<!-- status: complete -->

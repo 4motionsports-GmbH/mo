@@ -242,7 +242,7 @@ AGENTS.md           rules for coding agents (from docs/saas/AGENTS.md)
 | Secrets | From the environment at start, validated by a Zod schema; a missing secret stops the process. Stored secrets (Shopify tokens, provider credentials per shop) are envelope-encrypted with a key id. |
 | Naming | Tables and columns: `snake_case`, plural table names. TypeScript: `camelCase` values, `PascalCase` types. Files: `kebab-case.ts`. Jobs: `<module>.<thing>.<verb>`. Events: `<module>.<entity>.<past participle>`. Routes: `/v1/<surface>/<resource>`. |
 | Roles of people | A shop membership has one role: `owner`, `admin`, `editor`, `viewer`. A member of the platform team has `operator` or `operator_admin`. "Operator" always means the platform team; the person who works in the Desk is a shop member. Permission keys are `<module>.<resource>.<action>` ([`21-auth.md`](./21-auth.md) owns the model, [`19-admin-app.md`](./19-admin-app.md) the matrix). |
-| Feature keys | Entitlements are keys from `packages/plans/plans.json` (for example `desk.plays.all`); code asks `entitled(shop, key)` and never compares plan names. |
+| Feature keys | Entitlements are keys from `packages/plans/plans.json` (for example `desk.play.second_purchase`, one key per play); code asks `entitled(ctx, key)` over a plan context that `billing.loadContext(tx, shopId)` loads once per request or job step, and never compares plan names ([`22-billing.md`](./22-billing.md)). |
 | Test mode | A conversation, a visitor, a mail or an order flagged `is_test` is excluded from every figure, allowance and attribution. The flag exists on every table that feeds a number. |
 
 ## 8. Cross-cutting patterns
@@ -270,7 +270,7 @@ Writes to Shopify (tags, consent, discount codes, erasure requests) are rows in 
 
 ### 8.5 The gate chain
 
-One function in `packages/core` decides whether a message may be sent to a person: master approval → consent read fresh → double-opt-in proof where the jurisdiction policy requires it → suppression → objection → frequency cap → plan allowance. It is called at audience refresh, at draft, at approval and at send, and fails closed ([`15-trust.md`](./15-trust.md)).
+One function in `packages/core` decides whether a message may be sent to a person: master approval → served country (the recipient's country has an active jurisdiction policy) → consent read fresh → double-opt-in proof where the jurisdiction policy requires it → suppression → objection → frequency cap → plan allowance. It is called at audience refresh, at draft, at approval and at send, and fails closed ([`15-trust.md`](./15-trust.md)).
 
 ### 8.6 Single write paths
 
@@ -297,25 +297,30 @@ Decisions taken while the chapters were written, binding like the rest of this f
 - **Brand tokens** (colours, fonts, logo) are read by a probe in the widget loader during a test session, because the app requests no theme scope; the merchant can edit them.
 - **Budgets and limits:** `ai_budgets` holds caps per shop; limits of a vendor account are rows of `capacity_limits`.
 - **Storefront resume:** after a lost connection the widget reloads the stored conversation; there is no replay of single events.
+- **Trust journal.** Every erasure, withdrawal, objection and purge is also written to `trust_journal` and exported to object storage under `platform/trust-journal/`, outside `shops/<shop_id>/` (which the purge deletes). After a database restore, `trust.journal.replay` runs before traffic resumes, so a restore never brings back an erased person or a withdrawn consent ([`15-trust.md`](./15-trust.md), [`40-infrastructure.md`](./40-infrastructure.md)).
+- **Hashes outlive key rotation.** Rows that hold only an `email_hash` (suppressions, erasure tombstones, the trust journal) keep the id of the key that made them; a retired `EMAIL_HASH` key stays `verify` for them ([`21-auth.md`](./21-auth.md)).
+- **Purge date.** The purge of an uninstalled shop runs 28 days after the uninstall; the merchant can export everything until then (default until the lawyer answers, O32).
+- **Contact data is encrypted.** E-mail, first and last name in `customers` are encrypted with the shop's data key like a stored secret (AUT-050); search uses keyed hashes of whole words and prefixes (`KEY_SEARCH_TOKEN`), so lists cannot search inside words or sort by name; a Free shop stores no contact data ([`14-customers.md`](./14-customers.md); owner question O34).
+- **One trial per Shopify shop,** recorded in `trial_grants` by `shopify_shop_id`; the row survives uninstall and purge ([`22-billing.md`](./22-billing.md)).
 
 ### 9.1 Tables
 
 | Area | Tables |
 | --- | --- |
-| Tenancy and access | `organizations`, `shops`, `shop_installations`, `users`, `memberships`, `invitations`, `auth_sessions`, `auth_passkeys`, `auth_verifications`, `api_keys`, `audit_log` |
+| Tenancy and access | `organizations`, `shops`, `shop_installations`, `users`, `memberships`, `invitations`, `identity_link_codes`, `auth_sessions`, `auth_passkeys`, `auth_verifications`, `api_keys`, `audit_log` |
 | Configuration | `shop_settings`, `shop_settings_history`, `feature_flags`, `shop_feature_flags`, `attestations`, `brand_tokens` |
-| Billing | `subscriptions`, `usage_periods`, `usage_events`, `top_ups` |
+| Billing | `subscriptions`, `usage_periods`, `usage_events`, `top_ups`, `trial_grants` (platform) |
 | Catalog | `products`, `product_variants`, `collections`, `product_collections`, `variant_prices`, `product_documents`, `shop_pages`, `catalog_sync_state` |
 | Brain | `brain_versions`, `brain_items`, `brain_sources`, `interview_sessions`, `interview_answers`, `rehearsal_runs`, `rehearsal_conversations`, `answer_queue_items`, `packs`, `shop_packs`, `eval_sets`, `eval_cases`, `eval_runs`, `eval_results`, `change_log` |
 | Advisor | `visitors`, `conversations`, `messages`, `need_profiles`, `conversation_analyses`, `conversation_feedback`, `handovers`, `ai_calls`, `ai_budgets`, `recommendations` |
-| Customers | `customers`, `customer_identities`, `identity_link_codes`, `orders`, `order_lines`, `refunds`, `customer_facts`, `shop_measurements`, `xray_reports`, `customer_profiles`, `merge_candidates` |
-| Trust | `consent_events`, `consent_texts`, `doi_requests`, `suppressions`, `jurisdiction_policies`, `dsr_requests`, `erasure_tombstones`, `retention_policies`, `retention_runs`, `exports`, `processing_agreements` |
+| Customers | `customers`, `customer_identities`, `orders`, `order_lines`, `refunds`, `customer_facts`, `shop_measurements`, `xray_reports`, `customer_profiles`, `merge_candidates` |
+| Trust | `consent_events`, `consent_texts`, `doi_requests`, `suppressions`, `jurisdiction_policies`, `dsr_requests`, `erasure_tombstones`, `retention_policies`, `retention_runs`, `exports`, `processing_agreements`, `trust_journal` |
 | Outreach | `plays`, `shop_plays`, `signals`, `desk_items`, `drafts`, `approvals`, `campaigns`, `campaign_recipients`, `outbound_messages`, `message_events`, `discount_codes`, `links`, `holdout_assignments` |
 | Messaging | `sending_domains`, `sender_identities`, `link_hosts`, `mail_templates` |
 | Proof | `attribution_tokens`, `attributions`, `experiments`, `experiment_assignments`, `experiment_results`, `metric_snapshots`, `reports`, `pooled_contributions`, `benchmarks`, `improvement_suggestions` |
 | Integration and operations | `webhook_inbox`, `outbox_events`, `shopify_outbox`, `sync_runs`, `webhook_endpoints`, `webhook_deliveries`, `alerts`, `capacity_limits`, `onboarding_states` |
 
-Platform tables without `shop_id` (allow-list): `organizations`, `users`, `auth_*`, `feature_flags`, `packs`, `plays`, `jurisdiction_policies`, `benchmarks`, `capacity_limits`, and the queue's own schema.
+Platform tables without `shop_id` (allow-list): `organizations`, `users`, `auth_*`, `feature_flags`, `packs`, `plays`, `jurisdiction_policies`, `benchmarks`, `capacity_limits`, `trial_grants` (survives purge, because one Shopify shop gets one trial), and the queue's own schema.
 
 ### 9.2 Routes
 
@@ -334,15 +339,15 @@ Platform tables without `shop_id` (allow-list): `organizations`, `users`, `auth_
 
 ### 9.3 Jobs
 
-`shop.install` · `shop.offboard` · `shop.purge` · `shopify.webhook.process` · `shopify.outbox.push` · `shopify.token.refresh` · `shopify.reconcile.run` · `catalog.import.run` · `catalog.product.sync` · `catalog.document.generate` · `catalog.document.embed` · `brain.draft.generate` · `brain.rehearsal.run` · `advisor.conversation.analyze` · `customers.import.run` · `customers.facts.compute` · `customers.profile.generate` · `customers.xray.compute` · `trust.dsr.process` · `trust.retention.run` · `trust.export.build` · `outreach.signals.detect` · `outreach.draft.generate` · `outreach.message.send` · `outreach.digest.send` · `mail.event.process` · `mail.domain.verify` · `proof.order.attribute` · `proof.experiment.evaluate` · `proof.report.generate` · `proof.metrics.snapshot` · `proof.benchmarks.compute` · `billing.usage.rollup` · `platform.events.dispatch` · `platform.alerts.evaluate`
+`shop.install` · `shop.offboard` · `shop.purge` · `shopify.webhook.process` · `shopify.outbox.push` · `shopify.token.refresh` · `shopify.reconcile.run` · `catalog.import.run` · `catalog.product.sync` · `catalog.document.generate` · `catalog.document.embed` · `brain.draft.generate` · `brain.rehearsal.run` · `advisor.conversation.analyze` · `customers.import.run` · `customers.facts.compute` · `customers.profile.generate` · `customers.xray.compute` · `trust.dsr.process` · `trust.retention.run` · `trust.export.build` · `trust.doi.expire` · `trust.deadlines.check` · `trust.journal.export` · `trust.journal.replay` · `outreach.signals.detect` · `outreach.draft.generate` · `outreach.message.send` · `outreach.digest.send` · `mail.event.process` · `mail.domain.verify` · `proof.order.attribute` · `proof.experiment.evaluate` · `proof.report.generate` · `proof.metrics.snapshot` · `proof.benchmarks.compute` · `billing.usage.rollup` · `billing.subscription.sync` · `billing.subscription.cancel` · `billing.topup.charge` · `platform.events.dispatch` · `platform.alerts.evaluate`
 
 ### 9.4 Events
 
-`shop.installed` · `shop.uninstalled` · `shop.purged` · `catalog.product.changed` · `brain.version.published` · `advisor.conversation.started` · `advisor.conversation.finished` · `advisor.handover.requested` · `customers.customer.changed` · `customers.order.recorded` · `trust.consent.changed` · `trust.person.erased` · `outreach.signal.detected` · `outreach.desk_item.created` · `outreach.draft.approved` · `outreach.message.sent` · `mail.message.bounced` · `mail.message.complained` · `proof.order.attributed` · `proof.experiment.concluded` · `billing.allowance.threshold_reached` · `billing.plan.changed`
+`shop.installed` · `shop.uninstalled` · `shop.purged` · `catalog.product.changed` · `brain.version.published` · `advisor.conversation.started` · `advisor.conversation.finished` · `advisor.handover.requested` · `customers.customer.changed` · `customers.order.recorded` · `trust.consent.changed` · `trust.person.erased` · `trust.request.received` · `trust.attestation.required` · `outreach.signal.detected` · `outreach.desk_item.created` · `outreach.draft.approved` · `outreach.message.sent` · `mail.message.bounced` · `mail.message.complained` · `proof.order.attributed` · `proof.experiment.concluded` · `billing.allowance.threshold_reached` · `billing.plan.changed` · `billing.trial.ending` · `billing.topup.charged` · `billing.topup.failed`
 
 ### 9.5 Environment variables
 
-Infrastructure and secrets only. `APP_ENV` · `APP_ROLE` · `DATABASE_URL_TENANT` · `DATABASE_URL_PLATFORM` · `DATABASE_URL_MIGRATOR` · `PUBLIC_DOMAIN` · `LINK_DOMAIN` · `SHOPIFY_API_KEY` · `SHOPIFY_API_SECRET` · `AI_MISTRAL_KEY_STOREFRONT` · `AI_MISTRAL_KEY_BACKOFFICE` · `AI_SECOND_ROUTE_URL` · `AI_SECOND_ROUTE_KEY` · `MAIL_PROVIDER_KEY_TRANSACTIONAL` · `MAIL_PROVIDER_KEY_MARKETING` · `MAIL_WEBHOOK_SECRET` · `S3_ENDPOINT` · `S3_ACCESS_KEY` · `S3_SECRET_KEY` · `S3_BUCKET_PRIVATE` · `S3_BUCKET_PUBLIC` · `KEK_<id>` (key-encryption keys) · `KEY_<PURPOSE>_<id>` (one signing key per purpose: `BOOTSTRAP`, `SESSION`, `LINK_CONFIRM`, `LINK_UNSUBSCRIBE`, `LINK_REDIRECT`, `LINK_DATA_REQUEST`, `LINK_EXPORT`, `EMAIL_HASH`) · `OTEL_EXPORTER_OTLP_ENDPOINT`. Each is documented in `.env.example` with purpose and format the moment code reads it.
+Infrastructure and secrets only. `APP_ENV` · `APP_ROLE` · `DATABASE_URL_TENANT` · `DATABASE_URL_PLATFORM` · `DATABASE_URL_MIGRATOR` · `PUBLIC_DOMAIN` · `LINK_DOMAIN` · `SHOPIFY_API_KEY` · `SHOPIFY_API_SECRET` · `AI_MISTRAL_KEY_STOREFRONT` · `AI_MISTRAL_KEY_BACKOFFICE` · `AI_SECOND_ROUTE_URL` · `AI_SECOND_ROUTE_KEY` · `MAIL_PROVIDER_KEY_TRANSACTIONAL` · `MAIL_PROVIDER_KEY_MARKETING` · `MAIL_PROVIDER_KEY_MARKETING_SECOND` · `MAIL_WEBHOOK_SECRET_<PROVIDER>` · `S3_ENDPOINT` · `S3_ACCESS_KEY` · `S3_SECRET_KEY` · `S3_BUCKET_PRIVATE` · `S3_BUCKET_PUBLIC` · `KEK_<id>` (key-encryption keys) · `KEY_<PURPOSE>_<id>` (one signing key per purpose: `BOOTSTRAP`, `SESSION`, `LINK_CONFIRM`, `LINK_UNSUBSCRIBE`, `LINK_REDIRECT`, `LINK_DATA_REQUEST`, `LINK_EXPORT`, `EMAIL_HASH`, `SEARCH_TOKEN`) · `OTEL_EXPORTER_OTLP_ENDPOINT`. Each is documented in `.env.example` with purpose and format the moment code reads it.
 
 ## 10. Phases
 

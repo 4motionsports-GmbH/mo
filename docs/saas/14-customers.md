@@ -7,7 +7,7 @@ Vendor and legal facts come from the briefs in [`research/`](./research/). What 
 
 ## 1. Purpose and scope
 
-The module keeps a minimal local copy of a shop's customers and orders and turns it into figures a merchant can act on. Every other module reads a person through it. It measures each shop from its own orders instead of assuming: repurchase rhythm, value tiers and lifecycle bounds are computed per shop. The Customer X-ray is the first result a merchant sees.
+The module keeps a minimal local copy of a shop's customers and orders, and every other module reads a person through it. It measures each shop from its own orders instead of assuming: repurchase rhythm, value tiers and lifecycle bounds are computed per shop.
 
 | Capability | Phase |
 | --- | --- |
@@ -26,29 +26,28 @@ The module keeps a minimal local copy of a shop's customers and orders and turns
 | --- | --- |
 | Customer (Kunde) | One person known to one shop: one `customers` row. |
 | Lead (Interessent) | A customer row without a Shopify customer id, created by a capture of [`15-trust.md`](./15-trust.md). |
-| Valid order | An order that is not a test, not cancelled, and has the financial status authorized, paid, partially paid or partially refunded. Only valid orders count in figures. |
+| Valid order | An order that is not a test, not cancelled, and has the financial status authorized, paid, partially paid or partially refunded. Authorized counts because many payment methods capture only at shipment. Only valid orders count in figures. |
 | Purchase occasion (Kaufvorgang) | One or more valid orders of one customer placed within `customers.occasion_gap_days` (default 7) of the occasion's first order; split and follow-up orders count once. |
 | Spend (Umsatz) | Order totals minus refunds over valid orders, in shop currency. "Gross" and "net" always refer to VAT; "after refunds" is always meant. |
 | Repurchase gap | Days between the starts of two consecutive purchase occasions of one customer. |
 | Fact | A value per customer, computed nightly into `customer_facts`. |
-| Measurement | A value per shop, computed weekly from the shop's own orders into `shop_measurements`, with its sample size and minimum base. |
+| Measurement | A value per shop, computed weekly into `shop_measurements` with sample size and minimum base. |
 | Lifecycle stage (Lebenszyklus) | One of `prospect`, `new`, `repeat`, `at_risk`, `lapsed` (section 4.5). |
 | Value tier (Wertklasse) | `a`, `b` or `c` by spend over 24 months; `a` is the top value tier (section 4.5). |
 | Customer X-ray (Kundenanalyse) | The report of the shop's measured order history (section 4.6). |
 | Link | A `customer_identities` row that ties a visitor or a confirmed capture to a customer. Proof levels are chapter 21's. |
-| Merge candidate | Two rows that may be one person, waiting for a decision. |
 
 ## 3. Requirements
 
 ### 3.1 Customer mirror
 
 - **CUS-001** [P1] Every person known to a shop must be exactly one `customers` row, created only by the write functions of section 6.
-- **CUS-002** [P1] A row must carry at most one Shopify customer id, unique per shop, and two rows with different Shopify customer ids must never be merged (`merge_not_allowed`), because Shopify keeps them apart.
-- **CUS-003** [P2] The mirror must store from Shopify only the columns of section 5 and never a phone number, street, postal code, city, note or birthday, because no feature uses them.
-- **CUS-004** [P1] `email`, `first_name` and `last_name` must be stored encrypted with the shop's data key of chapter 21 and bound to shop, table, column and row (AUT-050), because a dump or backup must not hold readable contact data.
+- **CUS-002** [P1] A row must carry at most one Shopify customer id, unique per shop; rows with different Shopify ids must never be merged (`merge_not_allowed`), because Shopify keeps them apart.
+- **CUS-003** [P2] The mirror must store only the columns of section 5, never a phone number, street, postal code, city, note or birthday, because no feature uses them.
+- **CUS-004** [P1] `email`, `first_name` and `last_name` must be encrypted with the shop's data key and bound to their row (AUT-050), so no dump or backup holds readable contact data.
 - **CUS-005** [P1] An address must be normalised (trimmed, lower-case, at most 320 characters, containing `@`) before `email_hash` is computed with `KEY_EMAIL_HASH`, and queries must match addresses only by `email_hash`.
 - **CUS-006** [P2] A shop that has never held the entitlement `customers.list` must store no e-mail address and no name of a Shopify customer, because the X-ray needs neither.
-- **CUS-007** [P2] `country_code` must come from the default address, else the shipping address of the latest valid order, else the market of the latest linked conversation, with `country_source` recording which; all other address parts must be dropped in the mapper.
+- **CUS-007** [P2] `country_code` must come from the default address, else the latest valid order's shipping address, else the latest linked conversation's market, and `country_source` must record which.
 - **CUS-008** [P2] `locale` must be Shopify's customer locale, else the locale of the latest linked conversation, else null.
 - **CUS-009** [P2] A field Shopify withholds must leave the stored column unchanged and count in the sync run's `fields_withheld`; the mapper must never write a placeholder.
 - **CUS-010** [P2] A customer missing in Shopify must be merged when Shopify now reports its orders under another existing customer, and handed to `trust.erasePerson` (trigger `shopify`) otherwise.
@@ -56,18 +55,18 @@ The module keeps a minimal local copy of a shop's customers and orders and turns
 ### 3.2 Order ledger
 
 - **CUS-011** [P1] Every order the granted scopes reach must be one `orders` row keyed by `shopify_order_id`, written only by the order resource's `write` of chapter 10.
-- **CUS-012** [P1] Every line item must be one `order_lines` row keyed by `shopify_line_item_id` with product id, variant id, title, product type, quantity and refunded quantity; lines must never be matched by product handle, because handles change.
+- **CUS-012** [P1] Every line item must be one `order_lines` row keyed by `shopify_line_item_id` that references products by id, never by handle, because handles change.
 - **CUS-013** [P1] Every refund must be one `refunds` row keyed by `shopify_refund_id`, and `orders.refunded_minor` must equal the sum of the order's refunds.
 - **CUS-014** [P1] Cancelled, test and unpaid orders must stay in the ledger and count in no figure.
 - **CUS-015** [P1] A guest order must be stored with `customer_id` null, counted in shop totals and excluded from every customer fact.
-- **CUS-016** [P1] Before the module is activated, the ledger must hold only orders of the last 60 days, because Phase 1 needs orders only for attribution ([`18-proof.md`](./18-proof.md)).
+- **CUS-016** [P1] Before the module is activated, orders must come only from order webhooks and the 60-day window of `read_orders`, because Phase 1 needs them only for attribution ([`18-proof.md`](./18-proof.md)).
 - **CUS-017** [P1] An order write must emit `customers.order.recorded` on insert and on every change of `financial_status`, `cancelled_at`, `refunded_minor` or `customer_id`.
 
 ### 3.3 Currency and VAT
 
-- **CUS-018** [P1] Every sum must use the shop-currency amounts Shopify reports, and an order whose shop-currency code differs from `shops.currency` must be left out of sums and counted as excluded.
+- **CUS-018** [P1] Every sum must use Shopify's shop-currency amounts, and an order recorded in a former shop currency must be left out of sums and counted as excluded.
 - **CUS-019** [P1] Presentment amounts must be shown only on their own order and never summed or converted.
-- **CUS-020** [P2] Every money figure shown to a merchant must say whether it is gross or net of VAT, and net amounts must be derived per order as in section 4.12.
+- **CUS-020** [P2] Every money figure must be labelled gross or net of VAT, and net amounts must be derived per order as section 4.12 says.
 
 ### 3.4 Import and sync
 
@@ -78,10 +77,10 @@ The module keeps a minimal local copy of a shop's customers and orders and turns
 
 ### 3.5 Facts and measurements
 
-- **CUS-025** [P2] `customers.facts.compute` must run nightly per shop after chapter 10's reconcile, process dirty customers first and then every customer whose facts are older than 20 hours, in batches of 500, because stages move with the calendar.
+- **CUS-025** [P2] `customers.facts.compute` must run nightly after chapter 10's reconcile, dirty customers first, then every customer with facts older than 20 hours, in batches of 500.
 - **CUS-026** [P2] Every fact must be computed by a pure function in `packages/core/customer-facts` with the definition of section 4.3, and each definition must have a fixture test.
-- **CUS-027** [P2] `customers.measurements.compute` must run after the first import and then weekly per shop, and must write every key of section 4.4 with sample size, minimum base, source and version.
-- **CUS-028** [P2] A measurement below its minimum base must keep the sample's value only in `measured_value` and serve the pack default, the platform default or nothing as `value`, as section 4.4 lists.
+- **CUS-027** [P2] `customers.measurements.compute` must run after the first import and weekly, writing every key of section 4.4 with sample size, minimum base, source and version.
+- **CUS-028** [P2] Below its minimum base, a measurement must keep the sample's result only in `measured_value` and serve as `value` the fallback section 4.4 lists.
 - **CUS-029** [P2] Value-tier bounds and lifecycle bounds must change only in the weekly measurements run, so that a customer's tier cannot change because of another customer's order.
 - **CUS-030** [P2] Each facts run must recompute `lifecycle_stage` and `value_tier`, and each change of either must emit `customers.customer.changed` with the changed field names.
 - **CUS-031** [P2] Each facts run must set `in_profile_limit` for the most recently active customers up to the plan's `customer_profiles` limit (BIL-045).
@@ -89,7 +88,7 @@ The module keeps a minimal local copy of a shop's customers and orders and turns
 ### 3.6 Customer X-ray
 
 - **CUS-032** [P2] `customers.xray.compute` must compute the figures of section 4.6 from the ledger and the measurements only, and the X-ray must need no feature key on any plan (BIL-010).
-- **CUS-033** [P2] Each figure must show its period and sample size, and a figure below its minimum base must show „Noch zu wenig Daten“ with the count instead of a value.
+- **CUS-033** [P2] Each figure must show its period and sample size, and below its minimum base must show „Noch zu wenig Daten“ with the count.
 - **CUS-034** [P2] Without `read_all_orders`, the X-ray must use the basis `last_60_days` with the figures section 4.6 marks, and must name the missing grant.
 - **CUS-035** [P2] On a plan without `customers.list`, every figure must stay visible; only links from a figure to named customers must give way to a plan hint.
 - **CUS-036** [P2] The X-ray must be recomputed after each weekly measurements run and on request at most once per 24 hours per shop (`xray_recently_computed`).
@@ -97,7 +96,7 @@ The module keeps a minimal local copy of a shop's customers and orders and turns
 
 ### 3.7 List, search and detail
 
-- **CUS-038** [P2] The list must search by exact address through `email_hash`, by name tokens through keyed token hashes, by Shopify order name and by Shopify customer id, and never by scanning decrypted data.
+- **CUS-038** [P2] The list search must use `email_hash`, `search_token_hashes`, the order name and the Shopify customer id, and must never scan decrypted data.
 - **CUS-039** [P2] The list must page by cursor with 50 rows and sort only by the keys of section 7.1, because encrypted names cannot be sorted.
 - **CUS-040** [P2] The detail timeline must merge orders, refunds, conversations, mails, consent events, links and merges into one list, newest first, 50 entries per page.
 - **CUS-041** [P2] Contact data must be decrypted only in loaders and exports of principals with `customers.contact.view` (ADM-029).
@@ -106,16 +105,16 @@ The module keeps a minimal local copy of a shop's customers and orders and turns
 ### 3.8 AI profiles and memory
 
 - **CUS-043** [P2] An AI profile must be generated only through `ai.object` at call site `customers.profile` (role `helper`, budget `backoffice`) and only for a customer eligible under section 4.8.
-- **CUS-044** [P2] A profile input must hold only the allowed inputs of section 4.8, and a fixture test must prove that no name, contact datum, amount, order number, id, value tier, lifecycle stage, consent state or transcript reaches the model.
-- **CUS-045** [P2] Code must reject a summary that contains an address, URL, run of five digits, currency amount or the customer's name; after one retry the profile must be marked `failed`.
-- **CUS-046** [P2] A profile must be regenerated only when its input hash changed, at most once per customer per 24 hours, and at most `customers.profiles.nightly_max` times per shop per night.
+- **CUS-044** [P2] A profile input must hold only the allowed inputs of section 4.8, and a fixture test must prove that none of the excluded data reaches the model.
+- **CUS-045** [P2] Code must reject a summary containing an address, URL, five-digit run, currency amount or the customer's name, and mark the profile `failed` after one retry.
+- **CUS-046** [P2] A profile must be regenerated only after its input hash changed, at most once per customer per day and `customers.profiles.nightly_max` times per shop per night.
 - **CUS-047** [P2] `customers.dropProfile` must delete the profile in the caller's transaction when chapter 15 records an objection to profiling, and every read must re-check `trust.mayPersonalise` with use `profile`.
 - **CUS-048** [P2] `customers.getAdvisorMemory` must return only the fields of section 4.9 of [`11-advisor.md`](./11-advisor.md), read fresh, and nothing for an erased, merged-away or objecting person.
 - **CUS-049** [P2] `customers.getWriterContext` must return no name, contact datum, amount, order number, value tier or consent state.
 
 ### 3.9 Ask about this customer
 
-- **CUS-050** [P3] „Fragen zum Kunden“ must answer only from the sources of section 4.9 through `ai.call` at call site `customers.ask`, with numbered citations that code checks against the sources sent.
+- **CUS-050** [P3] „Fragen zum Kunden“ must answer through `ai.call` (call site `customers.ask`) only from the sources of section 4.9, with citations that code checks.
 - **CUS-051** [P3] Neither question nor answer must be stored; the audit entry must hold the customer id and the source counts only.
 - **CUS-052** [P3] A member must ask at most 20 questions per shop per day (`ask_limit_reached`), and nobody may ask about a person who objected to profiling.
 
@@ -123,16 +122,16 @@ The module keeps a minimal local copy of a shop's customers and orders and turns
 
 - **CUS-053** [P1] `customers.linkVisitor` must be the only writer of a visitor link, called only by chapter 21's session exchange inside its transaction.
 - **CUS-054** [P1] `linkVisitor` must refuse with `{ linked: false, reason: 'erased' }` when `trust.isErased` holds for the Shopify customer id.
-- **CUS-055** [P1] A typed address must never link a visitor or a conversation; a capture confirmed by double opt-in must attach its conversation to the customer for merchant use only (`kind = 'capture'`).
-- **CUS-056** [P2] A lead and a Shopify customer sharing `email_hash` must be merged automatically only when the lead's address is confirmed or the lead holds nothing but consent records; every other shared hash must become a merge candidate.
-- **CUS-057** [P2] A merge must treat every column that references `customers(id)` as the merge plan says, and a test must fail when a migration adds such a column the plan does not list.
+- **CUS-055** [P1] A typed address must never link a visitor, and a capture confirmed by double opt-in must attach its conversation for merchant use only (`kind = 'capture'`).
+- **CUS-056** [P2] A lead and a Shopify customer with the same `email_hash` must merge automatically only when the lead's address is confirmed or it holds only consent records.
+- **CUS-057** [P2] A merge must handle every column referencing `customers(id)` as the merge plan says, and CI must fail on such a column the plan does not list.
 - **CUS-058** [P2] A merge must run in one transaction with chapter 15's consent merge, must be audited as `customers.merged`, and must mark the survivor's facts and profile for recomputation.
 - **CUS-059** [P2] A pair decided „Getrennt lassen“ must never be proposed again for the same reason.
 
 ### 3.11 Write-back to Shopify
 
 - **CUS-060** [P3] Customer tags must be written only through outbox kind `customer.tags` with the full target set under `customers.shopify_tag_prefix`, so tags without the prefix stay untouched.
-- **CUS-061** [P3] Tags and metafields must be derived from facts after each facts run and only while 16's route setting is on, and must be cleared when it is switched off or the person objects.
+- **CUS-061** [P3] Tags and metafields must be written only while chapter 16's route setting is on, and must be cleared when it is switched off or the person objects to profiling.
 - **CUS-062** [P3] Customer metafields must hold only lifecycle stage, value tier, next reorder date, last consultation date and need keys.
 
 ## 4. Behaviour in detail
@@ -143,14 +142,14 @@ Phase 1 needs no activation: rows come from links and captures, orders from the 
 
 | Step | What happens |
 | --- | --- |
-| 1. Activate | Requires the accepted agreement (TRU-062); chapter 10 requests the optional scopes (SHP-008). The step waits for the grant. |
+| 1. Activate | Needs the accepted agreement (TRU-062) and the optional scopes chapter 10 requests (SHP-008). |
 | 2. Import | `customers.import.run` runs `customers_import`, then `orders_import` (chapter 10). Every Shopify consent passes `trust.applyConsent` (source `import`). A tombstone stops a person from being created (TRU-050). |
 | 3. Measure | `customers.measurements.compute` (section 4.4). |
 | 4. Facts | `customers.facts.compute` for every customer. |
-| 5. X-ray | `customers.xray.compute`; the notification „Kundenanalyse fertig“ goes to owners and admins. |
+| 5. X-ray | `customers.xray.compute`; the notification „Kundenanalyse fertig“ / "Customer X-ray ready" goes to owners and admins. |
 | 6. Signals | Chapter 16's detection starts after the first facts run (OUT-004). |
 
-Each step is idempotent and the chain resumes at the first unfinished step. The list shows `not_configured` with the progress of `sync_runs` until step 4 ends. When a shop gains `customers.list`, `customers.import.run` with mode `contacts` re-reads customers to fill the contact columns that CUS-006 left empty.
+Each step is idempotent and the chain resumes at the first unfinished step. The list shows `not_configured` with the progress of `sync_runs` until step 4 ends. When a shop gains `customers.list`, `customers.import.run` with scope `contacts` (`sync_runs.scope`, [`10-shopify-app.md`](./10-shopify-app.md)) re-reads customers to fill the contact columns that CUS-006 left empty.
 
 ### 4.2 Rows, links and captures
 
@@ -159,7 +158,7 @@ Each step is idempotent and the chain resumes at the first unfinished step. The 
 | `ensureFromShopify(tx, mapped)` | Customer resource `write` | Finds by `shopify_customer_id`; else adopts the lead with the same `email_hash` when CUS-056 allows; else inserts. Skips when the stored `shopify_updated_at` is newer. Refuses an erased person. |
 | `findOrCreateByEmail(tx, input)` | Capture of chapter 15 | Returns the Shopify row with this hash, else the lead, else inserts a lead with `origin = 'capture'` and the capture's locale and market country. |
 | `linkVisitor(tx, input)` | Session exchange of chapter 21 | Steps below. |
-| `unlinkVisitor(tx, input)` | Chapter 21 (`shop_logout`, `handover`), erasure (`erased`), merge (`merged`) | Sets `ended_at` and `end_reason`; clears `visitors.customer_id`. |
+| `unlinkVisitor(tx, input)` | Chapter 21, erasure, merge | Sets `ended_at` and `end_reason`; clears `visitors.customer_id`. |
 | `attachCapture(tx, input)` | Chapter 15 on a confirmed double opt-in | Inserts a link of kind `capture` with the conversation id. |
 | `getVisitorLink(tx, visitorId)` | `resolveShopperProof` (AUT-036) | The open `visitor` link, or null. |
 
@@ -185,19 +184,18 @@ All facts use valid orders, shop-currency amounts and the shop's time zone. Conv
 | `spend_gross_minor`, `spend_net_minor` | Lifetime spend gross and net of VAT (section 4.12). |
 | `spend_24m_net_minor` | Net spend over valid orders of the last 730 days; basis of the value tier. |
 | `orders_12m` | Valid orders of the last 365 days. |
-| `aov_gross_minor` | `spend_gross_minor ÷ orders_count`, rounded half up; null without orders. |
+| `aov_gross_minor` | `spend_gross_minor ÷ orders_count`; null without orders. |
 | `own_median_gap_days` | Median of the customer's repurchase gaps; only with three or more occasions. |
 | `expected_next_order_on` | Start of the latest occasion plus `own_median_gap_days`, else the tier's `repurchase_median_days`, else the shop's; null for `prospect`. |
 | `refunded_orders_count`, `last_notable_refund_at` | Orders with a refund; the latest refund of at least 10 % of its order's gross total. |
-| `cancelled_orders_count` | Orders with `cancelled_at`. |
 | `discount_order_share` | Valid orders with a discount code ÷ `orders_count`. |
 | `owned_product_ids`, `owned_product_types` | Products of valid lines whose quantity minus refunded quantity is above 0. |
-| `next_reorder_on` | Earliest last purchase of an owned product plus its `reorder_interval_days`; null without that measurement. |
+| `next_reorder_on` | Earliest of (last purchase of an owned product + its `reorder_interval_days`); null without that measurement. |
 | `lifecycle_stage`, `value_tier` | Section 4.5. |
 | `conversations_count`, `last_conversation_at` | Linked conversations. |
 | `advised` | At least one linked conversation with two or more shopper messages. |
 | `top_need_keys` | Up to three need keys of chapter 11's analyses of linked conversations, most frequent first, newest first on ties. |
-| `last_mailed_at`, `last_clicked_at` | Latest sent mail and latest click from chapter 17; for display and audience pre-filtering only, because frequency caps read live data. |
+| `last_mailed_at`, `last_clicked_at` | Latest sent mail and click (chapter 17); display and pre-filtering only, because caps read live data. |
 | `last_activity_at` | Latest of `last_order_at`, `last_conversation_at`, `last_clicked_at` and a link's `proved_at`; only the person's own actions count. |
 | `in_profile_limit` | Rank by `last_activity_at` (newest first, ties by id) within the plan's `customer_profiles` limit. |
 
@@ -215,7 +213,7 @@ Gap-based keys use an observation horizon H: 730 days when the order history spa
 | `repeat_rate_365` | — | Share of customers whose first occasion started 365 to 1,095 days ago with a second occasion within 365 days | 50 customers | None |
 | `second_order_curve` | day 30, 60, 90, 180, 365 | The same share within d days, among first occasions at least d days old | 50 per point | None |
 | `days_to_second_order` | — | Median days from first to second occasion among the repeaters of `repeat_rate_365` | 30 customers | None |
-| `accessory_pairs` | product id | For anchor P: products Q first bought in a later occasion within 365 days of the customer's first P purchase; kept when lift ≥ 2, co-buyers ≥ 5 and Q's median unit price ≤ half of P's; top 5 by follow rate | 20 P buyers whose first P purchase lies 60–730 days back | Same rule by product type, else none |
+| `accessory_pairs` | product id | For anchor P: products Q first bought in a later occasion within 365 days of the customer's first P purchase. Q is kept when lift ≥ 2, co-buyers ≥ 5 and its median unit price ≤ half of P's; top 5 by follow rate | 20 P buyers whose first P purchase lies 60–730 days back | Same rule by product type, else none |
 | `accessory_window` | — | Over all pair hits: start = max(7, p10 of the days to Q), end = p75 | 30 hits | Pack, else none |
 | `reorder_interval_days` | product id | Median days between consecutive purchases of the same product by the same customer | 10 pairs from 5 customers | Same rule by product type, else none |
 
@@ -235,7 +233,7 @@ d is the number of days since `last_order_at`, in the shop's time zone.
 
 A customer with a valid order in the last 730 days gets tier `a` when `spend_24m_net_minor` ≥ `a_min_minor`, `b` when it is ≥ `b_min_minor`, and `c` otherwise. Everybody else has no tier. Default: tiers use net spend, because VAT rates differ between the countries a shop sells to. Default: the split is 10 / 30 / 60 %, because the top tier must stay small enough to treat personally.
 
-A young shop gets stages from the pack's or the platform's bounds and no tiers until 100 customers have bought, so nothing is guessed from a handful of orders.
+Until its samples reach the minimum base, a young shop gets stage bounds from the pack or platform, and tiers only from pack bounds.
 
 ### 4.6 Customer X-ray
 
@@ -263,7 +261,7 @@ Needs: O = `read_orders`; H = `read_all_orders`; C = the customer reference on o
 
 A shop with the full grant but a short history gets basis `full_history`. Figures 5 to 12 and 14 then show „Noch zu wenig Daten“ with the expected date, which is the day the oldest first occasion becomes 365 days old. From Phase 3, figures 6 to 8 show the pooled benchmark of [`18-proof.md`](./18-proof.md) when it exists.
 
-The Free plan shows every figure. Only the links from figures 10 to 12 to named customers become a plan hint, because the list needs `customers.list`. From Phase 3, every installing shop can create its X-ray on Free.
+The Free plan shows every figure. Only the links from figures 10 to 12 to named customers become a plan hint, because the list needs `customers.list`.
 
 ### 4.7 Advisor memory and writer context
 
@@ -278,7 +276,7 @@ The Free plan shows every figure. Only the links from figures 10 to 12 to named 
 
 It returns null for an unknown, erased or merged-away row. Proof level and use `advice` are checked by chapter 11 (ADV-060).
 
-`getWriterContext(tx, customerId)` returns titles and product types of the lines of the last five valid orders with month and year, the profile summary, `top_need_keys` and `locale`. The greeting with a first name is built by code in chapter 17 (MSG-025).
+`getWriterContext(tx, customerId)` returns titles and product types of the lines of the last five valid orders with month and year, the profile summary, `top_need_keys` and `locale`.
 
 ### 4.8 AI profiles
 
@@ -335,7 +333,7 @@ A candidate ends as `merged`, `kept_apart` or `obsolete`, the last when a side i
 
 ### 4.11 Write-back to Shopify [P3]
 
-While chapter 16's setting `outreach.route.shopify_tags` is true, the facts run computes each Shopify customer's target tags from chapter 16's segment list. Each tag carries the prefix `customers.shopify_tag_prefix` (default `advisor:`, neutral and independent of the product name like O24). A `customer.tags` outbox row is queued only when the set's hash differs from `customers.shopify_tags_hash`. Metafields go through `metafield.set` in the app's namespace with keys `lifecycle_stage`, `value_tier`, `next_reorder_on`, `last_consultation_on` and `need_keys`. Switching the route off, an objection to profiling and an erasure queue the empty set.
+The facts run derives each Shopify customer's target tags from chapter 16's segment list, each with the prefix `customers.shopify_tag_prefix` (default `advisor:`, independent of the product name as in O24). It queues `customer.tags` only when the set's hash differs from `customers.shopify_tags_hash`. Metafields go through `metafield.set` in the app's namespace with keys `lifecycle_stage`, `value_tier`, `next_reorder_on`, `last_consultation_on` and `need_keys`. An erasure also queues the empty set.
 
 ### 4.12 Currency and VAT
 
@@ -344,11 +342,10 @@ While chapter 16's setting `outreach.route.shopify_tags` is true, the facts run 
 | Per order | Shopify's shop-currency `total_minor`, `tax_minor`, `shipping_minor`, `discount_minor`; `presentment_currency` and `presentment_total_minor` for display |
 | Gross after refunds | max(0, `total_minor` − `refunded_minor`) |
 | Net after refunds | Gross after refunds × (`total_minor` − `tax_minor`) ÷ `total_minor`, 0 when the total is 0, because a refund's tax share is not always itemised |
-| Other shop currency | An order whose shop-currency code differs from `shops.currency` (the shop changed currency) is excluded and counted |
 
 Rounding is half up at the minor unit, per order, before summing.
 
-**PoC reference.** `docs/CUSTOMERS.md`, `docs/REPURCHASE_ANALYSIS.md`, `docs/CUSTOMER_ACCOUNT.md` §4 and §8, `src/lib/customer-facts-core.mjs`, `src/lib/customer-facts.ts`, `src/lib/repurchase-analysis.mjs`, `src/lib/customer-merge.mjs`, `src/lib/customer-fk-plan.mjs`, `src/lib/customer-timeline.mjs`, `src/lib/customer-ask-core.mjs`, `src/lib/customer-profile-core.mjs`, `src/lib/shopify-customer-map.mjs`. The PoC recomputed facts dirty-first and refreshed every row within 20 hours; a test failed on any customer reference its merge plan missed.
+**PoC reference.** `docs/CUSTOMERS.md`, `docs/REPURCHASE_ANALYSIS.md`, `docs/CUSTOMER_ACCOUNT.md` §4 and §8, `src/lib/customer-facts-core.mjs`, `src/lib/customer-facts.ts`, `src/lib/repurchase-analysis.mjs`, `src/lib/customer-merge.mjs`, `src/lib/customer-fk-plan.mjs`, `src/lib/customer-timeline.mjs`, `src/lib/customer-ask-core.mjs`, `src/lib/customer-profile-core.mjs`, `src/lib/shopify-customer-map.mjs`.
 
 ## 5. Data
 
@@ -356,9 +353,9 @@ Every table has `shop_id`, a uuid v7 `id` unless a primary key is named, `create
 
 | Table | Purpose | Columns (pii) | Keys; retention |
 | --- | --- | --- | --- |
-| `customers` | One person per shop | `shopify_customer_id` bigint, `email_hash` bytea, `search_token_hashes` bytea[] (identifier); `email`, `first_name`, `last_name` bytea, encrypted (contact); `origin` (`shopify`, `capture`, `storefront_login`), `locale`, `country_code`, `country_source`, `shopify_tags` text[] (behaviour); `shopify_created_at`, `shopify_updated_at`, `first_seen_at`, `facts_dirty_at`, `shopify_tags_hash`, `is_test` (none); chapter 15's consent columns and `profiling_objected_at` | Unique `(shop_id, shopify_customer_id)` where set; unique `(shop_id, email_hash)` where `shopify_customer_id` is null; GIN on `search_token_hashes`; mirror, leads in class `contact` |
+| `customers` | One person per shop | `shopify_customer_id` bigint, `email_hash` bytea, `search_token_hashes` bytea[] (identifier); `email`, `first_name`, `last_name` bytea, encrypted (contact); `origin` (`shopify`, `capture`, `storefront_login`), `locale`, `country_code`, `country_source` (`default_address`, `order_shipping`, `conversation_market`), `shopify_tags` text[] (behaviour); `shopify_created_at`, `shopify_updated_at`, `first_seen_at`, `facts_dirty_at`, `shopify_tags_hash`, `is_test` (none); chapter 15's consent columns and `profiling_objected_at` | Unique `(shop_id, shopify_customer_id)` where set; unique `(shop_id, email_hash)` where `shopify_customer_id` is null; GIN on `search_token_hashes`; mirror, leads in class `contact` |
 | `customer_identities` | Links | `customer_id`, `kind` (`visitor`, `capture`), `visitor_id`, `conversation_id` (identifier); `proved_at`, `ended_at`, `end_reason` (`shop_logout`, `handover`, `erased`, `merged`) | One open `visitor` link per visitor; class `conversation` |
-| `orders` | Ledger | `shopify_order_id`, `shopify_customer_id`, `customer_id`, `name` (identifier); `processed_at`, `cancelled_at`, `financial_status`, `fulfillment_status`, `currency`, the amounts of section 4.12, `taxes_included`, `discount_codes` text[], `shipping_country_code`, `source_name`, `is_test`, `shopify_updated_at` (behaviour) | Unique `(shop_id, shopify_order_id)`; index `(shop_id, customer_id, processed_at)`; mirror |
+| `orders` | Ledger | `shopify_order_id`, `shopify_customer_id`, `customer_id`, `name` (identifier); `processed_at`, `cancelled_at`, `financial_status`, `fulfillment_status`, `currency`, the amounts of section 4.12, `taxes_included`, `discount_codes` text[], `shipping_country_code`, `is_test`, `shopify_updated_at` (behaviour) | Unique `(shop_id, shopify_order_id)`; index `(shop_id, customer_id, processed_at)`; mirror |
 | `order_lines` | Line items | `order_id`, `shopify_line_item_id`, `product_id`, `variant_id` (none); `title`, `variant_title`, `product_type`, `quantity`, `refunded_quantity`, `unit_price_minor`, `discounted_total_minor`, `tax_minor` (behaviour) | Unique `(shop_id, shopify_line_item_id)`; mirror |
 | `refunds` | Refunds | `order_id`, `shopify_refund_id`, `amount_minor`, `currency`, `refunded_at`, `line_quantities` jsonb (behaviour) | Unique `(shop_id, shopify_refund_id)`; mirror |
 | `customer_facts` | Section 4.3 | `customer_id` and the facts (behaviour); `facts_version`, `computed_at` | Primary key `(shop_id, customer_id)`; with the customer |
@@ -422,18 +419,17 @@ Screens, tabs and permissions are chapter 19's. This section gives the keys and 
 | VAT labels | „inkl. MwSt.“ · „ohne MwSt.“ (de-CH „MWST“) | "incl. VAT" · "excl. VAT" |
 | Profile | „KI-Profil vom {date}“ · „Profil neu erstellen“ | "AI profile of {date}" · "Rebuild profile" |
 | Merge | „Zusammenführen?“ – „Der Eintrag ohne Shopify-Konto geht im anderen auf. Das lässt sich nicht rückgängig machen.“ · „Getrennt lassen“ | "Merge?" – "The entry without a Shopify account is folded into the other. This cannot be undone." · "Keep apart" |
-| Ask [P3] | „Fragen Sie etwas über diese Person“ | "Ask something about this person" |
 | X-ray | „Kundenanalyse“ · „Neu berechnen“ | "Customer X-ray" · "Recompute" |
 
-The detail header shows name, address (masked per ADM-029), badges for stage, value tier, consent and „{n}× beraten“ / "advised {n}×", then orders, gross spend, last order and expected next order. The `overview` tab holds the profile card and the timeline.
+The detail's badges are stage, value tier, consent and „{n}× beraten“ / "advised {n}×"; the `overview` tab holds the profile card and the timeline.
 
 ## 8. Privacy, security and failure behaviour
 
-- **Minimal record.** No phone, street, postal code, city, note or birthday is read into storage; country is the only address part. Free shops store no contact data (CUS-006).
-- **Erasure.** `customers.erasePersonData` deletes the row, links, facts, profile and candidates, and anonymises the person's orders (clears `customer_id`, `shopify_customer_id` and `name`), so shop totals stay right without the person.
+- **Minimal record.** The address serves sending and matching, the first name greetings and memory, the last name recognition by staff, locale the mail language, country the jurisdiction gate. Nothing else of Shopify's contact data is stored, and Free shops store none (CUS-006).
+- **Erasure.** `customers.erasePersonData` deletes links, facts, profile and candidates and anonymises the person's orders (clears `customer_id`, `shopify_customer_id` and `name`) before chapter 15 deletes the row, so shop totals stay right.
 - **Purge.** `purgeShopData` deletes every table; deleting the data key last leaves backups without readable contact data.
 - **Logs and models.** Logs carry ids only. Model inputs follow CUS-044 and 11's back-office rules; „Fragen zum Kunden“ stores no text.
-- **Failures.** A failed facts, measurement or X-ray run keeps the previous rows and shows their age; chapter 19's health checks „Kundenimport“ and „Rückschreiben“ turn red. A database error in `linkVisitor` returns no link, so the proof level stays below 2. A withheld field shows `—` with one notice.
+- **Failures.** A failed facts, measurement or X-ray run keeps the previous rows and shows their age; chapter 19's health checks „Kundenimport“ and „Rückschreiben“ turn red. A database error in `linkVisitor` returns no link, so the proof level stays below 2.
 
 ## 9. Acceptance checks
 
@@ -459,3 +455,5 @@ The detail header shows name, address (masked per ADM-029), badges for stage, va
 - To verify at build time: whether the customer reference on orders needs `read_customers` or a protected-data level.
 - To verify at build time: how Shopify reports a customer merge (topic, deletion of the merged customer).
 - To verify at build time: customer metafields in the app namespace and their visibility to Flow and segments.
+
+<!-- status: complete -->

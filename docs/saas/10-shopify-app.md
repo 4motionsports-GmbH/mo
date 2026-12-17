@@ -176,6 +176,12 @@ allowed_sources = ["https://api.{{domain}}"]
 type = "json"
 name = "Advisor answers"
 access.storefront = "PUBLIC_READ"
+
+# P3, written only while the tag and metafield route of chapter 16 is on (CUS-061, CUS-062);
+# one block each for lifecycle_stage, value_tier, next_reorder_on, last_consultation_on, need_keys
+[customer.metafields.app.lifecycle_stage]
+type = "single_line_text_field"
+name = "Lifecycle stage"
 ```
 
 ### 4.2 Scopes by phase
@@ -239,7 +245,7 @@ Default: classic webhooks over HTTPS, declared in TOML (B23). `shopify.webhook.p
 | `orders/*` | P1 | Id, `updated_at` | `customers.order.sync` |
 | `customers/create`, `customers/update` | P2 | Id, `updated_at` | `customers.customer.sync` |
 | `customers_email_marketing_consent/update` | P2 | Customer id | `customers.customer.sync`, which reads the consent and calls `trust.applyConsent` |
-| `customers/delete` | P2 | Id | `trust.erasePerson` (trigger `shopify`; nothing goes back to Shopify) |
+| `customers/delete` | P2 | Id | The merge check of CUS-010 first (Shopify may delete a customer it merged into another); otherwise `trust.erasePerson` (trigger `shopify`; nothing goes back to Shopify) |
 
 Collections have no topic; the reconcile refreshes them. A resource a sync job no longer finds in Shopify is handed to its module as deleted. More than 20 Shopify-started erasures per shop and hour raise `shopify.erasure_burst`; they are still processed.
 
@@ -358,7 +364,7 @@ Stores are created with `shopify store create dev`. A shop on a development plan
 **Gate 2 — access requests (Dev Dashboard → Settings → Access requests), before the Phase 2 go-live.** Shopify requires:
 
 1. No request while the app is under review: file after gate 1 is granted.
-2. A stated reason per level 2 field. Default: name and e-mail; no phone, no address.
+2. A stated reason per level 2 field. Default: name, e-mail and the address field, of which the mapper keeps only the country code, because the served-country gate needs each recipient's country (CUS-007, B15); no phone (owner question O34).
 3. Level 2's seven written requirements, among them encrypted backups, separate test and production data, an access log ([`41-privacy-security.md`](./41-privacy-security.md)).
 4. `read_all_orders` requested before the scope is declared, with demonstrated need (the X-ray on `review-demo`).
 
@@ -382,7 +388,7 @@ Four tenant tables with the standard policy. Timestamps are `timestamptz`; colum
 - **`shop_installations`** — one row per shop (primary key `shop_id`). `app_client_id text`, `status text` (`active`, `uninstalled`), `granted_scopes text[]`, `access_token_enc bytea`, `refresh_token_enc bytea`, `key_id text`, `access_expires_at`, `refresh_expires_at`, `token_state text`, `token_failures int`, `lease_until`, `lease_owner text`, `throttled_until`, `installed_at`, `uninstalled_at`, `last_webhook_at`, `last_bootstrap_at`. Retention: life of the shop; tokens nulled at uninstall.
 - **`webhook_inbox`** — one row per delivery; unique `(shop_id, vendor, vendor_event_id)`. `id`, `vendor text`, `vendor_event_id text`, `topic text`, `shopify_resource_id bigint` (`pii:identifier`), `triggered_at`, `api_version text`, `payload jsonb` (`pii:contact` for compliance topics), `status text`, `attempts int`, `received_at`, `processed_at`. Retention: payload nulled 7 days after processing, row deleted after 30 days; a compliance payload lives until its request is closed.
 - **`shopify_outbox`** — unique `(shop_id, kind, subject_key)` where status is `pending` or `blocked`. `id`, `kind text`, `subject_key text` (`pii:identifier`), `target jsonb` (`pii:identifier`), `status text` (`pending`, `blocked`, `done`, `dead`, `cancelled`), `attempts int`, `next_attempt_at`, `last_error_code text`, `created_at`, `done_at`. Retention: 90 days after `done` or `cancelled`; `dead` rows until resolved.
-- **`sync_runs`** — unique `(shop_id, kind)` where status is `running`. `id`, `kind text` (`catalog_import`, `customers_import`, `orders_import`, `reconcile`, `reconcile_full`), `mode text` (`bulk`, `paginated`), `status text` (`running`, `done`, `incomplete`, `failed`), `shopify_bulk_operation_id bigint`, `floor_at`, `checkpoint jsonb`, `counts jsonb`, `started_at`, `finished_at`, `error_code text`. Retention: 90 days; the newest `done` run per shop and kind is kept.
+- **`sync_runs`** — unique `(shop_id, kind)` where status is `running`. `id`, `kind text` (`catalog_import`, `customers_import`, `orders_import`, `reconcile`, `reconcile_full`), `mode text` (`bulk`, `paginated`), `scope text` (`full`; `contacts` for a `customers_import` that only refills the contact columns after a plan upgrade, [`14-customers.md`](./14-customers.md)), `status text` (`running`, `done`, `incomplete`, `failed`), `shopify_bulk_operation_id bigint`, `floor_at`, `checkpoint jsonb`, `counts jsonb` (including `fields_withheld`, the fields Shopify withheld, CUS-009), `started_at`, `finished_at`, `error_code text`. Retention: 90 days; the newest `done` run per shop and kind is kept.
 
 `shop.install` and `shop/update` write these columns of `shops`: `shopify_shop_id`, `myshopify_domain`, `primary_domain`, `name`, `currency`, `iana_timezone`, `primary_locale`, `country_code`, `shopify_plan`, `is_development`, `status`.
 

@@ -315,7 +315,7 @@ Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use th
 | `dns_handoff` | The wizard | The address typed | standard | external | 5 a day per shop | P2 |
 | `test_mail` | Wizard or preview | The requesting member | standard | as the template tested | 20 a day per shop | P1 |
 
-- `doi_confirm` has a plain layout: shop name as text, the consent text of chapter 15, one button, the footer.
+- `doi_confirm` has a plain layout: shop name as text, the consent text of chapter 15, one button, the footer. When the provider accepts it, the send step reports the acceptance to Trust in the same transaction, so the `doi_requests` row turns `sent` and the consent `pending` (TRU-010); a refusal or failure reports `failed`. Its `outbound_messages` row belongs to the retention class `consent_evidence` of chapter 15, not to the class of other mails.
 - `conversation_summary` holds the transcript and the products recommended in it; no offer, no further product.
 - Default: no mail confirms an unsubscribe, because a further mail to someone who just left is unwelcome.
 - Mails without a shop (sign-in link, operator notices) are recorded in `platform_messages`.
@@ -370,7 +370,7 @@ Shops send from the provider's shared, warm IP addresses. Mailbox groups come fr
 | 2 | Days 4–7 | 50 |
 | 3 | Week 2 | 100 |
 | 4 | Week 3 | 200 |
-| 5 | Week 4 on | 400, doubling weekly up to the plan allowance |
+| 5 | Week 4 on | 400, doubling weekly up to the AI-mail allowance of the period (`billing.getAllowance(shopId, 'ai_mails')`, [`22-billing.md`](./22-billing.md)) |
 
 - In the first 14 days at most half the cap goes to one mailbox group.
 - A step up needs a stage without a complaint, with fewer than 2 hard bounces, no policy rejection and no lasting deferrals.

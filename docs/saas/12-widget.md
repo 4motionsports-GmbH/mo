@@ -193,7 +193,7 @@ Grant, token, proof levels, limits and errors are owned by [`21-auth.md`](./21-a
 | `service` | `advice` or `handover_only`, from `advisor.serviceMode` (chapter 11): advisor paused, routes down, or no new conversation allowed |
 | `test` | `true` for a valid test token |
 | `config` | Section 5.3 |
-| `flags` | At least `proactive` and `nudges` |
+| `flags` | At least `proactive` (from `billing.serviceState`: true only while new conversations are `allow`, [`22-billing.md`](./22-billing.md)) and `nudges` |
 
 - Only the bootstrap goes through the App Proxy; every other call goes to `api_base` directly (SHP-049).
 - The widget bootstraps at the first interaction and every 8 minutes while the panel is open. It also does so when it needs a grant and the last one is older than 90 seconds. A closed panel never polls.
@@ -263,7 +263,7 @@ The PoC kept the transcript in `localStorage` and re-sent it with every turn. Th
 | `comparison` | 2 or 3 product payloads and `rows[]` (`label`, one value per product) |
 | `cart` | `lines[]` (`variant_id`, `quantity`, `title`, `price`), `total`, `cart_url` |
 | `suggestions` | Up to 3 `replies[]` (text of at most 60 characters) |
-| `contact`, `handover` | `form_id`, `surface`, `state`; consent texts come from `consent-texts` |
+| `contact`, `handover` | `form_id`, `surface` (`capture_marketing` for the contact form, `capture_service` for the hand-over form), `state`; consent texts come from `consent-texts` |
 
 The widget formats amounts with `Intl.NumberFormat` for the storefront locale and does no arithmetic. Links must be on the shop's origin and images on Shopify's CDN; others are dropped.
 
@@ -387,7 +387,8 @@ The bootstrap `config`, for the request's locale: `shop_name`, `persona` (`name`
 | `POST /v1/widget/turns` · `POST …/turns/{turn_id}/stop` | Section 4.6 (`advisor.runTurn`, `advisor.stopTurn`) |
 | `GET /v1/widget/conversation` | The visitor's open conversation or `null` (`advisor.getConversation`) |
 | `POST /v1/widget/conversation/finish` | Ends it (`advisor.finishConversation`); the next turn starts a new one |
-| `GET /v1/widget/consent-texts?surface=&locale=` | `consent_text_id`, labels, footer, links (chapter 15) |
+| `GET /v1/widget/consent-texts?surface=&locale=` | `consent_text_id`, labels, footer, links (chapter 15); `404 consent_text_missing` means the form shows no consent control at all, never a default text |
+| `POST /v1/widget/consent` [P2] | The answer to the consent card of chapter 15 (`consent_text_id`, `granted`); `trust.applyConsent` decides |
 | `POST /v1/widget/captures` | Takes address, `purpose` (`contact`, `summary`), `marketing`, `consent_text_id`, `locale`, proof-of-work; returns `marketing.status`: `pending`, `confirmed`, `none` |
 | `POST /v1/widget/handovers` | Takes the form fields and proof-of-work (`advisor.submitHandover`) |
 | `POST /v1/widget/feedback` | Takes `message_id`, `rating` (`1`, `-1`), `comment?` up to 300 characters |

@@ -35,6 +35,7 @@ The English term is used in the specification and in code. The German term is th
 | Staff member | Teammitglied | Has a membership in a shop |
 | Shopper | Besucher | A person in the storefront, identified or not |
 | Customer | Kunde | Has a Shopify customer record |
+| Lead | Interessent | Known by e-mail address, without an order; for example from a chat capture |
 | **Advising** | | |
 | Advisor | Berater | Module: the AI sales consultant in the storefront |
 | Persona | Beraterprofil | The advisor's name, voice and form of address |
@@ -53,7 +54,8 @@ The English term is used in the specification and in code. The German term is th
 | Vertical pack | Branchenpaket | One industry's knowledge as versioned data |
 | **Customers** | | |
 | Customers | Kunden | Module: every customer with orders, conversations, mails, facts |
-| Lifecycle stage | Lebenszyklus | Position between first order and loss, measured per shop |
+| Lifecycle stage | Lebenszyklus | Position between first order and loss, measured per shop: Ohne Kauf, Erstkauf, Wiederkauf, Gefährdet, Inaktiv |
+| Purchase occasion | Kaufvorgang | Orders of one customer close together in time, counted as one purchase ([`14-customers.md`](./14-customers.md)) |
 | Value tier | Wertklasse | Group by spend, measured per shop |
 | Customer X-ray | Kundenanalyse | First analysis of the shop's own order history |
 | **Outreach** | | |
@@ -310,7 +312,7 @@ The product becomes harder to replace because it holds history a competitor cann
 - order rate of `sent` against `held_out` per play;
 - median days to the second order.
 
-**H4.** A Brain item carries `origin` (`pack`, `interview`, `rehearsal`, `answer_queue`, `suggestion`, `manual`) and, when it stems from a pack, a `library_key`. Only items with a `library_key` are compared across shops. From P4 a merchant may contribute a rule; after review it enters the next pack version.
+**H4.** A Brain item carries `origin` (`pack`, `draft`, `interview`, `rehearsal`, `answer_queue`, `suggestion`, `manual`) and, when it stems from a pack, a `library_key`. Only items with a `library_key` are compared across shops. From P4 a merchant may contribute a rule; after review it enters the next pack version.
 
 **H7.** One ZIP file with CSV and JSON Lines files and a schema file. The EU Data Act requires switching without an exit fee; periods, link and retention: [`15-trust.md`](./15-trust.md).
 
