@@ -301,6 +301,7 @@ Material: Ed25519 for the two token purposes, 32 random bytes for all others.
 | `LINK_CONFIRM` | `/c/` | worker signs, edge verifies | 365 days; 30 days |
 | `LINK_UNSUBSCRIBE`, `LINK_REDIRECT`, `LINK_DATA_REQUEST` | `/u/`, `/r/`, `/d/` | worker signs, edge verifies | 365 days; while a mail signed with it can exist |
 | `LINK_EXPORT` | Export link | worker signs, admin verifies | 365 days; 7 days |
+| `WIDGET_TEST` | The storefront test link of [`12-widget.md`](./12-widget.md) | admin signs, edge verifies | 90 days; 8 hours |
 | `EMAIL_HASH` | `email_hash` columns | all | Never by routine. After a leak a new key becomes `active`; rows that still hold the address are re-hashed, rows that hold only the hash (suppressions, erasure tombstones, trust journal) keep their key id and the old key stays `verify` for them ([`15-trust.md`](./15-trust.md) 4.6) |
 | `SEARCH_TOKEN` | `customers.search_token_hashes` (keyed hashes of whole words and their 3–12-character prefixes, [`14-customers.md`](./14-customers.md)) | admin, worker | Never by routine; a rotation recomputes the hashes from the decrypted columns |
 | `IP_HASH` | `ip_hash` in limits and audit | all | 90 days; none |

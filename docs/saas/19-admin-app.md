@@ -232,7 +232,7 @@ A subscriber in `packages/platform/notifications` turns domain events and shop-s
 | `billing.plan` | Trial ending (`billing.trial.ending`), plan changed, a change scheduled, billing frozen (`billing.plan.changed`) | warning | O A | yes | P1 |
 | `trust.attestation` | A legal text needs a new confirmation (`trust.attestation.required`) | critical | O A | yes | P1 |
 | `trust.request` | A data request arrives (`trust.request.received`); again 7 days before its deadline | critical | O A | yes | P1 |
-| `onboarding.progress`, `onboarding.owner_action` | A set-up step done or waiting; a step that needs the owner | info, warning | O A | no | P1 |
+| `onboarding.progress`, `onboarding.owner_action` | A set-up step done or waiting; a step that needs the owner; the mails of [`20-onboarding.md`](./20-onboarding.md) 4.12 | info, warning | O A | no; yes for `onboarding.owner_action` (legal) | P1 |
 | `security.incident` | An incident notice for the shop (`incident_notices`); an in-app banner stays until a member chooses „Gelesen“ / "Acknowledge" | critical | O A | yes | P1 |
 | `platform.incident` | A `major` or `critical` status post (`platform.status_incident.posted`, [`31-docs.md`](./31-docs.md) 4.15); a banner with the next update time stays until the incident is resolved | warning (`major`), critical (`critical`) | O A, only for `critical` | for `critical` | P1 |
 | alert code of a module | A health check of section 7.3 fails | by check | O A | no | P1 |
@@ -376,7 +376,7 @@ Routes are below `/app`. "W" marks a workspace.
 | --- | --- | --- | --- |
 | General · Allgemein | `/settings/general` | Shop name, time zone and currency (read from Shopify), advisor languages, show test data | P1 |
 | Brand · Marke | `/settings/brand` | Logo, colours, signature, form of address, price note | P1 |
-| Advisor · Berater | `/settings/advisor` | Live or paused, persona, greeting, widget look and position, handover channel | P1 |
+| Advisor · Berater | `/settings/advisor` | Live or paused, persona, greeting, widget look and position, templates without the widget (`widget.templates_excluded`), handover channel | P1 |
 | Team · Team | `/settings/team` | Members with role and state, `auth.staff_default_role`, invitations (P2), reset of a member's sign-in (P2) | P1 |
 | Notifications · Benachrichtigungen | `/settings/notifications` | Own mail types, digest time, colour scheme, shortcuts | P1 |
 | Sending · Versand | `/settings/sending` | Sending domain, sender identities, link host, quiet hours, frequency cap | P2 |
@@ -393,7 +393,7 @@ Agreement, Legal texts and AI notice form the legal centre ("Rechtscenter"). The
 
 ### 7.5 Operator console
 
-Hostname `ops.{{domain}}`; routes below it.
+Hostname `ops.{{domain}}`, reachable only inside the operator VPN through `mon-1` ([`40-infrastructure.md`](./40-infrastructure.md) OPS-013); routes below it. `/health` and `/capacity` show the firing `alerts` rows of their area above their figures.
 
 | Screen | Route | Shows · actions |
 | --- | --- | --- |

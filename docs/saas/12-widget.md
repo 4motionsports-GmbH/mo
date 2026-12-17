@@ -433,8 +433,9 @@ The widget shows its own catalog text per code, and `error.generic` for a code i
 | Feature flag | `widget.kill`, `widget.panel_ring`, `widget.nudges` [P2], `widget.finder` [P3] | Off; `stable`; off; off |
 | Entitlement | `widget.branding.removable` | Name assumed; owned by [`22-billing.md`](./22-billing.md) |
 | Signing purpose | `WIDGET_TEST` (`KEY_WIDGET_TEST_<id>`) | Rotation as in chapter 21 |
+| Function | `widget.testBootstrapSeen(shopId, testTokenId)` | The time of the first bootstrap that carried that test token (a `visitors` row with `is_test` and that `test_token_id`), or `null`; screen 7.2 of [`20-onboarding.md`](./20-onboarding.md) polls it |
 
-`brand_tokens` holds `primary`, `on_primary`, `surface`, `on_surface`, `radius` (0–24), `font` (`theme`, `system`), `scheme` (`light`, `dark`, `auto`) and `avatar`. No new job and no new outbox event.
+`brand_tokens` holds `primary`, `on_primary`, `surface`, `on_surface`, `radius` (0–24), `font` (`theme`, `system`), `scheme` (`light`, `dark`, `auto`) and `avatar` (`initial`, the default; `icon:<key>`; `logo` after the brand probe; `upload` [P3], a square image of at most 512 KB; [`20-onboarding.md`](./20-onboarding.md)). No new job and no new outbox event.
 
 ### 6.4 Public JavaScript API
 

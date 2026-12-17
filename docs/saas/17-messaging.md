@@ -196,7 +196,7 @@ The registrable domain is derived from `shops.primary_domain` with the Public Su
 
 ### 4.4 The sending-domain wizard
 
-Target: 20 to 30 minutes at the DNS host, plus waiting. Screen `/app/settings/sending`; permission `mail.sending.manage`.
+Target: 20 to 30 minutes at the DNS host, plus waiting. Screen `/app/settings/sending`; permission `mail.sending.manage`. The wizard is one component of `packages/ui` that the outreach wizard of [`20-onboarding.md`](./20-onboarding.md) embeds in `/app/setup/outreach` with the same state, so progress made in one place shows in the other.
 
 1. **Explain** (copy in section 7).
 2. **Propose** the first label of `post`, `nachricht`, `hallo` (English shops: `post`, `hello`, `notes`) with no DNS record at or below it. A typed label must match `[a-z0-9-]{2,20}` and not be `www`, `mail`, `email` or `shop`.
@@ -314,6 +314,7 @@ Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use th
 | `reply_address_confirm` | An identity is saved | The reply address | standard, secret | external | 3 a day | P2 |
 | `dns_handoff` | The wizard | The address typed | standard | external | 5 a day per shop | P2 |
 | `test_mail` | Wizard or preview | The requesting member | standard | as the template tested | 20 a day per shop | P1 |
+| `onboarding_welcome`, `onboarding_draft_ready`, `onboarding_reminder`, `onboarding_live` | The set-up mails of [`20`](./20-onboarding.md) 4.12, through `platform.notification.send` | As 20 says | standard | staff | `onboarding_reminder`: 2 per step | P1 |
 | `support_received` | `platform.support_request.created` ([`31`](./31-docs.md)) | The requesting member | standard | staff | — | P1 |
 | `support_forward` | `platform.support.forward` (31) | `SUPPORT_MAILBOX` | standard | staff | — | P1 |
 | `incident_notice` | A `critical` status post (31 4.15) | Owners and admins of every affected shop | critical | staff | 1 per post | P1 |
