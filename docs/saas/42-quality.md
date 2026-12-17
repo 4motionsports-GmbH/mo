@@ -212,7 +212,7 @@ Journeys run on shop A with fakes and fixture time, from the phase that ships th
 | E3 Conversation with card and cart | No request before interaction (WGT-003); scripted `search_products` gives a card with „129,00 €“; the cart line carries the attribution stamp; only WGT-041's storage keys |
 | E4 Desk approval and send | One mail in Mailpit with footer, `List-Unsubscribe` and `X-AI-Generated`; one discount code at the fake; `/r/` counts; one-click unsubscribe ends consent |
 | E5 Deletion request through `/d/` | Confirmation by mail; no tracer row or object left; `trust.person.erased` |
-| E6 Double opt-in | `subscribed` only after the click; one `consent_events` row |
+| E6 Double opt-in | `subscribed` only after the click; two `consent_events` rows: `pending` (source `widget_capture`, with `doi_request_id`) after the provider accepted the mail, then `subscribed` (source `confirm_link`, level `confirmed_opt_in`); none before the acceptance |
 | E7 Uninstall, export, purge | Export complete; afterwards links answer 410 `shop_gone` |
 | E8 Plan change, top-up | Allowance changed after the fake confirmation |
 | E9 Standalone sign-in, passkey | Link single-use; session bound to the device |
@@ -302,7 +302,7 @@ Pass: after a 5-minute ramp, 30 minutes at these rates keep the budgets and queu
 | 6 Browser | Affected journeys, axe, visual, the matrix's pull-request scope, site checks; sharded |
 | 7 Evaluation | Harness self-test; smoke when triggered |
 
-Target: 20 minutes at p90. Branches merge up to date, squashed; no merge queue at size S. `nightly.yml` adds every journey, the failure suite, the nightly matrix, the sentinel, the staging journey on `staging-e2e` ([`10`](./10-shopify-app.md)) and vendor sandboxes ([`17`](./17-messaging.md)). `weekly.yml` adds the full evaluation, load profile S, mutation testing of `packages/core` (score 80 %, tool to verify) [P2], the packet-capture check and re-recording of answers older than 30 days.
+Target: 20 minutes at p90. Branches merge up to date, squashed; no merge queue at size S. `nightly.yml` adds every journey, the failure suite, the nightly matrix, the sentinel, the staging journey on `staging-e2e` ([`10`](./10-shopify-app.md)) and vendor sandboxes ([`17`](./17-messaging.md)). `weekly.yml` adds the full evaluation, load profile S, mutation testing of `packages/core` (scope, score and tool: 4.17) [P2], the packet-capture check and re-recording of answers older than 30 days.
 
 ### 4.12 Deploys, watch and rollback
 
@@ -382,7 +382,7 @@ The reviewer works in a separate session and rates findings `blocker`, `major`, 
 | Criterion | G1 first pilot | G2 outreach pilot | G3 public listing |
 | --- | --- | --- | --- |
 | Requirements traced · pipelines green | P0, P1 · 7 days | P0 to P2 · 7 days | P0 to P3 · 14 days |
-| Journeys green 10 nights; staging journey 5 nights | E1–E3, E5–E7 | Plus E4, E8 | All |
+| Journeys green 10 nights; staging journey 5 nights | E1–E3, E5–E7 | Plus E4, E8 (its plan change only; the top-up step is added with the top-ups and counts for G3) | All |
 | Load · budgets | S · lab | S with a send of 10,000 mails · lab | M, soak, spike · field, 28 days |
 | Failure suite | Green; rollback and withdrawals rehearsed on staging | Green | Green; staging drill within 90 days |
 | AI | ADV-073 recorded; no bypass; pilot packs | Plus writer sets | Plus launch packs |
@@ -390,6 +390,8 @@ The reviewer works in a separate session and rates findings `blocker`, `major`, 
 | Open bugs | No `sev1`, `sev2`; no `sev3` in trust or sending | Same | Same; at most 15 `sev3` |
 | SLOs · mutation score | — | 30 days · 80 % | 30 days · 80 % |
 | Privacy · mail clients | 41 section 4.19 · transactional | Same · plus marketing | Same · every design |
+
+The mutation score covers the `packages/core` modules of trust, outreach, proof and billing; the tool is StrykerJS once its licence is verified (section 10). Phase 4 has no common exit gate: each phase 4 package closes on its own under the G3 column for its area, plus its own line in [`41`](./41-privacy-security.md) section 4.19 when it processes personal data in a new way.
 
 ### 4.18 Severities and service levels
 

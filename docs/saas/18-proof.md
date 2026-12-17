@@ -241,7 +241,7 @@ The dialog shows weeks for minimum lifts of 10, 20 and 30 %. Above 180 days it r
 - Rates use the two-proportion z; counts use z = (c_after − c_before) ÷ sqrt(c_after + c_before); amounts are shown with their order count, untested.
 - Results, checked in this order: `too_early` (under 7 complete days); `not_comparable` (measurement annotation in a window); `not_measurable` (base under 30, or under 20 events); `fits_better` or `fits_worse` (|z| ≥ 1.96 and a move of at least 1 percentage point or 5 % of a count); `no_change`.
 - Confidence is `high` without another publish or behaviour annotation in either window, `medium` with one, `low` with more or a window under 14 days.
-- Default: the result of a change made from a suggestion is stored in `improvement_suggestions.result`; the result of a change without one is computed when shown and not stored, because snapshots, windows and annotations determine it.
+- The result of a change made from a suggestion is stored in `improvement_suggestions.result`; `proof.change.measure` stores the result of a change without one on its change record, `change_log.measurement`, in the same shape.
 
 ### 4.10 Pooling and benchmarks
 
@@ -316,7 +316,7 @@ The first set: `advisor.purchase_rate`, `advisor.need_unmet_rate`, `advisor.unme
 ### 4.16 Improvement suggestions [P3]
 
 - `proof.suggestions.generate` runs weekly for shops entitled to `brain.suggestions`. Code picks candidates: frequent unmet need keys, answer-queue questions asked three times or more, answers rated −1.
-- The `analyst` drafts title, reason, proposed item and expected effect in words, and rates impact, effort, confidence and risk as `low`, `medium` or `high`. Code copies the evidence figures from the snapshot. Default: the texts are written in the language of the proposed item (`proposal.locale`).
+- The `analyst` drafts title, reason, proposed item and expected effect in words, and rates impact, effort, confidence and risk as `low`, `medium` or `high`. Code copies the evidence figures from the snapshot. The texts are written in the shop's primary admin language: the language of the store owner's account (`memberships.locale` where `is_shopify_owner`) when it is German or English, else German. The proposed item keeps its own `proposal.locale`.
 - At most five are open; each expires after 30 days. Acceptance follows BRN-067; measurement follows section 4.9.
 
 **PoC reference.** `docs/ORDER_ATTRIBUTION.md`, `docs/BUSINESS_SNAPSHOT.md`, `docs/ADMIN_DASHBOARD.md` §5, `src/lib/order-attribution.mjs`, `src/lib/improvement-effects.mjs`, `src/lib/page-context.mjs` (experiment arms and sample size), `src/lib/business-snapshot-core.mjs`, `src/lib/kpi-releases.mjs`.

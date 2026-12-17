@@ -301,6 +301,8 @@ The system is placed on the market after 2 August 2026, so Art. 50 applies from 
 | Public-interest text, Art. 50(4) | — | Not applicable; no visible label on approved mails (O32) |
 | High-risk, Annex III | 2 Dec 2027 | No listed use; re-checked for each new use |
 
+SEC-042 applies once a feature that generates images exists; no chapter specifies one yet, and L18's default stands: every generated image is labelled.
+
 The mail marker. `mail.deliver` sets it from `outbound_messages.ai_generated` and from the template's `model_text` ([`17-messaging.md`](./17-messaging.md) 4.8); no member can remove it.
 
 - Header `X-AI-Generated: assisted; reviewed=human` on every mail whose draft came from a model and a member approved, edited or not (P2). Autopilot mails (P4): `X-AI-Generated: generated; reviewed=sample`. A transactional mail whose body contains model output (its template declares `model_text: true`) carries `X-AI-Generated: generated; reviewed=none` in the DKIM `h=` list, the meta element with that value, and `data-ai-generated="true"` on each element that wraps model text; P1 case: `conversation_summary`. A mail without model text carries no marker.
@@ -446,7 +448,7 @@ Questions for the lawyer (O6), with the default used until answered (SEC-050):
 - **L8** Restriction as suppression, profiling hold and no model use? Default: yes.
 - **L9** The defaults of O32. Default: as listed.
 - **L10** 16 §10: personal codes (§ 11 PAngV, Art. 246a EGBGB), service mail, edited mails, autopilot, `offer_identity_hash`. Default: as 16; edited mails marked; hash deleted.
-- **L11** Earlier conversations in a level-2 shop session without a further step? Default: yes (21).
+- **L11** Withdrawn by O44 (a): a level-2 shop session shows only the open conversation; a list of earlier conversations is not planned (21 4.6).
 - **L12** „zzgl. MwSt. und Versand“ for tax-exclusive shops? Default: yes (02).
 - **L13** Pooled figures: anonymous, own use or opt-in? Default: off (SEC-051).
 - **L14** Data Act: scope, annual plans, net prices (O33), purge versus retrieval period. Default: 4.17; no annual plan. E-invoicing (brief Q16) goes to the tax adviser.

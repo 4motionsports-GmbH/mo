@@ -588,7 +588,7 @@ One catalog file per locale loads with the panel. Dates and amounts use `Intl` w
 
 - **OPEN (owner):** the public names `ShopAdvisor`, `<shop-advisor>`, `shopadvisor:*` and the URL prefix `advisor` are neutral and independent of the product name. Default: keep them, because a later rename breaks merchants' scripts.
 - **OPEN (owner):** on which plans the product mark in the footer can be hidden. Default: shown on Free and Start, removable from Grow.
-- **OPEN (owner):** a proven (level 2) visitor may see own earlier conversations ([`21-auth.md`](./21-auth.md) 4.6 and its open point 5), but no route serves them: `GET /v1/widget/conversation` returns the open conversation only ([`04-api.md`](./04-api.md) section 2). Default: the panel shows the open conversation only; a list of earlier ones needs that decision and a route in 04.
+- **Settled (O44 a):** a proven (level 2) visitor sees only the open conversation; `GET /v1/widget/conversation` returns nothing else ([`04-api.md`](./04-api.md) section 2, [`21-auth.md`](./21-auth.md) 4.6). A list of earlier conversations would need a new owner decision, a requirement and a route in 04.
 - **For the lawyer** (question list in [`41-privacy-security.md`](./41-privacy-security.md)): whether `adv.v` and `adv.open` are strictly necessary and 30 days acceptable; whether stamp mode `consent_or_requested_cart` is allowed (else `consent`); the wording of the AI notice; whether interface choices need the preferences signal (the build takes the strict reading).
 
 To verify at build time:

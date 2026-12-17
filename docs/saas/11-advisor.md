@@ -136,7 +136,7 @@ The advisor answers a shopper like a specialist salesperson. A model writes the 
 
 ### 3.11 Evaluation, releases and test mode
 
-- **ADV-073** [P0] No shop must go `live` before the measurements of section 4.17 passed on the EU endpoint and an ADR records the figures and the chosen routes.
+- **ADV-073** [P1] No shop must go `live` before the measurements of section 4.17 passed on the EU endpoint and an ADR records the figures and the chosen routes.
 - **ADV-074** [P1] The deterministic checks of section 4.14 must run on every stored turn, live and in evaluation, and write `messages.check_flags`.
 - **ADV-075** [P1] A change of model, route parameter, layer 1, tool list or pack version must pass a shadow run before it becomes `candidate`.
 - **ADV-076** [P1] A `candidate` release must run on flagged shops for 7 days and be withdrawn by switching `advisor.candidate` off, without a deploy.
@@ -538,7 +538,7 @@ Injection defence does not rest on the classifier:
 
 `advisor.flag_rate` fires when a flag's rate for a shop or release doubles against the previous 7 days.
 
-**Level 2 — golden sets.** An `eval_sets` row has a scope (`platform`, `pack`, `shop`) and a kind (`dialogue`, `retrieval`, `injection`). A dialogue case scripts the shopper's turns on a fixture catalog and lists assertions: tools that must or must not be called, products that must get a card, flags that must stay clear, whether a handover must happen, and up to three rubric items. Code scores the assertions. The `analyst` judges rubric items; a rubric score never overrides a failed assertion.
+**Level 2 — golden sets.** An `eval_sets` row has a scope (`platform`, `pack`, `shop`) and a kind (`dialogue`, `retrieval`, `injection`, and `writer` from P2). A dialogue case scripts the shopper's turns on a fixture catalog and lists assertions: tools that must or must not be called, products that must get a card, flags that must stay clear, whether a handover must happen, and up to three rubric items. Code scores the assertions. The `analyst` judges rubric items; a rubric score never overrides a failed assertion. A writer case runs the writer of [`16-outreach.md`](./16-outreach.md) 4.5 on fixture inputs for one play and asserts its rules: every product, fact and reason comes from the inputs; no offer, amount, code or date the play did not grant; the checks of 16 4.6 stay clear; the rendered mail carries the AI marker of SEC-040; subject, preheader and paragraphs keep their lengths; language and form of address match the inputs; the tone is a rubric item.
 
 **Level 3 — shadow run and canary.** A shadow run executes the platform and pack sets and every shop's own sets on the candidate. It passes when no assertion that passes on `stable` fails, every threshold of section 4.17 holds, and cost per conversation rises by at most 20 %. `advisor.candidate` then puts named shops on the release for 7 days; it follows the per-shop flag `release.ring` unless set, and `platform.release.promote` withdraws a candidate by the criteria of [`42-quality.md`](./42-quality.md) 4.13. Promotion needs flag rates no worse than `stable` plus 1 point. A shop can be pinned to `stable`.
 

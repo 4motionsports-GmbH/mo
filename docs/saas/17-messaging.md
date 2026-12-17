@@ -230,14 +230,14 @@ Target: 20 to 30 minutes at the DNS host, plus waiting. Screen `/app/settings/se
 
 1. The caller inserts the `outbound_messages` row (`queued`) with stream, template key, delivery class, recipient, document and content hash. In the same transaction it enqueues `mail.message.send` (transactional) or `outreach.message.send` (marketing; chapter 16 runs the gate chain, stamps `gate_checked_at`, then calls `mail.deliver`).
 2. **Claim**, one tenant transaction: check suppression; for marketing also domain state, identity, pause, send window, cap, gate age and content hash; insert the `links` rows; set `sending`, `attempt + 1`, `claimed_at`. A refusal sets `refused` with its code. A hold (pause, window, cap) changes nothing and returns `held` with a time.
-3. **Send**, outside any transaction: render, lint, take a token from the provider bucket, call `send`.
+3. **Send**, outside any transaction: render, lint, take a token from the provider bucket, call `send`. The provider bucket is `rate_limit_hit('mail.provider', '<provider>:<account>', <limit>, '1 second')`, called directly, without the in-process counter of [`21-auth.md`](./21-auth.md) 4.10; `<limit>` is the `capacity_limits` value `mail.<provider>.sends_per_second`, read at most every 60 seconds. A refusal returns the message to `queued` with `not_before` at the next window.
 4. **Record**, one short transaction:
 
 | Outcome | Action |
 | --- | --- |
 | `accepted` | `accepted`, provider, provider message id, `accepted_at`; HTML and text stored with link tokens removed (section 8), except for secret templates |
 | `rejected` | `failed` with the reason; `recipient_invalid` also suppresses the address |
-| `rate_limited` | Back to `queued` with `not_before`; the bucket stays empty until then |
+| `rate_limited` | Back to `queued` with `not_before` from the provider answer |
 | `unknown` | Stays `sending`; `mail.message.reconcile` takes over |
 
 5. **Reconcile** takes rows in `sending` older than 60 seconds, including a crashed worker's. With provider idempotency it retries under the same key: back-off 20 seconds to 5 minutes, at most 30 attempts, none within the last hour of the key window (Lettermint: 24 hours). Without it (Scaleway) it calls `findByReference` twice, 15 minutes apart. Still unresolved, a tolerant template (section 4.8) is sent again; any other becomes `uncertain`, alerts, and waits for a person.
@@ -337,7 +337,7 @@ Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use th
 | `site_request_ack` | `site.request.notify` ([`30`](./30-site.md)) | The address typed in the website form | standard | service | 1 per address per 24 hours | P1 |
 | `site_request_team` | `site.request.notify` (30) | `hello@{{domain}}` | standard | staff | — | P1 |
 
-- `doi_confirm` has a plain layout: shop name as text, the consent text of chapter 15, one button, the footer. When the provider accepts it, the send step reports the acceptance to Trust in the same transaction, so the `doi_requests` row turns `sent` and the consent `pending` (TRU-010); a refusal or failure reports `failed`. Its `outbound_messages` row belongs to the retention class `consent_evidence` of chapter 15, not to the class of other mails.
+- `doi_confirm` has a plain layout: shop name as text, the consent text of chapter 15, one button, the footer. When the provider accepts it, the send step reports the acceptance to Trust in the same transaction, so the `doi_requests` row turns `sent` and the consent `pending` (TRU-010); a refusal, failure, `uncertain` or `cancelled` outcome reports `failed`. Its `outbound_messages` row belongs to the retention class `consent_evidence` of chapter 15, not to the class of other mails.
 - `conversation_summary` holds the transcript and the products recommended in it; no offer, no further product.
 - Default: no mail confirms an unsubscribe, because a further mail to someone who just left is unwelcome.
 - Mails without a shop (`signin_link`; `staff_notice` to an operator; `incident_person_notice` to a staff user or operator) are recorded in `platform_messages`; an `invitation` has a shop and stays in `outbound_messages`.
@@ -426,7 +426,7 @@ Default: the freeze and the pause of a provider account are its open operator al
 
 **P4.** Inbound replies become Desk items (chapter 16). This chapter adds the table `inbound_messages` (the sender address encrypted, like `outbound_messages.recipient`), matching by MSG-054, HTML sanitising and a `mailto:` unsubscribe address.
 
-**Letters (P4).** Letters get their own port `LetterProvider` in `packages/mail/letters`. Rules from the PoC: the address comes only from the latest completed order; the order row exists before submission and is the idempotency anchor; every letter passes the gate chain with the postal rules of chapter 15; a postage budget per shop caps spending. The vendor is open (section 10).
+**Letters (P4).** Letters get their own port `LetterProvider` in `packages/mail/letters`. Where the postal address may come from is an open owner decision (section 10): the mirror stores no street, postal code or city (CUS-003), so letters stay blocked and nothing stores a street address until the owner decides. Further rules from the PoC: the order row exists before submission and is the idempotency anchor; every letter passes the gate chain with the postal rules of chapter 15; a postage budget per shop caps spending. The vendor is open (section 10).
 
 **PoC reference:** `docs/EMAIL_DESIGNS.md` (rules for every design, Outlook), `docs/EMAIL_TEMPLATES.md` §2 and §4 (block vocabulary, validation, first-name fallbacks), `docs/CAMPAIGNS.md` §9.3–9.5 and "Delivery: bounces and complaints", `src/lib/email-outlook.mjs`, `src/lib/mail-template-doc.mjs`, `src/lib/mailing-checks.mjs`, `src/lib/mailing-core.mjs`, `src/lib/email-delivery-events.mjs`, `src/lib/sender-identities.mjs`, `src/lib/first-name-fallback.mjs`.
 
@@ -548,6 +548,7 @@ The objection line (Art. 21(4) GDPR), in the `marketing` footer and in `doi_conf
 - **OPEN (owner):** accounts at Scaleway, Lettermint and AhaSend (O11) and the domains `{{domain}}` and `{{link_domain}}` (O5). The platform sending domain needs weeks of warm-up before the first pilot. Default: fake and vendor sandboxes until then.
 - **OPEN (owner):** Lettermint's written answer whether it switches its hosted unsubscribe off and accepts several hundred customer domains. Default: Lettermint; if it refuses, `ahasend` becomes primary once it confirmed EU-only data.
 - **OPEN (owner, with the lawyer):** may the shop's logo appear in the confirmation mail. Default: no image.
+- **OPEN (owner):** where the postal address of a physical letter may come from. The PoC took it from the latest completed order, which the mirror does not keep. Default: letters stay blocked until the owner decides, and nothing stores a street address before then.
 - **OPEN (owner):** the letter vendor. The PoC used a Swiss vendor (adequacy decision, outside the EU); EU vendors are unexamined. Default: no letter code before P4; the letter order table (the idempotency anchor of 4.13) is defined with the vendor.
 - **Differences from the foundation, reported:** it names two adapters and one webhook secret; a real marketing fallback needs a third adapter and one secret per provider. The brief advises a second platform domain for staff mail; this chapter keeps the foundation's single `notify.{{domain}}`.
 - **Decision recorded:** transactional mail stays on the platform domain for good (MSG-004), unlike the business plan's chapter 7.8.

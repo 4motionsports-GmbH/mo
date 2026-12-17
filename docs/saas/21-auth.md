@@ -248,7 +248,7 @@ Role intent (matrix: chapter 19): `owner` everything, including billing, legal a
 | --- | --- | --- |
 | 0 `anonymous` | The visitor key | Advice; this visitor's conversations |
 | 1 `email_claimed` | An address typed into the widget | The confirmation mail and the summary mail to that address |
-| 2 `shop_session` | A grant with a customer, exchanged by this browser | Own earlier conversations; advice that uses the customer's record within the rules of chapter 15; consent settings |
+| 2 `shop_session` | A grant with a customer, exchanged by this browser | Advice that uses the customer's record within the rules of chapter 15; consent settings. The widget still shows only the open conversation; earlier conversations are not listed (O44 a) |
 | 3 `customer_account` [P3] | Shopify's token inside the customer account extension | Order status; export and erasure without a mail round trip |
 
 - Level 2 lasts exactly as long as a token carries `pl: 2`; no longer-lived "signed in" flag exists.
@@ -487,7 +487,7 @@ Screens of this chapter: sign-in, link sent, link confirmation, invitation, enro
 2. Default role of Shopify staff. Default: `editor`. Alternative: `viewer`, with an owner raising each person.
 3. Invited users. Default: Phase 2. Earlier only if a pilot's daily approver has no Shopify staff account.
 4. The second operator and the keeper of the offline age key (decision O2 f). Blocks AUT-024.
-5. May a shop session (level 2) show earlier conversations without a further step? Default: yes; the question goes to the lawyer with chapter 41.
+5. Settled by O44 (a): a shop session (level 2) shows only the open conversation. A list of earlier conversations is not planned; it would need a new owner decision, a requirement and a route in [`04-api.md`](./04-api.md).
 6. How long a disabled operator account is kept. Default: 24 months after `disabled_at`, the window of the audit rows that name it; then `platform.auth.cleanup` deletes it.
 
 **To verify at build time:**

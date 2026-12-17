@@ -161,7 +161,7 @@ Version 1, shown compact:
     "desk.play.consumable_due":"P3", "desk.play.high_value_quiet":"P3", "desk.play.setup_help":"P3",
     "desk.play.back_in_stock":"P3", "desk.play.welcome":"P3", "campaigns.enabled":"P3",
     "campaigns.email_tool_route":"P3", "proof.reports":"P2", "proof.tests":"P2", "brain.suggestions":"P3",
-    "platform.dedicated_database":"P3"},
+    "platform.dedicated_database":"P4"},
   "allowances":{"conversations":"period", "ai_mails":"period", "rehearsal_conversations":"period",
     "customer_profiles":"limit", "plays":"limit", "guided_selling_flows":"limit", "seats":"limit", "shops":"limit"},
   "allowance_features":{"conversations":"advisor.live", "ai_mails":"desk.enabled", "customer_profiles":"customers.list",

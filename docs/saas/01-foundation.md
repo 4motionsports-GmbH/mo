@@ -227,8 +227,10 @@ AGENTS.md           rules for coding agents (from docs/saas/AGENTS.md)
 
   ```ts
   db.withShop(shopId, async (tx) => { /* begin; set_config('app.shop_id', shopId, true); … commit */ })
-  db.asPlatform(reason, async (tx) => { /* platform role; audit row with reason, caller, shop ids touched */ })
+  db.asPlatform(reason, async (tx) => { /* platform role; audit row with reason, caller, shop ids touched */ }, { shopIds?: string[] })
   ```
+
+  The caller passes the shop ids it targets in `shopIds`. A lookup that resolves a shop (webhook intake, link host, App Proxy, API key) records the id it returns through `tx.touchShop(id)`. A scan across shops records none and sets `details.scope = 'all_shops'` on the audit row.
 
 - **SQL.** SQL is built only with Kysely's query builder or its `sql` template with bound values. `sql.raw`, `sql.lit`, `sql.id`, `sql.ref` and `sql.table` take only string literals or members of a closed enum declared in the same file (CI check `no-dynamic-sql` with an allow-list file). Only `packages/db/with-shop.ts` may contain `set_config`, `app.shop_id`, `SET ROLE` or `RESET`; a CI check fails anywhere else.
 

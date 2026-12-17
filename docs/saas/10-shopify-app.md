@@ -13,8 +13,8 @@ This chapter fixes how the product installs on a shop, authenticates, exchanges 
 | --- | --- |
 | P0 | TOML configuration, two app records, CI deploy; managed installation, token service; webhook intake, compliance topics, uninstall; API client with rate gate and version pin |
 | P1 | App Proxy, theme extension shell, web pixel, app-data metafields; imports, hints, reconcile, silence alarm, outbox; review gate 1 |
-| P2 | Optional customer scopes; customer and order import; outbox kinds for consent, tags, erasure, discount codes; review gate 2 |
-| P3 | Customer account extension, admin blocks, Flow, product metafields, public listing |
+| P2 | Optional customer scopes; customer and order import; outbox kinds for consent and discount codes; review gate 2 |
+| P3 | Outbox kinds for tags and erasure, with the scope `write_customer_data_erasure`; customer account extension, admin blocks, Flow, product metafields, public listing |
 
 ## 2. Concepts
 
@@ -295,7 +295,7 @@ Each shop runs between 01:00 and 05:00 shop time, at a minute derived from its i
 | `pixel.ensure` | P1 | The web pixel exists with these settings (the shop's id and the ingest host of `POST /v1/pixel/events`); its extension declares `[customer_privacy]` with analytics, so Shopify delivers session and checkout events only under the shopper's analytics consent | The current pixel |
 | `customer.consent` | P2 | State, opt-in level, consent time | — |
 | `customer.ensure` | P2 | A Shopify customer exists for this person | Customer by e-mail; link it if found |
-| `customer.tags` | P2 | The full set of tags with our prefix | Current tags; add and remove the difference |
+| `customer.tags` | P3 | The full set of tags with our prefix | Current tags; add and remove the difference |
 | `customer.erasure` | P3 | Erasure requested at Shopify (TRU-051) | — |
 | `discount.code` | P2 | The code exists with these limits | The code |
 | `flow.trigger` | P3 | One firing of a Flow trigger, `{ handle, properties }`; `subject_key` is the outbox event id, so two events never collapse into one target state ([`04-api.md`](./04-api.md) section 10) | — (sent once with Shopify's trigger mutation) |
@@ -310,7 +310,7 @@ All extensions ship with the configuration as one app version. Shopify's size li
 | --- | --- | --- |
 | `theme`: app embed (target `body`) with the loader; app blocks | P1 | [`12-widget.md`](./12-widget.md) |
 | `pixel`: consent-aware storefront events | P1 | [`18-proof.md`](./18-proof.md); activation here (`pixel.ensure`) |
-| `customer-account`: advice history, preferences, consent, data requests | P3 | [`14-customers.md`](./14-customers.md), [`15-trust.md`](./15-trust.md) |
+| `customer-account`: preferences, consent, data requests; no advice history, because a signed-in shopper sees only the open conversation (O44 a) | P3 | [`14-customers.md`](./14-customers.md), [`15-trust.md`](./15-trust.md) |
 | `admin-blocks`: profile summary on customer and order pages | P3 | [`19-admin-app.md`](./19-admin-app.md) |
 | `flow`: triggers for merchants' automations | P3 | [`16-outreach.md`](./16-outreach.md) |
 

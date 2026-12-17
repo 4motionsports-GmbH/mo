@@ -19,7 +19,7 @@
 
 | Phase | Goal | Exit gate | Work packages | Agent-days | Owner-days |
 | --- | --- | --- | --- | --- | --- |
-| P0 Foundations | Repository, CI, infrastructure, tenancy, the Shopify app shell, authentication and observability; the AI and mail ports with fakes; the model route measured | [`01`](./01-foundation.md) §10: an empty app installs on a development store from the production app record and deploys to staging and production (section 3.1) | 53 (6 S, 33 M, 14 L) | 64 | 20 |
+| P0 Foundations | Repository, CI, infrastructure, tenancy, the Shopify app shell, authentication and observability; the AI and mail ports with fakes; the model route measured | [`01`](./01-foundation.md) §10: an empty app installs on a development store from the production app record and deploys to staging and production (section 3.1) | 54 (6 S, 34 M, 14 L) | 65 | 21 |
 | P1 Advisor pilot | The advisor live at the pilot shops after Shopify's first review, with catalog, Brain, widget, onboarding wizard, consent capture with double opt-in, plans and billing, the website with legal pages and the help centre | Gate G1 of [`42`](./42-quality.md) §4.17, including the privacy checklist of [`41`](./41-privacy-security.md) §4.19, and Shopify's review gate 1 of [`10`](./10-shopify-app.md) §4.14 | 98 (0 S, 42 M, 56 L) | 154 | 40 |
 | P2 Outreach pilot | Customers, X-ray, Desk with three plays, sending domains and Proof with experiments live at the pilots | Gate G2 of [`42`](./42-quality.md) §4.17, Shopify's review gate 2 of [`10`](./10-shopify-app.md) §4.14 and each pilot's legal sign-off | 47 (0 S, 19 M, 28 L) | 75 | 19 |
 | P3 Public launch | Self-service from the website to live, all plans and top-ups, the remaining plays, campaigns, guided selling, public API and developer docs, the App Store listing | Gate G3 of [`42`](./42-quality.md) §4.17 | 40 (1 S, 22 M, 17 L) | 56.5 | 20 |
@@ -29,7 +29,7 @@ Each row is counted from its phase's section (sections 3 to 7); phase 4 holds st
 
 Assumptions:
 - **Agent-days** per package: S 0.5, M 1, L 2. They exclude the reviewing agent and rework, which add roughly a fifth.
-- **Owner-days** are review and merge per package (S 0.1, M 0.15, L 0.25 days) plus the owner tasks of the tables "What the owner must have ready" (11.3 days in phase 0, 19.8 in phase 1), rounded.
+- **Owner-days** are review and merge per package (S 0.1, M 0.15, L 0.25 days) plus the owner tasks of the tables "What the owner must have ready" (11.35 days in phase 0, 19.8 in phase 1), rounded.
 - **Calendar time** is not agent-days divided by agents. The longest dependency chain is 14 agent-days in phase 0 and 28 in phase 1, and the owner's review rate, Shopify's review of about 30 days ([`10`](./10-shopify-app.md) §4.14) and the lawyer's answers (O6) usually decide when the first pilot goes live. The plan assumes one full-time builder from January 2027 and no second person before phase 3 (O2).
 - **Infrastructure** is size S from phase 0; its monthly cost is stated only in [`40`](./40-infrastructure.md) §4.17.
 
@@ -64,7 +64,7 @@ Everything later phases stand on. Phase 0 ends as [`01`](./01-foundation.md) §1
 | --- | --- | --- | --- | --- | --- | --- |
 | M0.1 | Repository and merge pipeline | Every change is checked by `pnpm check` on the own CI runner, reviewed by a second agent and merged only by the owner. | WP-0.01 (A), WP-0.04 (B), WP-0.05 (B), WP-0.07 (C), WP-0.08 (C) | A–C | Stages 1 to 5 of [`42`](./42-quality.md) §4.11 required on branch and merge commit (QA-037); `pnpm docs:spec-check` green | Source host (O11); Hetzner project `ops` (O11) |
 | M0.2 | Data, tenancy and test bed | Tenant data is separated by forced row-level security, checked on every merge, with deterministic fixture shops, fakes and the queue. | WP-0.09 (C), WP-0.13 (D), WP-0.14 (D), WP-0.15 (D), WP-0.19 (E), WP-0.20 (E), WP-0.26 (F), WP-0.34 (G) | C–G | `pnpm db:check` and the isolation suite block merges ([`42`](./42-quality.md) §4.4) | — |
-| M0.3 | Shopify app shell and sign-in | The empty app installs on a development store, verifies every request, keeps its tokens fresh, takes webhooks and compliance topics, and operators sign in; the storefront, intake and billing facts are verified. | WP-0.02 (A), WP-0.10 (C), WP-0.16 (D), WP-0.21 (E), WP-0.27 (F), WP-0.28 (F), WP-0.29 (F), WP-0.30 (F), WP-0.35 (G), WP-0.36 (G), WP-0.37 (G), WP-0.38 (G), WP-0.39 (G), WP-0.45 (H), WP-0.46 (H), WP-0.51 (I) | A–I | Journey E1 on the fake admin host ([`42`](./42-quality.md) §4.6); compliance topics answer on staging ([`10`](./10-shopify-app.md) §4.14 item 8) | Partner organisation, app records, development stores (O11, O7 a); name and domains (O5); recovery key holder (O31) |
+| M0.3 | Shopify app shell and sign-in | The empty app installs on a development store, verifies every request, keeps its tokens fresh, takes webhooks and compliance topics, and operators sign in; the storefront, intake and billing facts are verified. | WP-0.02 (A), WP-0.10 (C), WP-0.16 (D), WP-0.54 (D), WP-0.21 (E), WP-0.27 (F), WP-0.28 (F), WP-0.29 (F), WP-0.30 (F), WP-0.35 (G), WP-0.36 (G), WP-0.37 (G), WP-0.38 (G), WP-0.39 (G), WP-0.45 (H), WP-0.46 (H), WP-0.51 (I) | A–I | Journey E1 on the fake admin host ([`42`](./42-quality.md) §4.6); compliance topics answer on staging ([`10`](./10-shopify-app.md) §4.14 item 8) | Partner organisation, app records, development stores (O11, O7 a); name and domains (O5); recovery key holder (O31) |
 | M0.4 | Infrastructure, staging and production | Staging and production run at size S on Hetzner with encrypted backups, telemetry, paging, egress control and gated deploys. | WP-0.03 (A), WP-0.11 (C), WP-0.17 (D), WP-0.18 (D), WP-0.22 (E), WP-0.23 (E), WP-0.24 (E), WP-0.31 (F), WP-0.32 (F), WP-0.33 (F), WP-0.40 (G), WP-0.47 (H), WP-0.48 (H), WP-0.52 (I), WP-0.53 (J) | A–J | Staging smoke tests, the production watch and an automatic rollback rehearsed ([`42`](./42-quality.md) §4.12); a point-in-time restore on staging ([`40`](./40-infrastructure.md) §4.7) | Hetzner (O11, O39 c); probe provider (O39 b); cost (O39 d); on-call (O10); DNS (O5); deploy windows (O42 b) |
 | M0.5 | AI layer and model choice | Every model call goes through one metered port, and the route for the pilots is chosen on measured figures. | WP-0.06 (B), WP-0.12 (C), WP-0.25 (E), WP-0.41 (G), WP-0.42 (G), WP-0.49 (H) | B–H | Harness self-test in every pull request ([`42`](./42-quality.md) §4.10); ADR with the measurements of [`11`](./11-advisor.md) §4.17 that need no guardrails | Mistral account, addendum and zero-retention request (O11, O36 a); evaluation spend (O42 a); O8 if no route passes |
 | M0.6 | Mail port, site and docs skeleton | Mail runs through one port against Mailpit, the vendor facts are verified, and the site with help centre renders on staging. | WP-0.43 (G), WP-0.44 (G), WP-0.50 (H) | G–H | `pnpm docs:check` green; staging answers with `noindex` (WEB-045) | Mail accounts and written answers (O11, O28); mail domain (O5, O29) |
@@ -76,7 +76,7 @@ Phase 0 is complete when every milestone check passes and the last statement of 
 | A | WP-0.01, WP-0.02, WP-0.03 |
 | B | WP-0.04, WP-0.05, WP-0.06 |
 | C | WP-0.07, WP-0.08, WP-0.09, WP-0.10, WP-0.11, WP-0.12 |
-| D | WP-0.13, WP-0.14, WP-0.15, WP-0.16, WP-0.17, WP-0.18 |
+| D | WP-0.13, WP-0.14, WP-0.15, WP-0.16, WP-0.17, WP-0.18, WP-0.54 |
 | E | WP-0.19, WP-0.20, WP-0.21, WP-0.22, WP-0.23, WP-0.24, WP-0.25 |
 | F | WP-0.26, WP-0.27, WP-0.28, WP-0.29, WP-0.30, WP-0.31, WP-0.32, WP-0.33 |
 | G | WP-0.34, WP-0.35, WP-0.36, WP-0.37, WP-0.38, WP-0.39, WP-0.40, WP-0.41, WP-0.42, WP-0.43, WP-0.44 |
@@ -290,10 +290,10 @@ The work packages follow in build order.
 | Needs from the owner | — |
 
 **Build:**
-- `packages/db`: dbmate migrations (forward only), Kysely with generated types, roles `app_tenant`, `app_platform` and `app_migrator` (plus `replicator`, `monitor`, `pgbouncer_auth`), extensions `vector`, `pg_trgm`, `unaccent`, `pg_stat_statements`.
-- `db.withShop(shopId, fn)` and `db.asPlatform(reason, fn)` with `set_config('app.shop_id', …, true)` and the per-role `statement_timeout` of 40 §4.6; a lint rule forbids any other database access.
-- The tables `organizations`, `shops` (policy on `id`), `shop_installations` and `memberships` of 03 §3, with policies and `pii:` comments.
-- Testcontainers with the production PostgreSQL 18 image, pgvector and PgBouncer in transaction mode; integration tests connect as `app_tenant` or `app_platform` through PgBouncer (QA-010); one template database cloned per worker.
+- `packages/db`: dbmate migrations (forward only), Kysely with generated types, roles `app_tenant`, `app_platform`, `app_auth` (`DATABASE_URL_AUTH`, schema `auth` only) and `app_migrator` (plus `replicator`, `monitor`, `pgbouncer_auth`), extensions `vector`, `pg_trgm`, `unaccent`, `pg_stat_statements`; the grants of 01 §6 in migrations, mirrored in `packages/db/grants.ts`.
+- `db.withShop(shopId, fn)` and `db.asPlatform(reason, fn, { shopIds })` with `set_config('app.shop_id', …, true)` and the per-role `statement_timeout` of 40 §4.6; the caller passes the shop ids it targets, a lookup that resolves a shop records it through `tx.touchShop(id)`, and a scan across shops records none and sets `details.scope = all_shops`; a lint rule forbids any other database access.
+- The tables `organizations`, `shops` (policy on `id`), `shop_installations`, `memberships` and `shop_keys` of 03 §3, with policies and `pii:` comments; the key logic of `shop_keys` stays in WP-0.15, and `memberships` is created without its user foreign key, which WP-0.36's migration adds once schema `auth` exists.
+- Testcontainers with the production PostgreSQL 18 image, pgvector and PgBouncer in transaction mode; integration tests connect as `app_tenant`, `app_platform` or `app_auth` through PgBouncer (QA-010); one template database cloned per worker.
 
 **Done when:**
 - An integration test as `app_tenant` without `app.shop_id` sees no row of `shops`; with shop A's id it sees only A.
@@ -372,7 +372,7 @@ The work packages follow in build order.
 | --- | --- |
 | Size | M (about a day) |
 | Depends on | WP-0.09 |
-| Chapters | [`42`](./42-quality.md) §4.4, §4.14; [`41`](./41-privacy-security.md) §4.2; [`03`](./03-data-model.md) §1, §7, §16; [`40`](./40-infrastructure.md) §4.5 |
+| Chapters | [`42`](./42-quality.md) §4.4, §4.14; [`41`](./41-privacy-security.md) §4.2; [`03`](./03-data-model.md) §1, §7, §16; [`40`](./40-infrastructure.md) §4.5; [`01`](./01-foundation.md) §6 |
 | Requirements | QA-007, SEC-005, SEC-006, OPS-022, TRU-046 |
 | Needs from the owner | — |
 
@@ -381,10 +381,12 @@ The work packages follow in build order.
 - The `pii:` rule: exactly one known class per column (SEC-005), and `pii:sensitive` fails (SEC-006).
 - A retention class per table and an entry in the erasure plan and the purge plan of 03 §16 for every table with a personal column (TRU-046); prepares TRU-052 and SEC-007.
 - The migration lint of 40 §4.5: no `DROP`, `RENAME`, type narrowing, `NOT NULL` without default or non-concurrent index on a large table unless a `-- contract-after:` header names the release (OPS-022).
+- The grant comparison of 01 §6: `information_schema.role_table_grants` and `pg_proc` against `packages/db/grants.ts`; any difference fails.
 
 **Done when:**
 - `pnpm db:check` passes on the schema and fails on five fixture migrations: no `shop_id`, no policy, a column without class, a `pii:sensitive` column, a personal table without plan entries.
 - A migration with `DROP COLUMN` and no `-- contract-after:` header fails CI.
+- A migration that grants `select` on the queue schema or on `rate_limit_buckets` to `app_tenant` fails `pnpm db:check`.
 - The check runs in stage 3 and blocks merges.
 
 ### WP-0.14 — Audit log, settings, flags, alerts table and the rate limiter
@@ -392,29 +394,30 @@ The work packages follow in build order.
 | --- | --- |
 | Size | M (about a day) |
 | Depends on | WP-0.09 |
-| Chapters | [`21`](./21-auth.md) §3.11, §4.10, §6; [`01`](./01-foundation.md) §7; [`03`](./03-data-model.md) §3, §4, §6; [`04`](./04-api.md) §14, §15, §18, §19 |
+| Chapters | [`21`](./21-auth.md) §3.11, §4.10, §6; [`01`](./01-foundation.md) §6, §7; [`03`](./03-data-model.md) §3, §4, §6; [`04`](./04-api.md) §14, §15, §18, §19 |
 | Requirements | AUT-055, AUT-062, AUT-063 |
 | Needs from the owner | — |
 
 **Build:**
-- `audit_log` and `platform_audit_log`; `platform.audit` as their only writer, inside the transaction of the change, with ids and codes only and the audit-event registry (AUT-062); run-time roles get `INSERT` and `SELECT` only (AUT-063); `db.asPlatform` writes its reason here.
+- `audit_log` and `platform_audit_log`; `platform.audit` as their only writer, inside the transaction of the change, with ids and codes only and the audit-event registry (AUT-062); run-time roles get `INSERT` and `SELECT` only (AUT-063); `db.asPlatform` writes `auth.platform_access` here with its reason, caller and the shop ids touched.
 - `shop_settings` and `shop_settings_history` with the registry in `packages/platform/settings`; `feature_flags` and `shop_feature_flags` with the flag registry (04 §14, §15).
 - `alerts` and `platform.alert(code, …)` upserting by `dedupe_key`, with the code registry `packages/platform/alerts/registry.ts` (paging follows in WP-0.33).
-- `rate_limit_buckets` and the limiter of 21 §4.10 (two weighted fixed windows behind an in-process counter, keys with shop and `ip_hash`); buckets `webhook.invalid` and `auth.factor.fail`; a fault of the limiter lets the request pass and raises `auth.limiter_fault` (AUT-055).
+- `rate_limit_buckets`, reached by the tenant role only through `rate_limit_hit(bucket, key, limit, window)`, a `security definer` function owned by `app_migrator` with a fixed `search_path`, and the limiter of 21 §4.10 (two weighted fixed windows behind an in-process counter, keys with shop and `ip_hash`); buckets `webhook.invalid` and `auth.factor.fail`; a fault of the limiter lets the request pass and raises `auth.limiter_fault` (AUT-055).
 
 **Done when:**
 - An audit row written inside a transaction disappears with its rollback.
 - `UPDATE` and `DELETE` on both audit tables fail for `app_tenant` and `app_platform`.
 - A setting write with an unknown key or an invalid value is refused, and every accepted change leaves a history row.
 - With the limiter's store failing, requests pass and `auth.limiter_fault` is raised.
+- A `db.asPlatform` call for shop A that resolves shop B through `tx.touchShop` leaves one audit row naming both; a scan across shops leaves `details.scope = all_shops`.
 
 ### WP-0.15 — Keys, envelope encryption and shop data keys
 | | |
 | --- | --- |
 | Size | M (about a day) |
 | Depends on | WP-0.09 |
-| Chapters | [`21`](./21-auth.md) §4.9; [`40`](./40-infrastructure.md) §4.9; [`03`](./03-data-model.md) §3 (`shop_keys`) |
-| Requirements | AUT-047..AUT-051 |
+| Chapters | [`21`](./21-auth.md) §3.11, §4.9; [`40`](./40-infrastructure.md) §4.9; [`03`](./03-data-model.md) §3 (`shop_keys`) |
+| Requirements | AUT-047..AUT-051, AUT-068 |
 | Needs from the owner | — |
 
 **Build:**
@@ -423,12 +426,14 @@ The work packages follow in build order.
 - `shop_keys`: one DEK per shop wrapped by the active KEK with XChaCha20-Poly1305; values `v1.<dek id>.<nonce>.<ciphertext>` bound to shop, table, column and row id (AUT-050).
 - `pnpm keys:new <PURPOSE>`, the rotation steps of 21 §4.9 and the job `platform.keys.rewrap`.
 - A check that the Shopify client secret and access tokens never serve as key material or fallback (AUT-047).
+- On `edge` a DEK is unwrapped only inside `db.withShop` for the shop of the verified credential and never cached across requests; a dependency-cruiser rule allows imports of the decrypt functions in `apps/edge` only from the two modules AUT-068 names (AUT-068).
 
 **Done when:**
 - A process with two active keys for one purpose, or none for a needed purpose, exits at start.
 - A ciphertext copied to another row or another shop does not decrypt.
 - A token signed with another purpose's key and a token with an unknown `kid` are both rejected.
 - After a KEK rotation and `platform.keys.rewrap`, no row names the old KEK id.
+- An import of a decrypt function in `apps/edge` outside the two allowed modules fails the dependency-cruiser check.
 
 ### WP-0.16 — Spike: Better Auth for operators
 | | |
@@ -488,6 +493,27 @@ The work packages follow in build order.
 - A workflow other than deploy or infrastructure cannot read a production secret.
 - `pnpm test:infra` fails on a staging file that names a production bucket.
 
+### WP-0.54 — Shopify fake
+| | |
+| --- | --- |
+| Size | L (about two days) |
+| Depends on | WP-0.10, WP-0.02 |
+| Chapters | [`42`](./42-quality.md) §4.3; [`10`](./10-shopify-app.md) §4.3, §4.5, §4.6, §4.8, §4.11; [`21`](./21-auth.md) §4.8 |
+| Requirements | QA-012 |
+| Needs from the owner | — |
+
+**Build:**
+- `packages/testing/fakes/shopify`, the Shopify fake of 42 §4.3: Admin GraphQL per operation, validated against the pinned schema of WP-0.10; token exchange and refresh with expiring tokens; a cost bucket per plan; bulk operations with JSONL results; the Billing API confirming at once; HMAC-signed webhooks with Shopify's headers; an App Proxy signer; cart and theme-fixture pages; a host page with a fake App Bridge, as WP-0.02 found the real one.
+- The fault switches of 42 §4.3: latency, `5xx`, a timeout before or after commit, `THROTTLED`, `401`, `403` as from the IP allow-list, withheld fields, and webhook duplicate, reorder, delay, loss and storm.
+- An unknown request answers `501 unmatched_request` and fails the test; a check that every document in `packages/shopify/operations/` has a handler (QA-012).
+- Tokens, webhooks and proxy requests signed with the client id and secret of the app record a test names, so a test can register a second record.
+
+**Done when:**
+- A request without a handler fails its test with `501 unmatched_request`, and a document in `packages/shopify/operations/` without a handler fails the check.
+- A query that does not validate against the pinned schema is refused by the fake.
+- Each fault switch has a test.
+- An integration test of `packages/shopify` runs against the fake without reaching a Shopify host.
+
 ### WP-0.19 — Catalog, Brain and conversation tables
 | | |
 | --- | --- |
@@ -512,18 +538,19 @@ The work packages follow in build order.
 | --- | --- |
 | Size | L (about two days) |
 | Depends on | WP-0.09, WP-0.14 |
-| Chapters | [`01`](./01-foundation.md) §8.1, §8.2, §9.3, §9.4; [`04`](./04-api.md) §12, §13; [`40`](./40-infrastructure.md) §4.6, §10 |
+| Chapters | [`01`](./01-foundation.md) §6, §8.1, §8.2, §9.3, §9.4; [`04`](./04-api.md) §12, §13; [`40`](./40-infrastructure.md) §4.6, §10 |
 | Requirements | — |
 | Needs from the owner | — |
 
 **Build:**
-- pg-boss in a schema owned by `app_migrator`; the listener on `DATABASE_URL_QUEUE` (direct, `app_platform`); the grants pg-boss needs for `app_tenant` verified (40 §10).
+- pg-boss in a schema owned by `app_migrator`; the listener on `DATABASE_URL_QUEUE` (direct, `app_platform`); `queue_enqueue(name, payload, options)` as a `security definer` function (job names from the registry only, payload `shop_id` equal to `app.shop_id`), pg-boss's insert behind it verified (40 §10); `app_tenant` holds no grant on the queue schema.
 - The job wrapper of 01 §8.1: enqueue in the causing transaction, payload of ids with `shop_id`, shop loaded and checked active, `db.withShop`, start, end and outcome recorded, idempotency keys, checkpoints, fair share per shop, schedules spread by shop hash in the shop's time zone, dead letters raising `platform.job_dead`.
 - The queues and the job registry of 04 §12.
 - `outbox_events` and the dispatcher delivering to in-process subscribers, with the event registry of 04 §13; rows deleted 30 days after dispatch.
 
 **Done when:**
 - A job enqueued in a rolled-back transaction never runs.
+- A tenant transaction enqueues only through `queue_enqueue`, and a payload naming another shop is refused.
 - A job of an uninstalled shop stops at its next step.
 - A job that keeps failing lands in the dead letters and raises `platform.job_dead`.
 - An event reaches its subscriber exactly once across a worker restart.
@@ -532,20 +559,21 @@ The work packages follow in build order.
 | | |
 | --- | --- |
 | Size | M (about a day) |
-| Depends on | WP-0.10, WP-0.14 |
+| Depends on | WP-0.10, WP-0.14, WP-0.54 |
 | Chapters | [`21`](./21-auth.md) §4.1, §4.2, §4.5, §10; [`10`](./10-shopify-app.md) §4.3; [`04`](./04-api.md) §1 |
 | Requirements | SHP-010, SHP-011, AUT-002, AUT-003, AUT-007..AUT-010 |
 | Needs from the owner | — |
 
 **Build:**
 - Shopify's managed installation; no OAuth callback logic and no field for a shop domain (SHP-010).
-- Every `/app/*` request verified by Shopify's server package (HS256; `exp`, `nbf`, `aud`, `iss`, `dest`), else `401` with the code fixed in 04 §17 (SHP-011, AUT-007); the shop comes from the verified credential only (AUT-002).
+- Every `/app/*` request verified by Shopify's server package (HS256; `exp`, `nbf`, `aud`, `iss`, `dest`) with the secret of the app record that AUT-067 names, `aud` equal to the `app_client_id` of the installation of `dest` (the default record before the first install), else `401` with the code fixed in 04 §17 (SHP-011, AUT-007); the shop comes from the verified credential only (AUT-002).
 - One `Principal` per request before module code runs (AUT-003); no cookie or browser storage for embedded authentication (AUT-008).
 - The online token exchange at a staff member's first request and every 24 hours, copying the profile into `memberships` and discarding the token (AUT-009); the Shopify account owner always resolves to `owner` (AUT-010).
 - The session-token items of 21 §10 checked (staff-user claim, token in the first load's URL, online token fields, patched package versions).
 
 **Done when:**
 - Journey E1 of 42 §4.6 runs up to the token exchange on the fake admin host.
+- A session token whose `aud` is another record's client id answers `401 session_token_invalid`.
 - A request carrying shop A's token and naming shop B in path or body acts on A only.
 - The app opens in a Chrome incognito window on a development store.
 - The account owner stays `owner` after the stored role is set to `viewer`.
@@ -631,18 +659,17 @@ The work packages follow in build order.
 - An aborted streaming call writes one row with outcome `aborted` and the tokens received.
 - No prompt or answer text appears in `ai_calls` or in telemetry (redaction suite).
 
-### WP-0.26 — Local stack, fakes and fixture shops
+### WP-0.26 — Local stack, storage and clock fakes, and fixture shops
 | | |
 | --- | --- |
-| Size | L (about two days) |
-| Depends on | WP-0.19, WP-0.15 |
+| Size | M (about a day) |
+| Depends on | WP-0.19, WP-0.15, WP-0.54 |
 | Chapters | [`42`](./42-quality.md) §4.2, §4.3; [`40`](./40-infrastructure.md) §4.9; [`41`](./41-privacy-security.md) §4.7 |
-| Requirements | OPS-061, QA-012, QA-014, QA-015 |
+| Requirements | OPS-061, QA-014, QA-015 |
 | Needs from the owner | — |
 
 **Build:**
-- Docker Compose for `pnpm dev`: PostgreSQL 18 with pgvector, PgBouncer in transaction mode, Mailpit, the S3-compatible container and the fakes; no production credential (OPS-061).
-- The Shopify fake of 42 §4.3 (operations validated against the pinned schema, expiring tokens, cost bucket, bulk JSONL, Billing API, signed webhooks, App Proxy signer, fake App Bridge host page) with its fault switches; an unknown request answers `501 unmatched_request`; a check that every document in `packages/shopify/operations/` has a handler (QA-012).
+- Docker Compose for `pnpm dev`: PostgreSQL 18 with pgvector, PgBouncer in transaction mode, Mailpit, the S3-compatible container and the fakes, the Shopify fake of WP-0.54 among them; no production credential (OPS-061).
 - Storage and clock fakes.
 - `pnpm db:seed`: fixture shops A and B of 42 §4.2 and the internal shop, deterministic from a fixed seed, with collisions, tracers and the fixture time (QA-014), filling the tables that exist.
 - The fixture lint: e-mail domains, the phone list (its fictional ranges verified, 42 §10) and the denylist `packages/testing/denylist.sha256` (QA-015).
@@ -651,24 +678,26 @@ The work packages follow in build order.
 - `pnpm dev` starts on a fresh clone without any credential.
 - Two runs of `pnpm db:seed` on empty databases produce identical dumps.
 - The fixture lint fails on an address at a real domain and on a denylisted token.
-- A request to the Shopify fake without a handler fails its test with `501 unmatched_request`.
 
 ### WP-0.27 — Shopify token service
 | | |
 | --- | --- |
 | Size | L (about two days) |
-| Depends on | WP-0.21, WP-0.15, WP-0.20 |
-| Chapters | [`21`](./21-auth.md) §4.8; [`10`](./10-shopify-app.md) §4.3; [`04`](./04-api.md) §12, §17 |
+| Depends on | WP-0.21, WP-0.15, WP-0.20, WP-0.54 |
+| Chapters | [`21`](./21-auth.md) §4.8; [`10`](./10-shopify-app.md) §4.3, §5; [`04`](./04-api.md) §12, §17 |
 | Requirements | SHP-012..SHP-017, AUT-043..AUT-046 |
 | Needs from the owner | — |
 
 **Build:**
-- `shopify.getAccessToken(shopId)` with the lease of 21 §4.8; exchange (`expiring=1`) and refresh run outside any transaction; the pair is stored envelope-encrypted with both expiry times and read only inside `packages/shopify` (SHP-013, SHP-014, AUT-043, AUT-044).
-- The first verified request of a shop whose token state is not `ok` exchanges the ID token and enqueues `shop.install` in the storing transaction (SHP-012).
+- `shopify.getAccessToken(shopId, { sessionToken? })` with the lease of 21 §4.8; exchange (`expiring=1`) and refresh run outside any transaction; the pair is stored envelope-encrypted with both expiry times and read only inside `packages/shopify` (SHP-013, SHP-014, AUT-043, AUT-044).
+- The first install in the order of 10 §4.3 step 3: one short transaction through `db.asPlatform('shopify.install')` upserts the shop (with a new organization only for a new shop), its `shop_keys` row and the installation with token state `none`; the request then claims the lease, the winner exchanges the ID token outside any transaction, and one transaction stores the pair under the shop's data key, sets `ok`, releases the lease and enqueues `shop.install`; a request that loses the lease waits and uses the stored pair (SHP-012).
+- The job `shop.install` (10 §4.3 step 5, §5): one shop query fills the Shopify-derived columns of `shops` and `shops.slug`, stores granted scopes, sets status `active` and emits `shop.installed`; `shop/update` and `app/scopes_update` reuse the same function.
 - Refresh on demand below 120 seconds of validity and daily through `shopify.token.refresh`, spread by shop hash (SHP-015, AUT-045); a refresh whose result was not stored is repeated with the stored refresh token (SHP-016).
-- A rejected refresh sets `reauth_required`, holds the shop's Shopify jobs without failing them, mails the owners after 24 hours and heals at the next embedded request (SHP-017, AUT-046); states `refresh_failing` and `revoked`; an alert when a refresh token is 30 days from expiry.
+- A rejected refresh sets `reauth_required`, holds the shop's Shopify jobs without failing them, raises `shopify.token_reauth_required` (audience Shop) and heals at the next embedded request (SHP-017, AUT-046); states `refresh_failing` and `revoked`; an alert when a refresh token is 30 days from expiry.
 
 **Done when:**
+- Two concurrent first requests create one organization, one shop and run one exchange.
+- After an install on the fake, `shops` holds the fixture's currency, time zone, storefront origins and slug and status `active`, and two runs of the job emit `shop.installed` once.
 - Two concurrent callers cause exactly one refresh at the fake.
 - A crash injected between Shopify's answer and the store is followed by a successful refresh with the stored refresh token.
 - A rejected refresh holds the shop's Shopify jobs, and the next embedded request restores `ok`.
@@ -699,13 +728,14 @@ The work packages follow in build order.
 | | |
 | --- | --- |
 | Size | M (about a day) |
-| Depends on | WP-0.20, WP-0.10, WP-0.14 |
-| Chapters | [`10`](./10-shopify-app.md) §4.4, §4.5; [`04`](./04-api.md) §5; [`21`](./21-auth.md) §4.10 |
-| Requirements | SHP-018..SHP-021, SHP-027, AUT-038 |
+| Depends on | WP-0.20, WP-0.10, WP-0.14, WP-0.54 |
+| Chapters | [`10`](./10-shopify-app.md) §4.4, §4.5; [`04`](./04-api.md) §5; [`21`](./21-auth.md) §3.11, §4.10 |
+| Requirements | SHP-018..SHP-021, SHP-027, AUT-038, AUT-067 |
 | Needs from the owner | — |
 
 **Build:**
 - `POST /webhooks/shopify` on `edge`: the signature over the raw body verified in constant time before parsing, `401` without storing on failure (SHP-018, AUT-038), bucket `webhook.invalid`.
+- The secret chosen by the rule of AUT-067: the current and previous secret of the app record of the shop's installation, loaded through the intake lookup `db.asPlatform('shopify_webhook_intake')`, or the environment's default record for a shop without an installation; a delivery that verifies only with another record's secret is refused and raises `auth.app_record_mismatch` (AUT-067).
 - A delivery stored in `webhook_inbox` under `X-Shopify-Webhook-Id` with `shopify.webhook.process` enqueued in the same transaction, answered `200` within 1 second at p99 (SHP-019); a repeated id answered `200` and not processed again (SHP-020); `503` while the database is unreachable (SHP-021).
 - The verifier is chosen per source before parsing, so the mail providers' adapters plug in the same way (AUT-038; their routes arrive with MSG-045).
 - The topic dispatch of 10 §4.4 with the Phase 0 topics.
@@ -713,6 +743,7 @@ The work packages follow in build order.
 
 **Done when:**
 - A delivery with a bad signature gets `401` and leaves no row; a good one delivered three times is processed once.
+- A webhook that verifies only with another registered record's secret gets `401` and raises `auth.app_record_mismatch`.
 - With the database stopped, intake answers `503`.
 - An integration benchmark keeps the p99 answer time under 1 second at 50 deliveries per second.
 - The exemption test passes for both paths.
@@ -851,7 +882,7 @@ The work packages follow in build order.
 
 **Build:**
 - The service `admin-ops` (`ADMIN_SURFACE=ops`) on the private address behind `mon-1`, with own components and no third-party script (ADM-045).
-- The Better Auth instance of `ops.{{domain}}`: `/auth/sign-in`, `/auth/enrol/<token>`, `/auth/enrol`, `/auth/verify`, `/auth/sign-out` (04 §7); passkey with user verification plus TOTP, no e-mail link; cookie `__Host-ops_session` with the lifetimes of 21 §4.1; tables in schema `auth` (AUT-021).
+- The Better Auth instance of `ops.{{domain}}`: `/auth/sign-in`, `/auth/enrol/<token>`, `/auth/enrol`, `/auth/verify`, `/auth/sign-out` (04 §7); passkey with user verification plus TOTP, no e-mail link; cookie `__Host-ops_session` with the lifetimes of 21 §4.1; tables in schema `auth`, reached through the adapter on `app_auth` (AUT-021); the migration also adds the user foreign key of `memberships` that WP-0.09 left out.
 - `pnpm ops:operator-create <address>` (enrolment URL valid 30 minutes) and the break-glass `pnpm ops:operator-reset`, both audited (AUT-024).
 
 **Done when:**
@@ -863,7 +894,7 @@ The work packages follow in build order.
 | | |
 | --- | --- |
 | Size | M (about a day) |
-| Depends on | WP-0.29, WP-0.27 |
+| Depends on | WP-0.29, WP-0.27, WP-0.54 |
 | Chapters | [`10`](./10-shopify-app.md) §4.4, §4.12; [`21`](./21-auth.md) §4.5; [`15`](./15-trust.md) §4.10, §4.14 |
 | Requirements | SHP-026, SHP-052..SHP-054, AUT-028 |
 | Needs from the owner | — |
@@ -884,7 +915,7 @@ The work packages follow in build order.
 | | |
 | --- | --- |
 | Size | M (about a day) |
-| Depends on | WP-0.27 |
+| Depends on | WP-0.27, WP-0.54 |
 | Chapters | [`10`](./10-shopify-app.md) §4.8; [`21`](./21-auth.md) §4.8; [`40`](./40-infrastructure.md) §4.2 |
 | Requirements | SHP-005, SHP-006, SHP-036..SHP-039, SHP-045 |
 | Needs from the owner | — |
@@ -1259,6 +1290,7 @@ The work packages follow in build order.
 - A `blocked` state for jobs and imports that need a scope the shop has not granted; they resume when the scope arrives instead of failing (SHP-009).
 - `shopify_outbox` with target state and ids only, inserted in the transaction of its cause through one function; a newer target for the same shop, kind and subject replaces a pending row (SHP-040, SHP-041).
 - The job `shopify.outbox.push` with the sweep every 5 minutes, back-off of 1, 5, 15, 30, 60, 120 and 240 minutes, `dead` after 8 attempts or a permanent user error, and `shopify.outbox_dead` (SHP-043).
+- `shop.install` queues `metafield.set` (`$app.widget_enabled = false`) through the outbox.
 
 **Done when:**
 - The scope test fails when a configuration file requests a scope of a later phase.
@@ -1399,14 +1431,15 @@ The work packages follow in build order.
 | Needs from the owner | — |
 
 **Build:**
-- The App Proxy declaration and `/proxy/*` on `edge`: Shopify's signature and a `timestamp` within 300 seconds checked before any other work, else `401 proxy_signature_invalid` or `401 proxy_timestamp_stale` (SHP-047, AUT-031); bucket `proxy.bootstrap`.
+- The App Proxy declaration and `/proxy/*` on `edge`: Shopify's signature, with the secret of the app record of the signed `shop`'s installation (the rule of AUT-067), and a `timestamp` within 300 seconds checked before any other work, else `401 proxy_signature_invalid` or `401 proxy_timestamp_stale` (SHP-047, AUT-031); bucket `proxy.bootstrap`.
 - Only `logged_in_customer_id` as a positive integer is read as identity (SHP-048); no streaming, `Cache-Control: no-store`, no CORS header, links built from `path_prefix` (SHP-049, AUT-032).
 - `GET /proxy/ping` and the frame of `GET /proxy/bootstrap` answering `{ "enabled": false }` until WP-1.22 adds the grant.
 - The app-owned metafields `$app.widget_enabled` and `$app.widget_config` (built by `buildWidgetConfig`, at most 4 KB) written through the Shopify outbox in the setting's transaction.
 - The conflict between AUT-032 ("writes nothing") and 04 §3 (`last_bootstrap_at`) settled in the specification first (see the gaps).
 
 **Done when:**
-- A request with a bad signature, a stale timestamp or an uninstalled shop gets its `401` or `404` without touching the database.
+- A request with a bad signature, a stale timestamp or an uninstalled shop gets its `401` or `404` without writing to the database.
+- A proxy request signed with another record's secret answers `401 proxy_signature_invalid`.
 - A client-supplied customer id is ignored, and a non-numeric `logged_in_customer_id` means nobody is logged in.
 - Responses carry `Cache-Control: no-store` and no CORS header (contract test).
 - A setting change writes `widget_config` through the outbox, and the fake shows the metafield.
@@ -1437,8 +1470,8 @@ The work packages follow in build order.
 | --- | --- |
 | Size | L (about two days) |
 | Depends on | WP-1.05, WP-0.43 |
-| Chapters | [`17`](./17-messaging.md) §4.7, §4.8; [`02`](./02-product.md) §2; [`42`](./42-quality.md) §4.7 |
-| Requirements | MSG-018, MSG-019, MSG-020, MSG-022..MSG-025, MSG-027, MSG-028, MSG-029, PRD-023 |
+| Chapters | [`17`](./17-messaging.md) §3.6, §4.7, §4.8; [`02`](./02-product.md) §2; [`41`](./41-privacy-security.md) §4.13; [`42`](./42-quality.md) §4.7 |
+| Requirements | MSG-018, MSG-019, MSG-020, MSG-022..MSG-025, MSG-027, MSG-028, MSG-029, MSG-055, PRD-023, SEC-040 |
 | Needs from the owner | — |
 
 **Build:**
@@ -1448,12 +1481,16 @@ The work packages follow in build order.
 - The neutral greeting without a known first name (MSG-025); `brand_tokens` validated for format and contrast, never overwriting a value a person set (MSG-027).
 - The language rule of PRD-023 for shopper-facing mails.
 - `pnpm mail:render-all` in CI: every template in every design, locale and address form, light and forced dark, with lints, screenshots and text snapshots (MSG-028).
+- Every shopper template with a text part equivalent to its HTML, `lang` on the root, a heading structure, alt text on every image, a contrast of at least 4.5:1 and buttons of at least 44 × 44 px; its template tests run axe on the rendered HTML (MSG-055).
+- The marker of 41 §4.13, set from the template's `model_text` and from the message's `ai_generated`: a template that renders model text (in phase 1 `conversation_summary`) carries `X-AI-Generated: generated; reviewed=none` among the headers listed for DKIM `h=`, the meta element with that value and `data-ai-generated="true"` on each element that wraps model text; a mail without model text carries none, and no member can remove it (SEC-040).
 
 **Done when:**
 - A template without imprint lines fails with `mail_footer_incomplete`.
 - The CI render run fails on a template that references a remote font.
 - A rendered mail's text part contains every link of its HTML part (unit test over all templates).
 - Brand tokens with too little contrast fall back to the defaults.
+- axe passes on the rendered HTML of every phase 1 shopper template, and each has an equivalent text part.
+- A rendered `conversation_summary` carries `X-AI-Generated: generated; reviewed=none` among the DKIM-signed headers (`h=`), the meta element and `data-ai-generated` on each advisor reply; a `doi_confirm` carries none of them.
 
 ### WP-1.11 — The turn loop on the fake provider
 | | |
@@ -1697,18 +1734,19 @@ The work packages follow in build order.
 | Size | L (about two days) |
 | Depends on | WP-1.08, WP-1.02 |
 | Chapters | [`21`](./21-auth.md) §4.6, §4.10; [`14`](./14-customers.md) §4.2; [`04`](./04-api.md) §2 (`POST /v1/widget/session`, `GET /v1/widget/challenge`), §3 |
-| Requirements | AUT-030, AUT-033..AUT-037, AUT-059, AUT-066, CUS-053, CUS-054 |
+| Requirements | AUT-030, AUT-033..AUT-037, AUT-059, AUT-066, CUS-053 |
 | Needs from the owner | — |
 
 **Build:**
-- The grant in `GET /proxy/bootstrap` (EdDSA, purpose `PROXY_GRANT`, 120 seconds, single use) and `POST /v1/widget/session` exchanging it for the widget token, with the proof-of-work challenge and bucket `widget.session` (AUT-030).
+- The grant in `GET /proxy/bootstrap` (EdDSA, purpose `PROXY_GRANT`, 120 seconds; redeemed once when it carries `sc`) and `POST /v1/widget/session` exchanging it for the widget token, with the proof-of-work challenge and bucket `widget.session` (AUT-030).
 - `visitors`; `customers.linkVisitor` as the only writer of a link, called inside the exchange for the visitor whose key the request presents and only from a grant carrying `logged_in_customer_id` (AUT-033, CUS-053); no link from a URL, form or message, a typed address raising the level to `email_claimed` at most (AUT-034).
-- A grant naming another customer ends the link and issues a new visitor (AUT-035); `linkVisitor` refuses with `erased` through `trust.isErased` (CUS-054, limited to erasure suppressions in phase 1; see the gaps).
+- A grant naming another customer ends the link and issues a new visitor (AUT-035); `linkVisitor` calls `trust.isErased` before it links; WP-1.53 builds the tombstones it reads and names CUS-054.
 - `resolveShopperProof` re-reading the link row and failing closed (AUT-036); minimum proof levels in `packages/core/proof-levels`, else `403 proof_required` (AUT-037).
 - Storefront-origin check on the widget API with `403 origin_not_allowed` and no `Access-Control-Allow-Credentials` (AUT-059); `visitors.flagged_automated` from `packages/core/automation-agents.ts` and from repeated turn-cap hits (AUT-066).
 
 **Done when:**
-- A grant presented twice is refused the second time.
+- A grant carrying `sc` presented twice gets `409 grant_used` the second time; an anonymous grant is bounded by its 120 seconds and the bucket `widget.session`.
+- Its modules in `apps/edge` pass the dependency-cruiser rule of WP-0.15 that limits the decrypt functions (AUT-068).
 - A grant for customer X presented with a visitor linked to customer Y yields a new visitor and ends Y's link.
 - A request from another shop's storefront origin gets `403 origin_not_allowed`.
 - A capability below its proof level answers `403 proof_required`.
@@ -1919,7 +1957,7 @@ The work packages follow in build order.
 - Transactional mail only from `notify.{{domain}}` (MSG-004), on the `transactional` queue with reserved workers (MSG-040).
 - An accepted message is never re-sent or moved back (MSG-036); an unknown outcome is resolved by a same-key retry or lookup, else `uncertain` (MSG-037); the jobs `mail.message.send` and `mail.message.reconcile`.
 - The suppression check in the claiming transaction, refusing with `recipient_suppressed` (MSG-038).
-- One token bucket per provider account filled from `capacity_limits` (MSG-041); quota alerts at 70 % and the hold of marketing at 95 % (MSG-042).
+- One token bucket per provider account through `rate_limit_hit('mail.provider', '<provider>:<account>', <limit>, '1 second')`, called without the in-process counter, with `<limit>` the `mail.<provider>.sends_per_second` of `capacity_limits` read at most every 60 seconds; a refusal returns the message to `queued` with `not_before` at the next window (MSG-041); quota alerts at 70 % and the hold of marketing at 95 % (MSG-042).
 - Test mails only to members of the shop, flagged `is_test`, changing no consent, figure or reputation counter (MSG-044).
 
 **Done when:**
@@ -2119,8 +2157,8 @@ The work packages follow in build order.
 | --- | --- |
 | Size | L (about two days) |
 | Depends on | WP-1.32, WP-1.10 |
-| Chapters | [`17`](./17-messaging.md) §4.9, §4.10; [`04`](./04-api.md) §4, §5; [`21`](./21-auth.md) §4.7, §4.9 |
-| Requirements | MSG-032, MSG-034, MSG-045..MSG-049, AUT-039, AUT-040, AUT-052 |
+| Chapters | [`17`](./17-messaging.md) §4.9, §4.10; [`04`](./04-api.md) §4, §5; [`21`](./21-auth.md) §4.7, §4.9; [`15`](./15-trust.md) §3.13 |
+| Requirements | MSG-032, MSG-034, MSG-045..MSG-049, AUT-039, AUT-040, AUT-052, TRU-069 |
 | Needs from the owner | DNS of `{{link_domain}}` (O5) |
 
 **Build:**
@@ -2130,12 +2168,14 @@ The work packages follow in build order.
 - `mail_images` and `/m/<key>`: JPEG or PNG, at most 1,200 px, served 24 months after the last referencing mail (MSG-034).
 - `POST /webhooks/mail/<provider>` storing verified events in `webhook_inbox` and processing them with `mail.event.process`; `message_events` with one first stamp per kind and status moving only up (MSG-045, MSG-046).
 - Hard bounces and complaints suppress in the recording transaction, policy rejections never (MSG-047, MSG-048); a lookup for messages without a final event after 24 hours (MSG-049).
+- The link-page check of TRU-069 for the phase 1 link pages (`/c/`, `/d/`, `/d`, `link_invalid`, `shop_gone`): one page frame meeting WCAG 2.2 AA; axe in German and English and in every colour scheme a page offers, and a keyboard-only path, over every registered link page in CI; results kept per release for the widget's conformance statement (WGT-053). The pages join the check in the packages that build them: `/c/` in WP-1.52, `/d/` and `/d` in WP-1.53, `shop_gone` in WP-1.69 (TRU-069).
 
 **Done when:**
 - A token of shop A presented on shop B's host answers `link_invalid` with status 410.
 - A `GET` on a confirm link changes nothing; the `POST` does.
 - A duplicated and reordered provider webhook leaves the same status as the ordered one.
 - A complaint event suppresses the address in the same transaction; a policy rejection does not.
+- `link_invalid` passes the link-page check in both languages and every colour scheme and by keyboard alone, and a fixture page with an unlabelled button fails it.
 
 ### WP-1.43 — Processing agreement, notices and the legal centre
 | | |
@@ -2227,7 +2267,7 @@ The work packages follow in build order.
 | | |
 | --- | --- |
 | Size | M (about a day) |
-| Depends on | WP-1.12, WP-1.10, WP-1.32 |
+| Depends on | WP-1.12, WP-1.10, WP-1.32, WP-0.27 |
 | Chapters | [`19`](./19-admin-app.md) §4.7, §7.2; [`04`](./04-api.md) §18 (notification types); [`03`](./03-data-model.md) (`notifications`, `member_preferences`) |
 | Requirements | ADM-030..ADM-033, PRD-005 |
 | Needs from the owner | — |
@@ -2243,6 +2283,7 @@ The work packages follow in build order.
 - A condition raised twice creates one attention item, which disappears when the condition clears.
 - A notification mail about a data request contains no customer name or address (render test).
 - A member who switched a type off receives no mail of it; a mandatory type still arrives.
+- A shop in `reauth_required` for 24 hours sends one `staff_notice` to its owners.
 
 ### WP-1.48 — Seats, cost ratio and billing limits for operators
 | | |
@@ -2338,38 +2379,43 @@ The work packages follow in build order.
 **Build:**
 - `doi_requests` and the capture function used by the widget: a stale text is refused with `409 consent_text_stale` (TRU-007); a marketing consent stays `pending` until confirmed through the `doi_confirm` mail, and turns `pending` only after the provider accepted that mail (TRU-009, TRU-010).
 - `/c/<token>`: the confirm page with one button, confirmation by idempotent `POST`, expiry 7 days after the mail, never subscribing someone who unsubscribed, was suppressed or erased since (TRU-011, TRU-012).
-- At most 3 confirmation mails per address and shop in 7 days, 30 minutes apart; no mail for a `subscribed` address (TRU-013, TRU-014); `pending` back to `not_subscribed` one day after the last link expired (TRU-015).
+- At most 3 confirmation mails per address and shop in 7 days, 30 minutes apart; no mail for a `subscribed` address (TRU-013, TRU-014); `pending` back to `not_subscribed` one day after the last link expired (TRU-015); a request whose confirmation mail ends `uncertain` or `cancelled` turns `failed`.
 - The `doi_confirm` mail with the verbatim text, one button and the service footer, and nothing that advertises (TRU-016, MSG-026).
 - A typed address never links a visitor; a confirmed capture attaches its conversation with `kind = 'capture'` for merchant use only (CUS-055).
 
 **Done when:**
-- Journey E6 passes: `subscribed` only after the click, with one `consent_events` row.
+- Journey E6 passes: `subscribed` only after the click, with two `consent_events` rows, `pending` (source `widget_capture`, with `doi_request_id`) after the provider accepted the mail and then `subscribed` (source `confirm_link`, level `confirmed_opt_in`), and none before the acceptance.
+- A confirmation mail that ends `uncertain` or `cancelled` turns its request `failed`, so it no longer counts as an open request.
 - A mail scanner's `GET` on the confirm link leaves the consent `pending`.
 - A fourth capture within 7 days sends nothing and answers `pending`.
 - The rendered `doi_confirm` mail contains no image, product or offer (render test).
+- `/c/` passes the link-page check of WP-1.42.
 
 ### WP-1.53 — Data requests and erasure
 | | |
 | --- | --- |
 | Size | L (about two days) |
-| Depends on | WP-1.09, WP-1.42, WP-0.37 |
-| Chapters | [`15`](./15-trust.md) §4.10, §4.11; [`41`](./41-privacy-security.md) §4.10; [`04`](./04-api.md) §4, §12 |
-| Requirements | TRU-040..TRU-045, TRU-047, TRU-048, TRU-049, SEC-031 |
+| Depends on | WP-1.09, WP-1.42, WP-0.37, WP-1.22, WP-1.26 |
+| Chapters | [`15`](./15-trust.md) §4.10, §4.11; [`41`](./41-privacy-security.md) §4.10; [`04`](./04-api.md) §4, §12; [`03`](./03-data-model.md) §13 (`erasure_tombstones`), §17 (R36, R46); [`14`](./14-customers.md) §4.2 |
+| Requirements | TRU-040..TRU-045, TRU-047, TRU-048, TRU-049, SEC-031, CUS-054 |
 | Needs from the owner | O32: requests processed automatically under the agreement's standing instruction (default) |
 
 **Build:**
 - `dsr_requests` due 30 days after arrival from Shopify, `/d` and `/d/<token>` or a member (TRU-040); notices on arrival and 7 days before the deadline (`trust.request`), and an operator alert when overdue (TRU-041).
 - The job `trust.dsr.process`: `customers/redact` erases without waiting, `customers/data_request` builds the person's export (TRU-042), replacing the phase 0 "no personal data held" answer of WP-0.37.
 - `/d` and `/d/<token>` acting only for the mailed address and never on `GET` (TRU-043); requests proceed whatever plan, flags, token or shop state before purge (TRU-044).
-- `trust.erasePerson` applying every erasure-plan entry in one transaction and external deletions after commit, idempotent with `done` or `failed`, leaving an `erasure` suppression (TRU-045, TRU-047, TRU-048).
-- Mail providers asked to forget the address, each provider's forget function verified first (15 §10); a `manual` answer opens an operator task (TRU-049; the task's place is a gap).
+- `trust.erasePerson` applying every erasure-plan entry in one transaction and external deletions after commit, idempotent with `done` or `failed`, leaving an `erasure` suppression and, for every trigger except `retention`, an `erasure_tombstones` row with the Shopify customer id and the address hashes as `bytea[]` in the same transaction (TRU-045, TRU-047, TRU-048; 03 R36, R46).
+- `trust.isErased` reading tombstones and erasure suppressions; `linkVisitor` of WP-1.22 refuses an erased Shopify customer id with `{ linked: false, reason: 'erased' }` (CUS-054).
+- Mail providers asked to forget the address, each provider's forget function verified first (15 §10); a `manual` answer opens the operator task of 15 §10, the alert `trust.erasure_failing` with the request id and the provider, keeping no address (TRU-049); the `/health` action `confirm_provider_deletion` of 04 §8 is the only way to close such an alert, with a reason that cites the provider's written confirmation (audit `trust.provider_deletion.confirmed`).
 - A merchant path for every right of 41 §4.10 without support, inside its deadline (SEC-031).
 
 **Done when:**
 - Journey E5 passes: confirmation by mail, no tracer row or object left, `trust.person.erased` emitted.
 - An erasure failing at the provider fake is retried and never reported `done`.
+- After an erasure, `linkVisitor` for the erased Shopify customer id answers `{ linked: false, reason: 'erased' }` and the visitor stays unlinked; an erasure with trigger `retention` writes no tombstone.
 - A request is processed for a shop with an expired token and a frozen plan.
 - An overdue request raises the operator alert on the fixture clock.
+- `/d` and `/d/` pass the link-page check of WP-1.42.
 
 ### WP-1.54 — Hybrid retrieval and the recall gate
 | | |
@@ -2433,26 +2479,30 @@ The work packages follow in build order.
 **Done when:**
 - A shopper message sent from the panel returns a streamed answer from the provider fake, end to end through the App Proxy grant and the session.
 - A stream cut after two chunks is recovered by a reload, and the message is not sent twice.
+- A stop sent to a second `edge` instance ends the running turn within 1 second; the text is stored as partial, no further model call starts, and the next message is admitted.
+- A repeated first message yields one conversation and one model call; a turn whose lease expired is shown as failed, and its repeat makes no model call.
 - Removing a field from the protocol schema fails the protocol check.
 
 ### WP-1.57 — Rate limits and access logs
 | | |
 | --- | --- |
 | Size | M (about a day) |
-| Depends on | WP-1.22, WP-1.42 |
-| Chapters | [`21`](./21-auth.md) §4.10; [`41`](./41-privacy-security.md) §4.9; [`40`](./40-infrastructure.md) §4.10 |
-| Requirements | AUT-053, AUT-054, SEC-022 |
+| Depends on | WP-1.22, WP-1.42, WP-0.24 |
+| Chapters | [`21`](./21-auth.md) §4.10; [`41`](./41-privacy-security.md) §4.9; [`40`](./40-infrastructure.md) §3.10, §4.10, §4.15 |
+| Requirements | AUT-053, AUT-054, SEC-022, OPS-094 |
 | Needs from the owner | — |
 
 **Build:**
 - Every limit of the table in 21 §4.10 enforced with `429 rate_limited` and `Retry-After`, or `challenge_required` where listed (AUT-053), each with a test at and below its threshold.
 - Failure limits slowing one factor, address or key, never disabling an account, membership or shop (AUT-054).
 - HTTP access logs with `request_id`, `shop_id`, route id, `auth_method`, `kid`, `actor_kind`, `actor_id` and `ip_hash`, kept 90 days (SEC-022).
+- `pnpm ops:shell <host> --reason`, `pnpm ops:db-shell --role <role> --reason` and `pnpm ops:secrets-view --reason` as the only interactive access, writing `platform.shell_session`, `platform.db_session` and `platform.secrets_viewed` to `platform_audit_log`; PostgreSQL logging every connection and, through pgAudit, every statement of roles other than the run-time roles; sshd, sudo and `docker exec` logging to journald; these logs kept 12 months in VictoriaLogs (OPS-094).
 
 **Done when:**
 - Each bucket of 21 §4.10 has a passing test at its limit.
 - Repeated failures from one address slow that address only.
 - An access-log line carries every field of SEC-022, and logs older than 90 days are gone.
+- An `ops:shell` and an `ops:db-shell` session each leave a `platform_audit_log` row, and their pgAudit and sshd lines reach VictoriaLogs.
 
 ### WP-1.58 — Order ledger
 | | |
@@ -2569,7 +2619,7 @@ The work packages follow in build order.
 | Needs from the owner | — |
 
 **Build:**
-- `retention_policies` and `retention_runs`; the nightly `trust.retention.run` deleting only by class window and anchor, one step per class, counts per class recorded (TRU-052, TRU-055).
+- `retention_policies` and `retention_runs`; the nightly `trust.retention.run` deleting only by class window and anchor, one step per class, counts per class recorded (TRU-052, TRU-055); on the first night of a month it calls `mail.forgetShop` with the previous month's provider message ids (15 §4.12).
 - Window parsing: 0 disables, an empty, negative or non-numeric window falls back to the default (TRU-053); a shortened window applies 7 days after the change, with the number of records it will delete shown (TRU-054).
 - A failing step alerts and the others run (TRU-055).
 - `trust_journal`: every erasure, withdrawal, objection, suppression and purge written outside the database within 5 minutes by `trust.journal.export` to locations A and C (TRU-056).
@@ -2702,6 +2752,7 @@ The work packages follow in build order.
 - `exports` and `trust.export.build`: open documented formats, free on every plan, without pack content, platform core text or another shop's data, including the consent ledger as an evidence file per person and per shop (PRD-043..PRD-045); objects encrypted with the shop's data key before upload (SEC-009).
 - The export link after an uninstall: 7 days and 3 downloads, new links only to the stored owner addresses (AUT-041).
 - `shop.purge` 28 days after uninstall unless a newer installation exists, re-checked just before deletion; every tenant row and object, the provider tenant and domain, the data key last (TRU-059, TRU-060); whether `shop/redact` still arrives after a reinstall within 48 hours is verified (15 §10).
+- Before the shop's `outbound_messages` rows go, the purge writes their provider message ids to `platform/mail-forget/<shop_id>/<provider>.json` and calls `mail.forgetShop` on every provider that carried the shop's mail; `done` deletes the file, `manual` raises one `trust.erasure_failing` per provider (15 §4.14, TRU-060).
 - After the purge every link answers `shop_gone` with status 410 (TRU-061).
 - `packages/contracts/export/` as the export schema, written as `schema.json` and rendered as `/developers/data-export` (DOC-021).
 
@@ -2710,6 +2761,7 @@ The work packages follow in build order.
 - A reinstall on day 20 cancels the purge.
 - The export of shop A contains no row of shop B and no pack text (test over the archive).
 - The `/developers/data-export` page is generated from the schema, and CI fails when they differ.
+- `shop_gone` passes the link-page check of WP-1.42.
 
 ### WP-1.70 — Stream guard and deterministic checks
 | | |
@@ -2900,19 +2952,21 @@ The work packages follow in build order.
 | --- | --- |
 | Size | M (about a day) |
 | Depends on | WP-1.44, WP-1.73 |
-| Chapters | [`18`](./18-proof.md) §4.5; [`12`](./12-widget.md) §4.10; [`04`](./04-api.md) §2 (`POST /v1/widget/events`, "Web pixel events") |
+| Chapters | [`18`](./18-proof.md) §4.5; [`12`](./12-widget.md) §4.10; [`04`](./04-api.md) §2 (`POST /v1/widget/events`, "Web pixel events"); [`10`](./10-shopify-app.md) §4.9 |
 | Requirements | SEC-030 |
 | Needs from the owner | — |
 
 **Build:**
 - `POST /v1/widget/events` and `POST /v1/pixel/events` writing counts into `storefront_daily` with `storefront_event_receipts` against double counting.
 - The web pixel extension in `extensions/pixel`, declared with `write_pixels` and `read_customer_events`.
+- The outbox kind `pixel.ensure` (10 §4.9), queued by `shop.install`, which creates or updates the web pixel with the shop id and the ingest host.
 - No device identifier read or stored for measurement without the shop's consent signal; counts only (SEC-030).
 
 **Done when:**
 - A widget event and a pixel event for the same view are counted once.
 - Without the consent signal the widget sends no event and the pixel stores no identifier.
 - The redaction suite covers both routes.
+- After an install on the fake, the fake holds one web pixel with these settings.
 
 ### WP-1.80 — Onboarding measures, reinstall and uninstall
 | | |
@@ -3245,7 +3299,7 @@ The work packages follow in build order.
 
 **Build:**
 - The QA-matrix schedule of 42 §4.7 in CI, with `pnpm qa:widget` for the manual run on pilots' themes writing `docs/qa/widget-<version>.md`; no minor or major panel version reaching `stable` without a complete record (QA-024).
-- `a11y-report.json` per stable widget release from the checklist results (WGT-053).
+- `a11y-report.json` per stable widget release from the checklist results and the link-page results of WP-1.42 (WGT-053).
 - Conformance statements for widget and merchant app in both languages under the slugs of 31 §4.14, earlier ones kept at versioned URLs (DOC-022).
 
 **Done when:**
@@ -3371,7 +3425,7 @@ The work packages follow in build order.
 - `docs/spikes/shopify-customers.md` answers each item with the query used and the answer observed.
 - 14, 15, 16 and 18 are changed where a fact differs, in the same pull request.
 
-### WP-2.02 — Erasure tombstones
+### WP-2.02 — Erasure tombstones in sync and import
 | | |
 | --- | --- |
 | Size | M (about a day) |
@@ -3381,9 +3435,7 @@ The work packages follow in build order.
 | Needs from the owner | — |
 
 **Build:**
-- `erasure_tombstones` with the Shopify customer id and the address hashes as `bytea[]` (03 R36), written by `trust.erasePerson` in its transaction for every trigger except `retention` (03 R46).
-- `trust.isErased` reading tombstones as well as erasure suppressions, which ends the phase 1 limitation of WP-1.22 (PG5).
-- Every sync and import mapper, the capture path and Shopify's consent intake asking `trust.isErased` before they create a person; a skipped write counted in the sync run without the identifier (TRU-050).
+- Every sync and import mapper, the capture path and Shopify's consent intake asking `trust.isErased` (the tombstones of WP-1.53) before they create a person; a skipped write counted in the sync run without the identifier (TRU-050).
 - Tombstones kept until purge, and from phase 3 until 30 days after Shopify confirmed its erasure (15 §4.11).
 
 **Done when:**
@@ -3660,13 +3712,13 @@ The work packages follow in build order.
 | Size | L (about two days) |
 | Depends on | WP-2.10, WP-2.11, WP-1.10, WP-1.32 |
 | Chapters | [`17`](./17-messaging.md) §4.1, §4.5, §4.7, §4.12; [`41`](./41-privacy-security.md) §4.13, §4.15; [`15`](./15-trust.md) §4.10 (`/u/`); [`04`](./04-api.md) §4 |
-| Requirements | MSG-005, MSG-021, MSG-039, MSG-043, SEC-040 |
+| Requirements | MSG-005, MSG-021, MSG-039, MSG-043 |
 | Needs from the owner | — |
 
 **Build:**
 - The `marketing` stream of 17 §4.1 on Lettermint's broadcast route, one project per shop, leaving only from the shop's own sending domain in state `ready`; no shared marketing domain exists (MSG-005).
-- Every marketing mail with `List-Unsubscribe` (one HTTPS URL), `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, `Feedback-ID` and a visible unsubscribe link, else refused with `mail_header_missing` (MSG-021); `/u/<token>` on the link host with its page `POST` and the one-click `POST` applying `unsubscribed` at once, operable by keyboard alone and free of axe violations in both languages; prepares TRU-069.
-- The marker of 41 §4.13 on every model-drafted mail, edited or not, in the DKIM-signed header and in the HTML part (SEC-040; its phase 1 case, the transactional `conversation_summary`, is prepared in phase 1, see the gaps).
+- Every marketing mail with `List-Unsubscribe` (one HTTPS URL), `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, `Feedback-ID` and a visible unsubscribe link, else refused with `mail_header_missing` (MSG-021); `/u/<token>` on the link host with its page `POST` and the one-click `POST` applying `unsubscribed` at once, operable by keyboard alone and free of axe violations in both languages; WP-2.42 adds it to the link-page check.
+- The marker of 41 §4.13 on every model-drafted mail, edited or not (`assisted; reviewed=human`), in the DKIM-signed header and in the HTML part, on the renderer of WP-1.10, which already marks the phase 1 case `conversation_summary`.
 - `mail.deliver` refusing a marketing message whose gate check is older than 60 seconds (`gate_stale`) or whose content hash differs from the approved one (`mail_content_changed`) (MSG-039).
 - The marketing queue fair across shops: no shop sends twice in a row while another shop's message waits (MSG-043).
 
@@ -4198,20 +4250,20 @@ The work packages follow in build order.
 | Size | M (about a day) |
 | Depends on | WP-2.41, WP-1.42, WP-1.44 |
 | Chapters | [`16`](./16-outreach.md) §4.11; [`04`](./04-api.md) §4 (`/o/<token>`); [`11`](./11-advisor.md) §4.6 (`advisor.priceReduction`); [`15`](./15-trust.md) §7; [`12`](./12-widget.md) §7.4 |
-| Requirements | OUT-046, OUT-048, OUT-049, TRU-069 |
+| Requirements | OUT-046, OUT-048, OUT-049 |
 | Needs from the owner | — |
 
 **Build:**
 - The offer block printing value, code and deadline only from the `discount_codes` row, naming the code as personal with value, scope, single use and "not combinable", the deadline as a date (OUT-046, honest-offer rules 1 to 3 and 5 of 16 §4.11).
 - `/o/<token>` on the link host with a stored random token, the remaining time computed per request and rounded down to whole hours (OUT-048); its button applying the code through `/discount/<code>` with `redirect`; an expired or redeemed code applying nothing and linking to the shop.
 - A struck-through price only where `advisor.priceReduction` reports a reduction the shop made (OUT-049).
-- The link-page checks over all seven link pages (`/c/`, `/u/`, `/d/`, `/d`, `/o/`, `link_invalid`, `shop_gone`): axe in German and English and in every colour scheme a page offers, a keyboard-only path through each, and the pages listed in the widget's conformance statement (WGT-053) (TRU-069; the phase 1 pages are prepared in phase 1, see the gaps).
+- The link-page check of WP-1.42 extended to `/u/` and `/o/`: axe in German and English and in every colour scheme a page offers, a keyboard-only path through each, and both pages listed in the widget's conformance statement (WGT-053).
 
 **Done when:**
 - The rendered mail holds the deadline as a date and no remaining time; the offer page shows whole hours rounded down on the fixture clock.
 - A redeemed code's offer page applies nothing and links to the shop.
 - A product without a shop-made reduction shows no struck-through price in the render test.
-- axe reports no violation on the seven link pages in both languages and every colour scheme, each is operable by keyboard alone, and the conformance statement lists them.
+- axe reports no violation on `/u/` and `/o/` in both languages and every colour scheme, both are operable by keyboard alone, and the conformance statement lists them.
 
 ### WP-2.43 — Attribution of mails and offer codes, and play comparisons
 | | |
@@ -5182,17 +5234,17 @@ Phase 4 widens a product that is already public: further languages and markets, 
 
 ## 8. Requirement coverage
 
-The table counts, per requirement prefix, the ids each phase holds in section 3 of the chapters, and the packages that name them: for phases 0 and 1 their number (part 1 lists them), for phases 2 to 4 the packages themselves. A P1 id named in phase 2 as the later step of two (PG33) is listed under phase 2's packages.
+The table counts, per requirement prefix, the ids each phase holds in section 3 of the chapters, and the packages that name them: for phases 0 and 1 their number (part 1 lists them), for phases 2 to 4 the packages themselves.
 
 | Prefix | Chapter | P0 | P1 | P2 | P3 | P4 | Ids | Packages of phases 0 and 1 (number) | Packages of phases 2 to 4 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PRD | 02 | 0 | 33 | 6 | 5 | 1 | 45 | 18 | WP-2.25, WP-2.28, WP-3.09, WP-3.12, WP-3.13, WP-3.21, WP-4.04 |
 | SHP | 10 | 32 | 24 | 2 | 0 | 0 | 58 | 13 | WP-2.06, WP-2.15 |
-| ADV | 11 | 10 | 66 | 3 | 1 | 0 | 80 | 17 | WP-2.24, WP-3.09 |
+| ADV | 11 | 9 | 67 | 3 | 1 | 0 | 80 | 17 | WP-2.24, WP-3.09 |
 | WGT | 12 | 0 | 60 | 1 | 2 | 0 | 63 | 10 | WP-2.18, WP-3.11, WP-3.30 |
 | BRN | 13 | 1 | 52 | 1 | 16 | 0 | 70 | 9 | WP-2.34, WP-3.02, WP-3.10, WP-3.11, WP-3.12, WP-3.29, WP-3.32 |
-| CUS | 14 | 0 | 16 | 41 | 6 | 0 | 63 | 4 | WP-2.06, WP-2.09, WP-2.12, WP-2.13, WP-2.14, WP-2.17, WP-2.22, WP-2.23, WP-2.24, WP-2.27, WP-2.33, WP-3.08, WP-3.25 |
-| TRU | 15 | 0 | 57 | 10 | 2 | 0 | 69 | 11 | WP-2.02, WP-2.09, WP-2.13, WP-2.15, WP-2.21, WP-2.42, WP-3.21, WP-3.26 |
+| CUS | 14 | 0 | 16 | 41 | 6 | 0 | 63 | 5 | WP-2.06, WP-2.09, WP-2.12, WP-2.13, WP-2.14, WP-2.17, WP-2.22, WP-2.23, WP-2.24, WP-2.27, WP-2.33, WP-3.08, WP-3.25 |
+| TRU | 15 | 0 | 57 | 10 | 2 | 0 | 69 | 12 | WP-2.02, WP-2.09, WP-2.13, WP-2.15, WP-2.21, WP-3.21, WP-3.26 |
 | OUT | 16 | 0 | 0 | 53 | 11 | 4 | 68 | 0 | WP-2.21, WP-2.25, WP-2.28, WP-2.29, WP-2.31, WP-2.33, WP-2.34, WP-2.35, WP-2.36, WP-2.37, WP-2.39, WP-2.41, WP-2.42, WP-2.43, WP-3.05, WP-3.21, WP-3.22, WP-3.23, WP-3.33, WP-4.01 |
 | MSG | 17 | 0 | 32 | 21 | 1 | 1 | 55 | 6 | WP-2.07, WP-2.10, WP-2.11, WP-2.16, WP-2.19, WP-2.20, WP-3.24, WP-4.02 |
 | PRF | 18 | 0 | 26 | 15 | 5 | 0 | 46 | 5 | WP-2.04, WP-2.20, WP-2.32, WP-2.37, WP-2.43, WP-2.44, WP-3.12, WP-3.13, WP-3.14 |
@@ -5202,10 +5254,10 @@ The table counts, per requirement prefix, the ids each phase holds in section 3 
 | BIL | 22 | 0 | 36 | 4 | 8 | 0 | 48 | 5 | WP-2.25, WP-2.28, WP-2.33, WP-2.39, WP-3.01, WP-3.18 |
 | WEB | 30 | 0 | 45 | 0 | 3 | 0 | 48 | 7 | WP-3.35, WP-3.39 |
 | DOC | 31 | 5 | 41 | 0 | 1 | 0 | 47 | 15 | WP-3.30 |
-| OPS | 40 | 37 | 12 | 1 | 1 | 0 | 51 | 18 | WP-2.10, WP-3.16 |
-| SEC | 41 | 14 | 34 | 0 | 2 | 1 | 51 | 31 | WP-2.16, WP-3.33, WP-3.37, WP-4.10 |
-| QA | 42 | 28 | 27 | 0 | 1 | 0 | 56 | 27 | WP-3.30 |
-| All | | 161 | 678 | 181 | 71 | 7 | 1098 | | |
+| OPS | 40 | 37 | 12 | 1 | 1 | 0 | 51 | 19 | WP-2.10, WP-3.16 |
+| SEC | 41 | 14 | 34 | 0 | 2 | 1 | 51 | 32 | WP-3.33, WP-3.37, WP-4.10 |
+| QA | 42 | 28 | 27 | 0 | 1 | 0 | 56 | 28 | WP-3.30 |
+| All | | 160 | 679 | 181 | 71 | 7 | 1098 | | |
 
 The table and the check below come from this script, saved as `cov.sh` and run on 17 December 2026 in `docs/saas` over the chapters and both part files. It takes each id and its tag from the requirement lines of the chapters, reads every package's Requirements row and every phase 4 stub's Requirements entry, and expands ranges.
 
@@ -5247,9 +5299,9 @@ END {
 
 - Phases 2 to 4: every one of their 259 ids (181 of phase 2, 71 of phase 3, 7 of phase 4) is named in exactly one package; none is in no package.
 - No id is named twice, every named id exists in a chapter, and every entry of a Requirements row reads as an id or a range.
-- Named outside their tagged phase: ADV-073 (P0) in phase 1 and 21 P1 ids in phase 0, as part 1 records; SEC-040 and TRU-069 (P1) in phase 2, as the later step of two (PG33).
-- The chapters changed after part 1 was written. CUS-063 (P2) and BRN-070 (P3) are new and named in WP-2.27 (prepared by WP-2.17) and WP-3.29 (prepared by WP-3.10); SEC-040 moved from P2 to P1; TRU-069, MSG-055 and OPS-094 (P1) and AUT-067 and AUT-068 (P0) are new. AUT-067, AUT-068, MSG-055 and OPS-094 are therefore in no package yet; PG34 names their packages in part 1.
-- In all, the chapters hold 1,098 ids: 161 of phase 0, 678 of phase 1, 181 of phase 2, 71 of phase 3 and 7 of phase 4.
+- Named outside their tagged phase: 21 P1 ids in phase 0, as part 1 records; no id is named in a phase later than its tag.
+- The chapters changed after part 1 was written. CUS-063 (P2) and BRN-070 (P3) are new and named in WP-2.27 (prepared by WP-2.17) and WP-3.29 (prepared by WP-3.10); SEC-040 moved from P2 to P1 and ADV-073 from P0 to P1; TRU-069, MSG-055 and OPS-094 (P1) and AUT-067 and AUT-068 (P0) are new. Part 1 names them as PG33 and PG34 settle: AUT-067 in WP-0.29, AUT-068 in WP-0.15, MSG-055 and SEC-040 in WP-1.10, TRU-069 in WP-1.42 and OPS-094 in WP-1.57; ADV-073 stays in WP-1.83.
+- In all, the chapters hold 1,098 ids: 160 of phase 0, 679 of phase 1, 181 of phase 2, 71 of phase 3 and 7 of phase 4.
 
 ## 9. Risks to the schedule
 
@@ -5274,86 +5326,86 @@ Gaps found while the plan was written; each names the packages concerned and how
 
 ### Phases 0 and 1
 
-Each gap (numbered PG to keep it apart from the gates G1 to G3) is closed in its owner chapter, by the package named, before that package's code is written (section 1, rule 4). "Open" in [`03`](./03-data-model.md) §19 and [`04`](./04-api.md) §21 and §23 refers to the lists there.
+Each gap (numbered PG to keep it apart from the gates G1 to G3) is closed in its owner chapter, by the package named, before that package's code is written (section 1, rule 4). "Open" in [`03`](./03-data-model.md) §19 and [`04`](./04-api.md) §21 and §23 refers to the lists there. The column Status, checked against the chapters on 17 December 2026, names the section that now states what the gap asked for (closed), the packages that settle it without a chapter change, or the question that waits for the owner.
 
 **Contradictions between chapters**
 
-| # | Gap | Packages | How this plan handles it |
-| --- | --- | --- | --- |
-| PG1 | AUT-032 says the proxy route "writes nothing", while 04 §3 has every valid bootstrap set `last_bootstrap_at`, which the embed check of ONB-047 reads | WP-1.08, WP-1.90 | Settled in 21 and 04 before WP-1.08: either a named exception for one timestamp or the embed check reads the bootstrap from an in-memory or log source |
+| # | Gap | Packages | How this plan handles it | Status |
+| --- | --- | --- | --- | --- |
+| PG1 | AUT-032 says the proxy route "writes nothing", while 04 §3 has every valid bootstrap set `last_bootstrap_at`, which the embed check of ONB-047 reads | WP-1.08, WP-1.90 | Settled in 21 and 04 before WP-1.08: either a named exception for one timestamp or the embed check reads the bootstrap from an in-memory or log source | closed: 21 §3.5 (AUT-032 allows the one write of `last_bootstrap_at`) |
 
 **Requirements whose phase does not match what they need**
 
-| # | Gap | Packages | How this plan handles it |
-| --- | --- | --- | --- |
-| PG2 | ADV-073 is tagged P0, but measurements 4, 5 and 8 of 11 §4.17 need the guardrails and the turn loop of phase 1 | WP-0.49, WP-1.83 | WP-0.49 measures what needs no guardrails and prepares ADV-073; WP-1.83 names it and completes the ADR before any shop goes `live` |
-| PG3 | 11 §4.17 measures on "one pilot pack" in phase 0, but pilot packs are written with signed pilots (O20) | WP-0.42, WP-1.83 | The synthetic `fixture` pack stands in; WP-1.83 repeats the measurement with the first pilot pack |
-| PG4 | 11 §1 places the evaluation harness in phase 1, while 03 tags the evaluation tables P0 and ADV-073 needs measurements in phase 0 | WP-0.41, WP-1.78 | A minimal harness and measurement driver in phase 0; CI integration in phase 1 |
-| PG5 | CUS-054 (P1) checks `trust.isErased` by Shopify customer id, but `erasure_tombstones` is tagged P2 in 03 | WP-1.22 | Phase 1 checks erasure suppressions by `email_hash` only; 03 and 15 decide whether `erasure_tombstones` moves to P1 |
-| PG6 | SEC-028 (P1) requires a "profile check", whose subject, customer profiles, arrives in phase 2 (CUS-045) | WP-0.06 | The pack check is built in phase 0; the profile check is built with the profiles in phase 2 and named in part 2 of this plan |
-| PG7 | PRD-035 to PRD-037 (P1) govern `pooled_contributions`, while 04 §12 writes pooled month rows only from P2 | WP-1.86 | The table, the opt-in and the switch are built in phase 1 with `proof.pooling` off; rows are written from phase 2 |
-| PG8 | The compliance topics must be answered from phase 0 (SHP-026), but data requests (`dsr_requests`, TRU-040) arrive in phase 1 | WP-0.37, WP-1.53 | Phase 0 answers and audits "no personal data held", true while no module stores customer data |
+| # | Gap | Packages | How this plan handles it | Status |
+| --- | --- | --- | --- | --- |
+| PG2 | ADV-073 is tagged P0, but measurements 4, 5 and 8 of 11 §4.17 need the guardrails and the turn loop of phase 1 | WP-0.49, WP-1.83 | Settled: WP-0.49 prepares ADV-073 with the measurements that need no guardrails; WP-1.83 builds it and completes the ADR before any shop goes `live` | closed: 11 §3.11 (ADV-073 tagged P1) |
+| PG3 | 11 §4.17 measures on "one pilot pack" in phase 0, but pilot packs are written with signed pilots (O20) | WP-0.42, WP-1.83 | The synthetic `fixture` pack stands in; WP-1.83 repeats the measurement with the first pilot pack | settled in the plan: WP-0.42, WP-1.83 |
+| PG4 | 11 §1 places the evaluation harness in phase 1, while 03 tags the evaluation tables P0 and ADV-073 needs measurements in phase 0 | WP-0.41, WP-1.78 | A minimal harness and measurement driver in phase 0; CI integration in phase 1 | settled in the plan: WP-0.41, WP-1.78 |
+| PG5 | CUS-054 (P1) checks `trust.isErased` by Shopify customer id, but `erasure_tombstones` is tagged P2 in 03 | WP-1.22, WP-1.53, WP-2.02 | Settled: 03 and 15 moved `erasure_tombstones` to P1. WP-1.53 builds the table, writes it in `trust.erasePerson` and names CUS-054, whose check `linkVisitor` of WP-1.22 calls; WP-2.02 makes every sync and import ask `trust.isErased` (TRU-050) | closed: 03 §13, §16; 15 §1, §4.11 |
+| PG6 | SEC-028 (P1) requires a "profile check", whose subject, customer profiles, arrives in phase 2 (CUS-045) | WP-0.06 | The pack check is built in phase 0; the profile check is built with the profiles in phase 2 and named in part 2 of this plan | settled in the plan: WP-0.06, WP-2.23 (part 2) |
+| PG7 | PRD-035 to PRD-037 (P1) govern `pooled_contributions`, while 04 §12 writes pooled month rows only from P2 | WP-1.86 | The table, the opt-in and the switch are built in phase 1 with `proof.pooling` off; rows are written from phase 2 | closed: 18 §4.10; 03 §11 |
+| PG8 | The compliance topics must be answered from phase 0 (SHP-026), but data requests (`dsr_requests`, TRU-040) arrive in phase 1 | WP-0.37, WP-1.53 | Phase 0 answers and audits "no personal data held", true while no module stores customer data | settled in the plan: WP-0.37, WP-1.53 |
 
 **Missing definitions**
 
-| # | Gap | Packages | How this plan handles it |
-| --- | --- | --- | --- |
-| PG9 | 40 places `mon-1` (VPN gateway and telemetry) only in project `prod`, while staging is a separate Hetzner project with its own network; how operators reach staging's private network and where its telemetry goes is not stated | WP-0.11, WP-0.24 | WP-0.11 settles it in 40 first (for example a WireGuard peer on the staging node and telemetry over verified TLS); `mon-1` is built in phase 0 with staging |
-| PG10 | The operator task for a manual erasure at a mail provider (TRU-049) has no table and no screen (04 §23, open) | WP-1.53 | Defined in 15 and 03 before WP-1.53, for example as an alert with a runbook |
-| PG11 | The Health checks „Widget sichtbar“ and „Kundenimport“ have no alert code, so a failing check writes no notification (04 §23, open) | WP-1.47 | One code per check, owned by the check's module, as 19 §10's default says |
-| PG12 | Seven runbooks named in 04 §18.4 lack their first steps (OPS-093) | WP-0.53 | Their owner chapters supply the steps before WP-0.53 closes |
-| PG13 | Columns of `organizations`, `shop_settings`, `shop_settings_history`, `feature_flags`, `shop_feature_flags` and `outbox_events` are not defined (03 §19, K14) | WP-0.09, WP-0.14, WP-0.20 | Defined in 03 by the package that creates each table |
-| PG14 | Where the purge order is stored (03 §19, K4; `shops.purge_due_at` in 04) | WP-0.37, WP-1.69 | 03 adopts the column of 04 |
-| PG15 | How a mail-provider event finds its shop at intake, and where events of `platform_messages` go (03 §19, K8) | WP-1.42 | Defined in 17 before WP-1.42 |
-| PG16 | Mail-provider payloads in `webhook_inbox` hold addresses that `trust.erasePerson` cannot find (K9); support requests are not reached by an erasure and `redactSupportText` leaves names (K11) | WP-1.42, WP-1.53, WP-1.49 | 15 extends the erasure plan or shortens the inbox window for mail payloads; O43 (g) covers support requests |
-| PG17 | Step keys of the wizards (03 §19, K13) | WP-1.59 | Defined in 20 before WP-1.59 |
-| PG18 | Value sets of `infra_inventory.environment` (K16), `security_incidents.source` (K17), `notifications.subject_ref` (K18), `site_requests` options (K19, O43 h) and the shape of `subscriptions.terms` (K20) | WP-1.26, WP-1.62, WP-1.47, WP-1.51, WP-1.13 | Each package defines its values in 03 first |
-| PG19 | The search statement of 11 §4.7 has no market filter although ADV-050 and BRN-009 need one, and bounds prices by the primary market (03 §19) | WP-1.54 | 11 §4.7 is corrected before WP-1.54 |
-| PG20 | `messages.source_document_ids` (ADV-077) point to Brain item rows that BRN-049 deletes after 90 days, while conversations live 180 days (03 §19) | WP-1.20, WP-1.55 | 11 and 13 decide whether provenance keeps ids only or the rows stay |
-| PG21 | Cart-card lines carry no `recommendation_id`, and widget event payloads are undefined (03 §19) | WP-1.44, WP-1.79 | Defined in 12 and 18 before WP-1.44 |
-| PG22 | `cost.ai_eur` sums non-test calls but lists the area `tests` (rehearsal and Try-it are `is_test`) (03 §19) | WP-1.86 | 18 fixes the definition before WP-1.86 |
-| PG23 | Whether rehearsal transcripts of the run that opened the gate must stay, and whether a replayed rehearsal conversation replaces its row (03 §19; O43 c) | WP-1.84 | Default O43 (c); the replay rule is fixed in 13 first |
-| PG24 | No route serves a proven visitor's earlier conversations (04 §23, open) | — | No phase 1 requirement needs it; left to part 2 |
-| PG25 | Screens of 19 §7.2 and §7.4 without own requirement ids (Health, the settings and trust pages) have no package of their own | WP-1.47, WP-1.74, WP-1.43, WP-1.53, WP-1.63, WP-1.69, WP-1.19 | Each is built in the package of its module, as listed in those packages |
-| PG26 | 42 §4.17 defines gates G1 to G3 only; phase 4 has no exit gate | Section 2 | Left to part 2 of this plan and 42 |
+| # | Gap | Packages | How this plan handles it | Status |
+| --- | --- | --- | --- | --- |
+| PG9 | 40 places `mon-1` (VPN gateway and telemetry) only in project `prod`, while staging is a separate Hetzner project with its own network; how operators reach staging's private network and where its telemetry goes is not stated | WP-0.11, WP-0.24 | WP-0.11 settles it in 40 first (for example a WireGuard peer on the staging node and telemetry over verified TLS); `mon-1` is built in phase 0 with staging | closed: 40 §4.2 |
+| PG10 | The operator task for a manual erasure at a mail provider (TRU-049) has no table and no screen (04 §23, open) | WP-1.53 | Defined in 15 and 03 before WP-1.53, for example as an alert with a runbook | closed: 15 §10 (default of O44 b); 19 §7.5 |
+| PG11 | The Health checks „Widget sichtbar“ and „Kundenimport“ have no alert code, so a failing check writes no notification (04 §23, open) | WP-1.47 | One code per check, owned by the check's module, as 19 §10's default says | closed: 04 §18.2 (`widget.not_visible`, `customers.import_failed`) |
+| PG12 | Seven runbooks named in 04 §18.4 lack their first steps (OPS-093) | WP-0.53 | Their owner chapters supply the steps before WP-0.53 closes | closed: section 8 of 10, 17, 19, 20 and 22; 40 §4.14; 04 §18.4 |
+| PG13 | Columns of `organizations`, `shop_settings`, `shop_settings_history`, `feature_flags`, `shop_feature_flags` and `outbox_events` are not defined (03 §19, K14) | WP-0.09, WP-0.14, WP-0.20 | Defined in 03 by the package that creates each table | closed: 03 §3, §4, §6 (N3, N14, N15, N18) |
+| PG14 | Where the purge order is stored (03 §19, K4; `shops.purge_due_at` in 04) | WP-0.37, WP-1.69 | 03 adopts the column of 04 | closed: 03 §3 (`shops.purge_due_at`, N6); 15 §4.14 |
+| PG15 | How a mail-provider event finds its shop at intake, and where events of `platform_messages` go (03 §19, K8) | WP-1.42 | Defined in 17 before WP-1.42 | closed: 17 §4.10 |
+| PG16 | Mail-provider payloads in `webhook_inbox` hold addresses that `trust.erasePerson` cannot find (K9); support requests are not reached by an erasure and `redactSupportText` leaves names (K11) | WP-1.42, WP-1.53, WP-1.49 | 15 extends the erasure plan or shortens the inbox window for mail payloads; O43 (g) covers support requests | closed: 17 §4.10, §5 (mail payloads); support requests: owner question O43 (g), built on its default |
+| PG17 | Step keys of the wizards (03 §19, K13) | WP-1.59 | Defined in 20 before WP-1.59 | closed: 20 §5; 03 §18 (N22) |
+| PG18 | Value sets of `infra_inventory.environment` (K16), `security_incidents.source` (K17), `notifications.subject_ref` (K18), `site_requests` options (K19, O43 h) and the shape of `subscriptions.terms` (K20) | WP-1.26, WP-1.62, WP-1.47, WP-1.51, WP-1.13 | Each package defines its values in 03 first | closed: 40 §5, 41 §5, 19 §5, 30 §5, 22 §5; 03 checks |
+| PG19 | The search statement of 11 §4.7 has no market filter although ADV-050 and BRN-009 need one, and bounds prices by the primary market (03 §19) | WP-1.54 | 11 §4.7 is corrected before WP-1.54 | closed: 11 §4.7 |
+| PG20 | `messages.source_document_ids` (ADV-077) point to Brain item rows that BRN-049 deletes after 90 days, while conversations live 180 days (03 §19) | WP-1.20, WP-1.55 | 11 and 13 decide whether provenance keeps ids only or the rows stay | closed: 11 §5; 13 §5 |
+| PG21 | Cart-card lines carry no `recommendation_id`, and widget event payloads are undefined (03 §19) | WP-1.44, WP-1.79 | Defined in 12 and 18 before WP-1.44 | closed: 12 §4.7, §4.10; 04 §2 |
+| PG22 | `cost.ai_eur` sums non-test calls but lists the area `tests` (rehearsal and Try-it are `is_test`) (03 §19) | WP-1.86 | 18 fixes the definition before WP-1.86 | closed: 18 §4.13 |
+| PG23 | Whether rehearsal transcripts of the run that opened the gate must stay, and whether a replayed rehearsal conversation replaces its row (03 §19; O43 c) | WP-1.84 | Default O43 (c); the replay rule is fixed in 13 first | closed: 13 §4.9, §5 (replay); transcripts: owner question O43 (c), built on its default |
+| PG24 | No route serves a proven visitor's earlier conversations (04 §23, open) | — | No phase 1 requirement needs it; left to part 2 | closed: 21 §4.6, §10; 04 §2, §23 (O44 a); see part 2 |
+| PG25 | Screens of 19 §7.2 and §7.4 without own requirement ids (Health, the settings and trust pages) have no package of their own | WP-1.47, WP-1.74, WP-1.43, WP-1.53, WP-1.63, WP-1.69, WP-1.19 | Each is built in the package of its module, as listed in those packages | settled in the plan: WP-1.47, WP-1.74, WP-1.43, WP-1.53, WP-1.63, WP-1.69, WP-1.19 |
+| PG26 | 42 §4.17 defines gates G1 to G3 only; phase 4 has no exit gate | Section 2 | Left to part 2 of this plan and 42 | closed: 42 §4.17 (phase 4 rule); see part 2 |
 
 ### Phases 2 to 4
 
-Numbering continues from part 1 (PG27 on), and each gap is closed the same way: in its owner chapter, by the package named, before that package's code is written (section 1, rule 4). The first table settles the three gaps part 1 left to this part.
+Numbering continues from part 1 (PG27 on), and each gap is closed the same way: in its owner chapter, by the package named, before that package's code is written (section 1, rule 4). The first table settles the three gaps part 1 left to this part. The column Status is filled as in part 1, checked against the chapters on 17 December 2026; "decided, being applied" marks a decision whose chapter text is not yet in place.
 
 **Gaps of part 1 settled here**
 
-| # | Gap | Packages | How this plan handles it |
-| --- | --- | --- | --- |
-| PG6 | SEC-028 (P1) requires a profile check whose subject, customer profiles, arrives in phase 2 | WP-2.23 | Built with the profiles (CUS-045); WP-2.23 completes SEC-028, whose pack check WP-0.06 built |
-| PG24 | No route serves a proven visitor's earlier conversations ([`04`](./04-api.md) §23, open) | WP-3.27 | Not built. O44 (a) decided that a signed-in shopper sees only the open conversation. The level-2 row of [`21`](./21-auth.md) §4.6 ("own earlier conversations"), 21's open point 5, L11 of [`41`](./41-privacy-security.md) §10 (default "yes") and the "advice history" of the customer-account extension in [`10`](./10-shopify-app.md) §4.10 are aligned with O44 (a) before WP-3.27; a list of earlier conversations needs a new owner decision, a requirement and a route in 04 |
-| PG26 | [`42`](./42-quality.md) §4.17 defines gates G1 to G3 only; phase 4 has no exit gate | Section 7 | No common gate: each phase 4 package closes on its own under the G3 column for its area, plus its own line in 41 §4.19 where it processes personal data in a new way (section 7, exit rule); 42 §4.17 records the rule before the first phase 4 package |
+| # | Gap | Packages | How this plan handles it | Status |
+| --- | --- | --- | --- | --- |
+| PG6 | SEC-028 (P1) requires a profile check whose subject, customer profiles, arrives in phase 2 | WP-2.23 | Built with the profiles (CUS-045); WP-2.23 completes SEC-028, whose pack check WP-0.06 built | settled in the plan: WP-0.06, WP-2.23 |
+| PG24 | No route serves a proven visitor's earlier conversations ([`04`](./04-api.md) §23, open) | WP-3.27 | Not built. O44 (a) decided that a signed-in shopper sees only the open conversation. The level-2 row of [`21`](./21-auth.md) §4.6 ("own earlier conversations"), 21's open point 5, L11 of [`41`](./41-privacy-security.md) §10 (default "yes") and the "advice history" of the customer-account extension in [`10`](./10-shopify-app.md) §4.10 are aligned with O44 (a) before WP-3.27; a list of earlier conversations needs a new owner decision, a requirement and a route in 04 | closed: 21 §4.6, §10; 41 §10 (L11); 10 §4.10; 04 §2, §23 (O44 a) |
+| PG26 | [`42`](./42-quality.md) §4.17 defines gates G1 to G3 only; phase 4 has no exit gate | Section 7 | No common gate: each phase 4 package closes on its own under the G3 column for its area, plus its own line in 41 §4.19 where it processes personal data in a new way (section 7, exit rule); 42 §4.17 records the rule before the first phase 4 package | closed: 42 §4.17 |
 
 **Contradictions between chapters**
 
-| # | Gap | Packages | How this plan handles it |
-| --- | --- | --- | --- |
-| PG27 | [`02`](./02-product.md) §7 puts the Shopify side of erasure in phase 2, and [`10`](./10-shopify-app.md) §1 lists outbox kinds for tags and erasure in phase 2, while TRU-051 and 10 §4.2 and §4.9 put erasure at Shopify and its scope `write_customer_data_erasure` in phase 3; 10 §4.9 also tags `customer.tags` P2, against CUS-060 (P3) and 02 §7 (tags written to Shopify in phase 3) | WP-2.06, WP-3.26, WP-3.25 | The plan follows the requirement tags: the erasure scope, erasure at Shopify and tag writing are phase 3. 02 §7 and 10 §1 and §4.9 are aligned before WP-3.26 |
-| PG28 | `platform.dedicated_database` is an Enterprise entitlement tagged P3 ([`04`](./04-api.md) §16, [`22`](./22-billing.md)), while [`40`](./40-infrastructure.md) §1 places the dedicated database in phase 4, and no table or file maps a shop to its connection ([`03`](./03-data-model.md) §19, K5) | WP-4.11 | Built in phase 4 with size L. 04 §16 and 22 move the key to P4 (or 40 moves the database to phase 3), and 03 names the mapping before WP-4.11 |
-| PG29 | 04 §12 tags the hourly job `trust.doi.expire` P2, while TRU-015 (P1) needs it to return an expired `pending` consent to `not_subscribed` | WP-1.52 | WP-1.52 builds the job with TRU-015; 04 §12 retags it P1 first |
+| # | Gap | Packages | How this plan handles it | Status |
+| --- | --- | --- | --- | --- |
+| PG27 | [`02`](./02-product.md) §7 puts the Shopify side of erasure in phase 2, and [`10`](./10-shopify-app.md) §1 lists outbox kinds for tags and erasure in phase 2, while TRU-051 and 10 §4.2 and §4.9 put erasure at Shopify and its scope `write_customer_data_erasure` in phase 3; 10 §4.9 also tags `customer.tags` P2, against CUS-060 (P3) and 02 §7 (tags written to Shopify in phase 3) | WP-2.06, WP-3.26, WP-3.25 | The plan follows the requirement tags: the erasure scope, erasure at Shopify and tag writing are phase 3. 02 §7 and 10 §1 and §4.9 are aligned before WP-3.26 | closed: 02 §7; 10 §1, §4.2, §4.9 |
+| PG28 | `platform.dedicated_database` is an Enterprise entitlement tagged P3 ([`04`](./04-api.md) §16, [`22`](./22-billing.md)), while [`40`](./40-infrastructure.md) §1 places the dedicated database in phase 4, and no table or file maps a shop to its connection ([`03`](./03-data-model.md) §19, K5) | WP-4.11 | Built in phase 4 with size L. 04 §16 and 22 move the key to P4 (or 40 moves the database to phase 3), and 03 names the mapping before WP-4.11 | decided, being applied: P4 (22 §4.2 has it; 04 §16 and 03 §19 K5 not yet) |
+| PG29 | 04 §12 tags the hourly job `trust.doi.expire` P2, while TRU-015 (P1) needs it to return an expired `pending` consent to `not_subscribed` | WP-1.52 | WP-1.52 builds the job with TRU-015; 04 §12 retags it P1 first | decided, being applied: P1 (04 §12.3 not yet) |
 
 **Requirements whose phase does not match what they need**
 
-| # | Gap | Packages | How this plan handles it |
-| --- | --- | --- | --- |
-| PG30 | G2 requires journey E8 "Plan change, top-up" ([`42`](./42-quality.md) §4.6, §4.17), but top-ups are phase 3 (BIL-026 to BIL-029) | WP-2.45, WP-3.18 | G2 runs E8's plan change; its top-up step is added in WP-3.18 and counts for G3. 42 §4.17 says so in the G2 column |
-| PG31 | 42 §1 puts the Desk and send journeys, mutation testing and gate G2 in phase 2, but no QA requirement is tagged P2 (section 8) | WP-2.45, WP-2.47 | Built without an id in WP-2.45 and checked by WP-2.47; 42 may add ids, which then go into those packages |
-| PG32 | Requirements with a clause for a later phase: BIL-044 (P2) covers guided-selling flows "from P3"; QA-026 and QA-050 (P1, WP-1.95) include load profile M of phase 3 | WP-2.25, WP-3.11, WP-3.36 | Each id stays in the package of its tag; the later clause is built, without naming the id again, in WP-3.11 and WP-3.36 |
-| PG33 | Changed after part 1 was written: SEC-040 is now P1 (its phase 1 case is the transactional `conversation_summary`), and TRU-069 (P1) is new; both also need phase 2 surfaces, model-drafted mails and the link pages `/u/` and `/o/` | WP-1.32, WP-1.42, WP-1.52, WP-1.53, WP-1.69, WP-2.16, WP-2.42 | Two-step requirements, named in their later step: SEC-040 in WP-2.16, TRU-069 in WP-2.42. Part 1 adds "prepares SEC-040" to WP-1.32 (the marker of `conversation_summary`) and "prepares TRU-069" to WP-1.42, WP-1.52, WP-1.53 and WP-1.69 (the phase 1 link pages) |
-| PG34 | Four ids added after part 1 was written are in no package (section 8): AUT-067 and AUT-068 (P0), MSG-055 and OPS-094 (P1) | WP-0.15, WP-0.29, WP-1.10, WP-1.57 | Part 1 names AUT-067 in WP-0.29, with the session-token check of WP-0.21 and the App Proxy check of WP-1.08 following the same rule; AUT-068 in WP-0.15; MSG-055 in WP-1.10 next to MSG-028; OPS-094 in WP-1.57, on the host baseline of WP-0.17 and the telemetry of WP-0.24. WP-3.06 holds the design `editorial` to the checks of MSG-055 |
+| # | Gap | Packages | How this plan handles it | Status |
+| --- | --- | --- | --- | --- |
+| PG30 | G2 requires journey E8 "Plan change, top-up" ([`42`](./42-quality.md) §4.6, §4.17), but top-ups are phase 3 (BIL-026 to BIL-029) | WP-2.45, WP-3.18 | G2 runs E8's plan change; its top-up step is added in WP-3.18 and counts for G3. 42 §4.17 says so in the G2 column | closed: 42 §4.17 |
+| PG31 | 42 §1 puts the Desk and send journeys, mutation testing and gate G2 in phase 2, but no QA requirement is tagged P2 (section 8) | WP-2.45, WP-2.47 | Built without an id in WP-2.45 and checked by WP-2.47; 42 may add ids, which then go into those packages | settled in the plan: WP-2.45, WP-2.47 |
+| PG32 | Requirements with a clause for a later phase: BIL-044 (P2) covers guided-selling flows "from P3"; QA-026 and QA-050 (P1, WP-1.95) include load profile M of phase 3 | WP-2.25, WP-3.11, WP-3.36 | Each id stays in the package of its tag; the later clause is built, without naming the id again, in WP-3.11 and WP-3.36 | settled in the plan: WP-2.25, WP-3.11, WP-3.36 |
+| PG33 | Changed after part 1 was written: SEC-040 is now P1 (its phase 1 case is the transactional `conversation_summary`), and TRU-069 (P1) is new; both also need phase 2 surfaces, model-drafted mails and the link pages `/u/` and `/o/` | WP-1.10, WP-1.42, WP-1.52, WP-1.53, WP-1.69, WP-1.96, WP-2.16, WP-2.42 | Settled: each id is named in phase 1, the phase of its tag. SEC-040 in WP-1.10, whose renderer marks `conversation_summary`; WP-2.16 marks model-drafted marketing mails on that renderer without naming the id. TRU-069 in WP-1.42, which builds the link-page check for `/c/`, `/d/`, `/d`, `link_invalid` and `shop_gone`; WP-1.52, WP-1.53 and WP-1.69 pass it with the pages they build, WP-1.96 puts the results into the conformance statement, and WP-2.42 adds `/u/` and `/o/` without naming the id (the rule of PG32) | settled in the plan: WP-1.10, WP-1.42, WP-2.16, WP-2.42 |
+| PG34 | Four ids added after part 1 was written are in no package (section 8): AUT-067 and AUT-068 (P0), MSG-055 and OPS-094 (P1) | WP-0.15, WP-0.21, WP-0.29, WP-1.08, WP-1.10, WP-1.22, WP-1.57 | Settled: AUT-067 in WP-0.29, with the session-token check of WP-0.21 and the App Proxy check of WP-1.08 under the same rule; AUT-068 in WP-0.15 (the dependency-cruiser rule), which the modules of WP-1.22 pass; MSG-055 in WP-1.10 next to MSG-028; OPS-094 in WP-1.57, on the host baseline of WP-0.17 and the telemetry of WP-0.24, on which it now depends. WP-3.06 holds the design `editorial` to the checks of MSG-055 | settled in the plan: WP-0.15, WP-0.29, WP-1.10, WP-1.57 |
 
 **Missing definitions**
 
-| # | Gap | Packages | How this plan handles it |
-| --- | --- | --- | --- |
-| PG35 | The mutation score of 80 % for G2 and G3 names neither scope nor tool; StrykerJS's licence is still to be verified (42 §10) | WP-2.45 | WP-2.45 applies it to the `packages/core` modules of trust, outreach, proof and billing, with StrykerJS once its licence is checked; 42 §4.17 states the scope first |
-| PG36 | G2 adds "writer sets", but `eval_sets.kind` allows only `dialogue`, `retrieval` and `injection` (03; [`11`](./11-advisor.md) §4.14) | WP-2.33, WP-2.45 | 11 §4.14 and 03 add the kind `writer` and its assertions before WP-2.33 |
-| PG37 | Letters take the address from the latest completed order ([`17`](./17-messaging.md) §4.13), but the mirror never stores a street, postal code or city (CUS-003) and the level 2 address field keeps only the country code (O34 a) | WP-4.03 | Blocked until the owner decides where a postal address may come from, and 14 and 41 allow it; the letter vendor stays open (17 §10) |
-| PG38 | SEC-042 (P4) marks generated images, but no chapter specifies a feature that generates images | WP-4.10 | Built only together with such a feature; the default of L18 (images always labelled) stands |
-| PG39 | Capabilities that chapters place in phases 2 and 3 without a requirement id of their own: the widget's consent card, the phase 2 export sets, the phase 2 site and help pages, the plays `consumable_due`, `high_value_quiet` and `back_in_stock` (beyond the generic play requirements), extra shops with the shop switcher, `catalog.translations`, the `editorial` design, the customer-account extension with proof level 3 and `get_order_status`, evidence from the merchant's e-mail tool, further countries with soft opt-in, outgoing webhooks, Flow triggers, size M, the phase 3 help centre and developer guides | WP-2.18, WP-2.46, WP-2.38, WP-3.04, WP-3.19, WP-3.02, WP-3.06, WP-3.27, WP-3.26, WP-3.09, WP-3.31, WP-3.34, WP-3.36, WP-3.38 | Built in these packages and checked by their "Done when"; an id the owner chapter adds later moves into the same package (section 1, rule 9) |
-| PG40 | Open points of [`03`](./03-data-model.md) §19 that phase 3 packages meet: the variants a customer asked about while unavailable, which `back_in_stock` needs and only `messages.tool_result` holds; where `proof.change.measure` stores a before-and-after result without a suggestion; the language of improvement-suggestion texts; the columns of `webhook_endpoints` and `webhook_deliveries` beyond 04 §10 (K14) | WP-3.04, WP-3.12, WP-3.31 | Defined in 16 and 11, in 18, and in 03 with 04 §10, before the package that needs each |
+| # | Gap | Packages | How this plan handles it | Status |
+| --- | --- | --- | --- | --- |
+| PG35 | The mutation score of 80 % for G2 and G3 names neither scope nor tool; StrykerJS's licence is still to be verified (42 §10) | WP-2.45 | WP-2.45 applies it to the `packages/core` modules of trust, outreach, proof and billing, with StrykerJS once its licence is checked; 42 §4.17 states the scope first | closed: 42 §4.17 |
+| PG36 | G2 adds "writer sets", but `eval_sets.kind` allows only `dialogue`, `retrieval` and `injection` (03; [`11`](./11-advisor.md) §4.14) | WP-2.33, WP-2.45 | 11 §4.14 and 03 add the kind `writer` and its assertions before WP-2.33 | decided, being applied: `writer` (11 §4.14 has it; 03 `eval_sets.kind` not yet) |
+| PG37 | Letters take the address from the latest completed order ([`17`](./17-messaging.md) §4.13), but the mirror never stores a street, postal code or city (CUS-003) and the level 2 address field keeps only the country code (O34 a) | WP-4.03 | Blocked until the owner decides where a postal address may come from, and 14 and 41 allow it; the letter vendor stays open (17 §10) | owner question: where a postal address may come from; letters blocked until decided |
+| PG38 | SEC-042 (P4) marks generated images, but no chapter specifies a feature that generates images | WP-4.10 | Built only together with such a feature; the default of L18 (images always labelled) stands | closed: 41 §4.13 |
+| PG39 | Capabilities that chapters place in phases 2 and 3 without a requirement id of their own: the widget's consent card, the phase 2 export sets, the phase 2 site and help pages, the plays `consumable_due`, `high_value_quiet` and `back_in_stock` (beyond the generic play requirements), extra shops with the shop switcher, `catalog.translations`, the `editorial` design, the customer-account extension with proof level 3 and `get_order_status`, evidence from the merchant's e-mail tool, further countries with soft opt-in, outgoing webhooks, Flow triggers, size M, the phase 3 help centre and developer guides | WP-2.18, WP-2.46, WP-2.38, WP-3.04, WP-3.19, WP-3.02, WP-3.06, WP-3.27, WP-3.26, WP-3.09, WP-3.31, WP-3.34, WP-3.36, WP-3.38 | Built in these packages and checked by their "Done when"; an id the owner chapter adds later moves into the same package (section 1, rule 9) | settled in the plan: the packages listed |
+| PG40 | Open points of [`03`](./03-data-model.md) §19 that phase 3 packages meet: the variants a customer asked about while unavailable, which `back_in_stock` needs and only `messages.tool_result` holds; where `proof.change.measure` stores a before-and-after result without a suggestion; the language of improvement-suggestion texts; the columns of `webhook_endpoints` and `webhook_deliveries` beyond 04 §10 (K14) | WP-3.04, WP-3.12, WP-3.31 | Defined in 16 and 11, in 18, and in 03 with 04 §10, before the package that needs each | closed: 16 §4.2 with 11 §6; 18 §4.9, §4.16; 03 §6 (N19) |

@@ -394,7 +394,7 @@ Advisor, Brain and Customers are the entry product; Desk, Campaigns and Proof ar
 | | Monthly report with pay-back | – | ● | + recommended decisions | ● |
 | | Pooled contributions and benchmarks | per-shop figures | pooled, once cleared | benchmarks | + rule library across shops |
 | Trust | Consent ledger, double opt-in, suppression | capture form | + write-back to Shopify, evidence import | ● | ● |
-| | Erasure, data requests, retention, offboarding | what the shop holds | + mirror, tombstones, Shopify side | ● | ● |
+| | Erasure, data requests, retention, offboarding | what the shop holds, tombstones | + mirror | + Shopify side | ● |
 | | Export | P1 set | P2 set | + public API | ● |
 | | Legal centre, attestations, audit log, AI disclosure | ● | ● | ● | ● |
 | Platform | Onboarding | with us | with us | self-service | ● |
