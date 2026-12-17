@@ -406,7 +406,7 @@ The offer button leads to the offer page `/o/<token>`, a stored random token (ch
 
 ### 4.12 Campaigns
 
-A campaign is an audience, a brief of at most 4,000 characters, an optional offer, a control share and a schedule. States: `draft` → `running` ⇄ `paused` → `ended`. Default: the audience is fixed at the start, because recurring audiences are plays. Bulk newsletters are not built (B13).
+A campaign is an audience, a brief of at most 4,000 characters, an optional offer, a control share and a schedule. States: `draft` → `running` ⇄ `paused` → `ended`, and `ended` → `running` once through `resume` after an end at `ends_at` (section 4.12, step 8). Default: the audience is fixed at the start, because recurring audiences are plays. Bulk newsletters are not built (B13).
 
 The **audience specification** is versioned JSON. Fields are optional and combined with AND; values inside a list with OR.
 
@@ -429,6 +429,8 @@ The **preview** returns four counts: `matched`, `with_consent`, `sendable`, and 
 4. Each night `outreach.campaign.refresh` re-checks the gates and marks lost recipients `excluded` with the reason.
 5. It then creates Desk items for the next `daily_draft_limit` (default 50; 1 to 500) recipients, top value tier first. Each item passes sections 4.5 to 4.9 like a play item.
 6. Pause keeps scheduled mails waiting. The end, by hand or at `ends_at`, resolves open items and withdraws scheduled ones.
+7. `update` may move `ends_at` of a `running` or `paused` campaign, to a later time or to an earlier one not before now; the end follows the new time.
+8. `resume` also re-opens a campaign that ended at `ends_at` (not by hand) within 14 days, when it carries a new `ends_at` in the future: step 4's re-check runs first over the remaining `pending` recipients, then step 5 continues. A campaign ended by hand stays ended; nothing is resumed by editing the database.
 
 ### 4.13 Control share
 

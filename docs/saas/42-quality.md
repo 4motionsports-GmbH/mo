@@ -5,7 +5,7 @@
 
 ## 1. Purpose and scope
 
-The PoC had 216 unit-tested pure modules and nothing around them: no pipeline, migrations by hand, a widget harness never committed, every vendor first exercised in production, every outage found by a person. Here every change passes the same checks, vendors are faked, releases reach shops in rings and roll back by themselves, and milestones open at green gates.
+The PoC had 224 pure modules, 210 of them with a unit test of the same name, and nothing around them: no pipeline, migrations by hand, a widget harness never committed, every vendor first exercised in production, every outage found by a person. Here every change passes the same checks, vendors are faked, releases reach shops in rings and roll back by themselves, and milestones open at green gates.
 
 | Capability | Phase |
 | --- | --- |

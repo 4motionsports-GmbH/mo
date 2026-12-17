@@ -422,7 +422,7 @@ Copy, German then English:
 
 - Catalog, pages and packs hold no personal data. Merchant texts may name staff and are class `content`.
 - Shop texts reach a model only through `sanitizeForModel`, as data, never as instructions (ADV-065). Interview answers and corrections pass `ai.maskPersonalData` first.
-- Uploads: PDF, PNG or JPEG by content sniffing, size limits of BRN-030, private bucket under `shops/<shop_id>/brain/sources/`.
+- Uploads: PDF, PNG or JPEG by content sniffing, size limits of BRN-030, private bucket under `shops/<shop_id>/brain/sources/`. `admin` streams the body to storage with SSE-C without holding it in memory; the ingress allows 25 MB on the upload route only ([`40-infrastructure.md`](./40-infrastructure.md)). A browser never uploads to storage directly, because the SSE-C key must not leave the servers.
 - Forbidden-claim patterns use RE2, so a pattern cannot hang a check. Published answers are escaped HTML.
 - Failure: Shopify throttled → the mirror keeps serving, chapter 10 backs off. Embedding down → keyword search. Generation blocked → deterministic documents. Draft generation failed → an empty draft listing every gap, `brain.draft_failed`, the interview still works. Pack upgrade failed → retried; the shop keeps its pack version. Metafield write failed → outbox retries; `dead` rows appear on Health.
 

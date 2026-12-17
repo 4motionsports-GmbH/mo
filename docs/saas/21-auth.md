@@ -356,7 +356,7 @@ All surfaces send `X-Content-Type-Options: nosniff`, and `Cache-Control: no-stor
 
 - `docs/CUSTOMER_ACCOUNT.md` sections 2 to 4; `docs/frontend/ACCOUNT_CONTRACT.md` sections 1 to 5: one-time link code, handover on a shared browser, "a typed address never signs in".
 - `src/lib/customer-link-grant.mjs`, `customer-session-link.mjs`, `signed-in-proof.mjs`, `shopify-app-proxy.mjs` (each with tests); `src/lib/token-crypto.ts`.
-- `docs/FEATURE_INVENTORY.md` section 11 (purpose-bound link tokens, `GET` pages for scanners); `docs/ROLLOUT_TODO.md` item 34 (secrets with fallbacks; a retired key stays verify-only).
+- `docs/FEATURE_INVENTORY.md` section 11 (purpose-bound link tokens, `GET` pages for scanners). Key rotation and verify-only keys follow this chapter's own requirements, not the PoC.
 
 ## 5. Data
 

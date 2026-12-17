@@ -147,7 +147,7 @@ Unresolved markers are counted per reason under „ohne Zuordnung“ / "not attr
 | `influenced` | Beraten, anderes gekauft · Advised, bought other | Same as `assisted` | No ordered product was shown |
 
 - A product matches by product id; a variant counts as its product; a line without a product id never matches.
-- The window is the setting `proof.attribution.window_days` at first attribution. It runs back from `processed_at` to the anchor. Anything after `processed_at` never counts.
+- The window is the setting `proof.attribution.window_days` at first attribution. It runs back from `processed_at` to the anchor. Anything after `processed_at` never counts, with one tolerance: an anchor at most 60 minutes after `processed_at` still counts, because Shopify's clock and ours differ and a consultation can go on while the order is placed (the PoC's tolerance).
 - An offer code needs no window: its validity bounds it.
 
 ### 4.4 Money

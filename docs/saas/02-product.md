@@ -254,7 +254,7 @@ The five need dimensions are the same in every pack, so shops of different packs
 - Staff language: the Shopify or account setting. German variants give `de`, all others `en`.
 - The supported shopper languages are one constant in `packages/i18n`. `de-AT` and `de-CH` fall back to `de`, any `en-*` to `en`.
 - German admin, website, help centre and agreements say "Sie". Default, because it is the safe form for business software. Shopper-facing copy follows `brand.address_form`.
-- A missing first name gives a neutral greeting ("Guten Tag," / "Hello,"). The PoC found 1,481 such recipients before a send.
+- A missing first name gives a neutral greeting ("Guten Tag," / "Hello,"). In the PoC 1,481 such recipients read the gap in a bulk mail that had already gone out.
 
 **Countries.** A country is served when `jurisdiction_policies` holds an active row for it ([`15-trust.md`](./15-trust.md)). The legal brief covers ten EU countries; Swiss law is not researched.
 
