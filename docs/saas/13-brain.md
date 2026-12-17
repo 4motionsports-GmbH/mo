@@ -138,7 +138,7 @@ Product → `products`; variant with inventory item and summed stock → `produc
 
 ### 4.2 Sync triggers
 
-1. **Install.** `catalog.import.run` calls `runImport(shopId, 'catalog_import')` of chapter 10. The mappers write every table of 4.1. Then `catalog.document.generate` is enqueued in batches of 100 products, and `catalog.import.completed` is emitted.
+1. **Install.** On `shop.installed`, unless the shop is `country_not_served` (PRD-025, [`10-shopify-app.md`](./10-shopify-app.md)), `catalog.import.run` calls `runImport(shopId, 'catalog_import')` of chapter 10. The mappers write every table of 4.1. Then `catalog.document.generate` is enqueued in batches of 100 products, and `catalog.import.completed` is emitted.
 2. **Product hint.** `products/create|update` enqueues `catalog.product.sync` (singleton key `<shop>:<product>`, 30-second delay). The handler stops when the hint's `updated_at` is not newer than `shopify_updated_at`; otherwise it fetches the product with variants, collections and one contextual price per enabled market, maps it and compares `source_hash`. On a difference it writes, emits `catalog.product.changed` with the changed aspects (`price`, `availability`, `status`, `content`, `visibility`) and enqueues document generation when a document input changed.
 3. **Delete.** `products/delete` sets `status = 'deleted'`, `deleted_at` and `advisor_visible = false` and emits the event.
 4. **Stock.** `inventory_levels/update` finds the variant by `shopify_inventory_item_id` and runs step 2 for its product. An unknown item is counted and ignored.

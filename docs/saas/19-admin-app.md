@@ -232,6 +232,7 @@ A subscriber in `packages/platform/notifications` turns domain events and shop-s
 | `billing.plan` | Trial ending (`billing.trial.ending`), plan changed, a change scheduled, billing frozen (`billing.plan.changed`) | warning | O A | yes | P1 |
 | `trust.attestation` | A legal text needs a new confirmation (`trust.attestation.required`) | critical | O A | yes | P1 |
 | `trust.request` | A data request arrives (`trust.request.received`); again 7 days before its deadline | critical | O A | yes | P1 |
+| `onboarding.progress`, `onboarding.owner_action` | A set-up step done or waiting; a step that needs the owner | info, warning | O A | no | P1 |
 | `security.incident` | An incident notice for the shop (`incident_notices`); an in-app banner stays until a member chooses „Gelesen“ / "Acknowledge" | critical | O A | yes | P1 |
 | alert code of a module | A health check of section 7.3 fails | by check | O A | no | P1 |
 | `advisor.handover` | `advisor.handover.requested` | info | O A E | no | P1 |
@@ -318,7 +319,9 @@ Routes are below `/app`. "W" marks a workspace.
 
 | Screen (English · German) | Route | Module | Phase | Purpose · main actions |
 | --- | --- | --- | --- | --- |
-| Home · Start | `/` | all | P1 | State, attention items, figures · open an item, continue set-up |
+| Home · Start | `/` | all | P1 | State, attention items, figures, the set-up checklist until hidden · open an item, continue set-up |
+| Set-up (W) · Einrichtung | `/setup` | onboarding | P1 | The set-up wizard of [`20-onboarding.md`](./20-onboarding.md) · continue, skip, correct, test, request go-live |
+| Outreach set-up (W) · Einrichtung Mailversand | `/setup/outreach` | onboarding | P2 | Sending domain, sender, first play · continue, recheck |
 | Desk · Eingang | `/desk` | outreach | P2 | Proposed actions by urgency · start review, filter, check now, assign |
 | Desk review (W) · Prüfen | `/desk/review` | outreach | P2 | One draft with reason and checks · approve and send, schedule, skip, snooze, regenerate, edit |
 | Mail composer (W) · Persönliche Mail | `/desk/compose` | outreach | P2 | One mail to one customer outside the queue · generate, edit, send |
@@ -399,6 +402,7 @@ Hostname `ops.{{domain}}`; routes below it.
 | Flags | `/flags` | Registry with defaults and per-shop overrides · set, clear |
 | Dead letters | `/dead-letters` | Failed jobs by queue: error code, attempts, shop · retry, discard, retry all of one code |
 | Capacity | `/capacity` | `capacity_limits` (ADM-049) · edit limit and threshold, record a manual check |
+| Onboarding | `/onboarding` | Shops by set-up step, mode and waiting time; the shop tab „Einrichtung“ · set mode, record an assist, copy a pilot's Brain from its preview store (`operator_admin`) |
 | Incidents | `/incidents` | `security_incidents`: status, kind, severity, scope per shop · open, record containment, notify affected shops with confirmation ([`41-privacy-security.md`](./41-privacy-security.md) 4.11) |
 | Versions | `/versions` | Shopify API version and end date; runtime, Shopify packages, model ids with retirement dates; `platform_deadlines` · add or close a deadline |
 | Audit | `/audit` | Platform audit log and support views · filter, export |

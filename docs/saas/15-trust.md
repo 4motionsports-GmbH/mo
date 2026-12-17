@@ -136,7 +136,7 @@ Legal facts come from [`research/eu-legal-requirements.md`](./research/eu-legal-
 
 ### 3.13 Agreement, legal centre, audit and AI
 
-- **TRU-062** [P1] Importing or storing customer, order or conversation data must wait until an owner has accepted the current processing agreement.
+- **TRU-062** [P1] Importing or storing customer, order or conversation data must wait until an owner, or an admin who ticks that they may sign for the merchant, has accepted the current processing agreement; each agreement version comes with a plain-language summary shown beside it (O37).
 - **TRU-063** [P1] A new agreement version or sub-processor must be announced to every owner 30 days before it applies, with a way to object.
 - **TRU-064** [P1] The legal centre must generate every document of section 4.16 per shop and language from the shop's configuration.
 - **TRU-065** [P1] Every trust action of a member or operator must write an audit entry through `platform.audit`.
@@ -328,9 +328,9 @@ The purge deletes per purge plan (`<module>.purgeShopData`), the objects under `
 
 | Kind | Who | Covers | Phase |
 | --- | --- | --- | --- |
-| `processing_agreement` | owner | Agreement version, pooling clause | P1 |
+| `processing_agreement` | owner, or admin with the authority confirmation | Agreement version, pooling clause | P1 |
 | `consent_text` | owner, admin | One text version | P1 |
-| `privacy_notice` | owner, admin | Privacy-policy block added to the shop's policy | P1 |
+| `privacy_notice` | owner, admin | Privacy-policy block added to the shop's policy; the block carries a fixed marker sentence by which the onboarding check of [`20-onboarding.md`](./20-onboarding.md) finds it | P1 |
 | `ai_literacy` | each staff user | Material version | P1 |
 | `evidence_import` · `outreach_master` · `dpia` | owner | Section 4.8 · 16 · impact assessment | P2 |
 | `email_tool_klaviyo` · `soft_opt_in` | owner | 16 · per country | P3 |

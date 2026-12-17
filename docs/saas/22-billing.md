@@ -285,7 +285,7 @@ When `advisor.live` is lost, billing sets `advisor.state` from `live` or `paused
 
 - `conversations`: `allow` below the available units, `grace` below available plus grace, else `refuse`. The admit step of [`11`](./11-advisor.md) admits on `allow` and `grace`; `refuse` ends in `advisor_unavailable`.
 - `ai_mails`: `allow` while `used + pending + n ≤ available`; `aiGenerated: false` is always `allow`. [`16`](./16-outreach.md) passes as `pending` its approved, not yet accepted AI mails, plus open drafts for OUT-019; the gate chain of [`15`](./15-trust.md) calls it last.
-- `rehearsal_conversations`: `allow` while `used + n ≤ available` for a run of n.
+- `rehearsal_conversations`: `allow` while `used + n ≤ available` for a run of n. In concierge set-up operators grant goodwill units for re-runs; from P3 a Free shop gets a goodwill top-up of 20 rehearsal conversations in its first usage period, so a correction after the first gate run does not block go-live ([`20-onboarding.md`](./20-onboarding.md); O37).
 
 `billing.serviceState(shopId)` returns `{ new_conversations: allow | grace | refuse, proactive }`, `proactive` true only on `allow`. `advisor.serviceMode` and the bootstrap's `flags.proactive` read it.
 

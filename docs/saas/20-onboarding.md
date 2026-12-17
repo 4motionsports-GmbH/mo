@@ -19,24 +19,21 @@ A shop owner who has never heard of us must reach a live advisor alone, in their
 | Term (German UI) | Meaning |
 | --- | --- |
 | Wizard (Einrichtung) | Ordered steps per shop: `setup` (P1) ends with the advisor live, `outreach` (P2) with the first approved mail |
-| Step (Schritt) | One to five screens, one decision each, with one check; state `locked`, `open`, `in_progress`, `waiting`, `done`, `skipped` |
+| Step (Schritt) | Screens of one decision each, with one check; state `locked`, `open`, `in_progress`, `waiting`, `done`, `skipped` |
 | Check (Prüfung) | The automatic test that decides whether a step is done |
-| Detection (Erkannt) | A value read from Shopify or the storefront, shown with its source for confirmation |
-| Storefront scan | One public request to the home page that detects theme, password page, e-mail tool, other chat widgets |
 | Go-live check | `onboarding.goLiveCheck(shopId)`: every condition for `advisor.state = live` |
 | Shop test (Shoptest) | A member's test session in the storefront with a `WIDGET_TEST` token ([`12-widget.md`](./12-widget.md)) |
 | Automation check | The record of what already reacts in the shop when someone subscribes |
 | Concierge mode (Begleitete Einrichtung) | The platform team prepares steps; acts of a named person stay with the merchant |
-| Assist | A recorded support view, call or mail of the platform team |
 
 ## 3. Requirements
 
 ### 3.1 Frame
 
 - **ONB-001** [P1] A step must never require theme code, a terminal, an API key or DNS before the advisor is live, because the user is a non-technical owner working alone.
-- **ONB-002** [P1] Every screen must ask for at most one decision and show the progress and the minutes left.
+- **ONB-002** [P1] Every screen must ask for at most one decision, in the member's language (`de` or `en`), and show the progress and the minutes left.
 - **ONB-003** [P1] A step must count as done only when its check passes, and a failed check must say in plain words what to do next.
-- **ONB-004** [P1] Progress must be saved on the server after every screen, so that any member resumes on any device at the first unfinished screen; the embedded app must keep none of it in cookies or web storage.
+- **ONB-004** [P1] Progress must be saved on the server after every screen, so that any member resumes on any device at the first unfinished screen.
 - **ONB-005** [P1] Every screen must offer „Gemeinsam einrichten“ / "Set it up with us", which reaches the platform team with shop, step and last `request_id`.
 - **ONB-006** [P1] Every effect must go through its owner module's function or route action, and `modules/onboarding` must write only its own tables.
 
@@ -44,7 +41,7 @@ A shop owner who has never heard of us must reach a live advisor alone, in their
 
 - **ONB-010** [P1] The first request after install must show the wizard at once, with „Wir verbinden Ihren Shop …“ until `shop.install` has filled the shop row.
 - **ONB-011** [P1] A shop in a country that `trust.isCountryServed` rejects must see only the `country_not_served` screen, and no import must run for it (PRD-025).
-- **ONB-012** [P1] The country gate must run again on `shop/update` and on a policy activation, so that a newly served shop starts without reinstalling.
+- **ONB-012** [P1] The country gate must run again on `shop/update` and on a policy activation, so that a newly served shop needs no reinstall.
 
 ### 3.3 Reading the shop (step 1)
 
@@ -56,7 +53,7 @@ A shop owner who has never heard of us must reach a live advisor alone, in their
 
 ### 3.4 Customer X-ray (step 2)
 
-- **ONB-022** [P2] Step 2 must request the optional scopes only after the agreement and then activate the customer module; declined scopes must leave it `skipped` and later steps usable.
+- **ONB-022** [P2] Step 2 must start the customer module's activation only after the agreement; declined scopes must leave the step `skipped` and later steps usable.
 - **ONB-023** [P2] Step 2 must show import progress and open the X-ray on `customers.xray.ready`, with the 60-day notice when `read_all_orders` is missing.
 
 ### 3.5 Persona (step 3)
@@ -113,8 +110,7 @@ A shop owner who has never heard of us must reach a live advisor alone, in their
 ### 3.11 Checklist, mails and resume
 
 - **ONB-067** [P1] Home must show the open wizard's checklist until it is complete; the outreach checklist may be hidden for 30 days.
-- **ONB-068** [P1] Onboarding mails must be switchable per member (PRD-005), at most one per member per day and two reminders per stalled step.
-- **ONB-069** [P1] A save on a step that another member changed meanwhile must answer `409 step_changed`.
+- **ONB-068** [P1] Onboarding mails except `onboarding.owner_action` must be switchable per member (PRD-005), with at most one per member per day and two reminders per stalled step.
 
 ### 3.12 Concierge mode
 
@@ -138,7 +134,7 @@ A shop owner who has never heard of us must reach a live advisor alone, in their
 
 ### 4.1 The journey
 
-Member time is the member's own attention; imports and DNS add waiting.
+Member time excludes waiting for imports and DNS.
 
 | # | Step (German) | Who acts | What the system does alone | Member time | What can go wrong | How it is checked |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -167,7 +163,7 @@ Member time is the member's own attention; imports and DNS add waiting.
 
 | Step | Opens when | Skippable |
 | --- | --- | --- |
-| 1, 3, 6 | Country served (3 and 6 once step 1 has started) | Marketing texts in 6 |
+| 1, 3, 6 | Country served (3 and 6 after screen 1.2) | Marketing texts in 6 |
 | 2 [P2] | Agreement accepted | Yes |
 | 4 | Pack confirmed; `waiting` until `brain.draft.ready` | Interview |
 | 5 | Step 4 done; agreement accepted, because rehearsals store test conversations | No |
@@ -186,7 +182,7 @@ The wizard proposes the first open step; the step rail opens any other.
 
 ### 4.4 Reading the shop (step 1)
 
-Screens: 1.1 welcome with import progress, kept as a bar on later screens; 1.2 AI literacy; 1.3 agreement; 1.4 detections; 1.5 pack. Screen 1.3 shows the agreement's plain summary ([`15-trust.md`](./15-trust.md)), the sub-processor list, the PDF and the box „Ich bin berechtigt, für {company} Verträge abzuschließen“. Default: `pooling_clause = false`, because pooling is a second decision ([`18-proof.md`](./18-proof.md) offers it).
+Screens: 1.1 welcome with import progress, kept as a bar on later screens; 1.2 AI literacy; 1.3 agreement; 1.4 detections; 1.5 pack. Screen 1.3 shows the agreement's plain summary ([`15-trust.md`](./15-trust.md)), the sub-processor list, the PDF and the box „Ich bin berechtigt, für {company} Verträge abzuschließen“. Default: `pooling_clause = false`, because pooling is a second decision, taken later on `/trust/agreement` ([`18-proof.md`](./18-proof.md)).
 
 | Detection | Source | Used for | When not found |
 | --- | --- | --- | --- |
@@ -203,8 +199,8 @@ The scan runs on `shop.installed`, at the start of O2 and monthly while `welcome
 
 ### 4.5 Customer X-ray (step 2) [P2]
 
-1. Screen 2.1 explains the X-ray; „Kundenanalyse starten“ requests the optional scopes through App Bridge, and Shopify shows its grant dialog.
-2. On grant the wizard calls the `activate` intent of `/app/customers`; progress comes from `sync_runs`.
+1. Screen 2.1 explains the X-ray; „Kundenanalyse starten“ calls the `activate` intent of `/app/customers`.
+2. Chapter 10 requests the optional scopes (SHP-008) and Shopify shows its grant dialog; progress comes from `sync_runs`.
 3. On `customers.xray.ready` the X-ray of 14 renders inside the wizard.
 4. On decline the step is `skipped`; the Home checklist keeps „Kundenanalyse starten“.
 
@@ -273,13 +269,14 @@ Screens: 6.0 agreement, if postponed; 6.1 imprint; 6.2 privacy policy; 6.3 servi
 | `embed_not_seen` | No test bootstrap since the last install | 10, 12 |
 | `market_unsupported` | Country or currency of the primary market not supported | 02 |
 | `shop_inactive` | Shop not active | 10 |
+| `check_error` | A condition could not be evaluated | — |
 
 1. Screen 8.1 shows the operator's offer („Angebot annehmen und live schalten“, `accept_offer`) or, in self-service [P3], the plans with `recommendPlan` preselected and the trial line (`choose_plan`).
 2. Before Shopify's page opens, member and time go into `go_live_requested_by` and `go_live_requested_at`.
 3. `/app/plan/confirm` with `ACTIVE` returns to `/app/setup`; the check runs again; on pass 11's setter writes `live` and screen 8.2 follows; on fail the screen lists what is missing.
 4. Declined: back to 8.1. Already entitled: only „Live schalten“.
 
-`recommendPlan(revenue60dMinor, currency, plans)` is pure (`packages/core/onboarding`): the 60-day revenue × 365/60 against the plans' revenue bands gives the lowest self-service plan whose band holds it; below every band, without orders or in a currency other than EUR it gives Start; above Scale, Scale with „Enterprise anfragen“.
+`recommendPlan(revenue60dMinor, currency, plans)` is pure (`packages/core/onboarding`): the 60-day revenue × 365/60, converted from minor units to whole euros, against the plans' `revenue_band_eur` (yearly revenue, [`22-billing.md`](./22-billing.md) 4.2) gives the lowest self-service plan whose band holds it; below every band, without orders or in a currency other than EUR it gives Start; above Scale, Scale with „Enterprise anfragen“.
 
 ### 4.11 Outreach wizard [P2]
 
@@ -313,7 +310,7 @@ Inputs are saved on „Weiter“ into `onboarding_steps.result`. Test conversati
 | --- | --- |
 | Check import and catalog, prepare the pack, review the draft, run the interview call, start rehearsals, check the embed, guide DNS with the IT contact, configure the first play | Accept the agreement, attest, acknowledge AI literacy, accept proposals, sign off and publish, choose a plan or offer, go live, approve mails |
 
-An operator works in a support view ([`21-auth.md`](./21-auth.md)); personal data needs the owner's grant. Steps record `assisted_by`; calls and mails become `onboarding_assists` rows. Prepared steps read „Vorbereitet vom {{product_name}}-Team“.
+Operators work in a support view ([`21-auth.md`](./21-auth.md)); personal data needs the owner's grant.
 
 ### 4.14 Measures and alarms
 
@@ -323,21 +320,20 @@ An operator works in a support view ([`21-auth.md`](./21-auth.md)); personal dat
 | Time to live | Install to first `live` | 5 days (median) |
 | Time to first approved mail | O1 opened to O6 done | 14 days |
 | Completion per step | Done or skipped ÷ reached, 28-day cohort | 80 % |
-| Assist minutes | Sum per shop | Falling from pilot to pilot |
 | Shops live without assist | Count | 3 before the listing (business plan 9.3) |
 
-`onboarding.metrics.compute` fills `onboarding_metrics` nightly; the ops screen „Einrichtung“ shows funnel, shops per step and alerts.
+The ops screen „Einrichtung“ shows funnel, shops per step and alerts from `onboarding_metrics`.
 
 ### 4.15 Re-install and uninstall
 
 1. Uninstall: `shop.offboard` ([`15-trust.md`](./15-trust.md)) sends the owners the export link; `uninstalled_at_step` is kept.
 2. Reinstall before the purge: „Willkommen zurück“; steps 1 and 3–6 stay done while their checks pass; step 7 reopens to see the embed afresh, step 8 because a reinstall starts on Free; `advisor.state` is `test`; sends stay off until the owner resumes them; suspended invitations wait for the owner (AUT-029).
 3. After the purge: a new wizard; `trial_grants` blocks a second trial.
-4. `/settings/general` › „App entfernen“: what happens, the purge after 28 days, „Daten exportieren“ and a link to Shopify's app list; the app has no uninstall button.
+4. „App entfernen“ on `/settings/general` explains the purge after 28 days and offers „Daten exportieren“; the app has no uninstall button.
 
 ### 4.16 PoC reference
 
-The PoC was set up by hand for one shop. Its lesson for the automation check: a consent written to Shopify started the shop's own welcome automation, whose one shared code leaked; a read-only script found look-alike discounts.
+The PoC was set up by hand. Its lesson for the automation check: a consent written to Shopify started the shop's own welcome automation, whose shared code leaked.
 
 - `docs/DISCOUNTS.md` (welcome codes), `docs/CUSTOMERS.md` (welcome discount, retired)
 - `docs/frontend/tasks/OPTIN_REWARD_2026-10-08.md` (unique single-use code)
@@ -360,7 +356,7 @@ The PoC was set up by hand for one shop. Its lesson for the automation check: a 
 
 | Kind | Names |
 | --- | --- |
-| Routes (below `/app`) | `/setup`, `/setup/outreach` [P2]; intents `continue`, `skip`, `correct_detection`, `choose_pack`, `mint_test_link`, `recheck`, `answer_automation`, `notify_owner`, `hide_checklist`, `request_go_live`. Other modules' acts post to their own routes (`/customers`, `/brain/*`, `/plan`, `/trust/*`, `/settings/sending`) |
+| Routes (below `/app`) | `/setup`, `/setup/outreach` [P2]; intents `continue`, `skip`, `correct_detection`, `choose_pack`, `mint_test_link`, `recheck`, `answer_automation`, `notify_owner`, `hide_checklist`, `request_go_live` |
 | Ops console | Screen `/onboarding`; shop tab „Einrichtung“; intents `set_mode`, `record_assist`, `copy_brain` (`operator_admin`), each with a typed reason |
 | Functions | `onboarding.goLiveCheck(shopId)`, `onboarding.automationCheckPassed(shopId)`, `onboarding.embedDeepLink(shop)`; pure `recommendPlan` |
 | Jobs | `onboarding.storefront.scan`, `onboarding.policies.read`, `onboarding.checks.run`, `onboarding.reminders.send` (daily per shop), `onboarding.metrics.compute` (nightly, platform) |
@@ -370,7 +366,7 @@ The PoC was set up by hand for one shop. Its lesson for the automation check: a 
 | Feature flags | `onboarding.self_service` (off until P3), `onboarding.storefront_scan` (on) |
 | Entitlement asked | `advisor.live` |
 | AI call sites | `onboarding.imprint`, `onboarding.starters` (role `helper`, through `ai.call`) |
-| Notifications, alerts | Types `onboarding.progress`, `onboarding.owner_action`; alerts `onboarding_stalled`, `onboarding_dropoff` |
+| Notifications, alerts | Types `onboarding.progress` (the other mails of 4.12) and `onboarding.owner_action`; alerts `onboarding_stalled`, `onboarding_dropoff` |
 | Error codes | `go_live_blocked` (409, `details.missing`), `step_locked` (409), `step_changed` (409), `owner_required` (403) |
 
 Permissions are those of the acting module (19); a viewer sees the wizard read-only.
@@ -419,58 +415,55 @@ Keys are `onboarding.<screen>.<element>`; copy of 13, 14, 15, 17 and 22 is reuse
 | German | English |
 | --- | --- |
 | Sie installieren {{product_name}} aus dem Shopify App Store – ohne Code und ohne Änderung an Ihrem Theme. | You install {{product_name}} from the Shopify App Store – no code, no change to your theme. |
-| Wir lesen Ihren Katalog und Ihre Richtlinien und entwerfen daraus das Beratungswissen, das Sie in einem kurzen Gespräch mit uns ergänzen. | We read your catalog and policies and draft the advisor's knowledge, which you complete in a short interview. |
-| Bevor ein Kunde ihn sieht, prüfen Sie den Berater in Probeberatungen und in Ihrem eigenen Shop. | Before any customer sees it, you test the advisor in rehearsals and in your own shop. |
+| Noch am selben Tag zeigt Ihnen die Kundenanalyse, wie Ihre Kunden wiederkaufen. | The same day, the Customer X-ray shows you how your customers buy again. |
+| Ihr Berater lernt aus Katalog, Richtlinien und einer kurzen Einarbeitung; Sie prüfen ihn in Probeberatungen und im eigenen Shop, bevor ein Kunde ihn sieht. | Your advisor learns from your catalog, your policies and a short interview; you test it in rehearsals and in your own shop before any customer sees it. |
 | Vertrag, Impressum und Datenschutz-Baustein erledigen Sie in der App, verständlich erklärt; alle Daten bleiben in der EU. | Agreement, legal notice and privacy text are done in the app, explained in plain words; all data stays in the EU. |
-| Ein Klick im Theme-Editor schaltet den Berater ein, und persönliche Mails gehen erst nach Ihrer Freigabe raus. | One click in the theme editor switches the advisor on, and personal mails go out only after your approval. |
+| Ein Klick im Theme-Editor schaltet den Berater ein, und persönliche Mails gehen erst nach Ihrer Freigabe hinaus. | One click in the theme editor switches the advisor on, and personal mails go out only after your approval. |
 
 ## 8. Privacy, security and failure behaviour
 
-- **Personal data.** The wizard's tables hold member ids and a short operator note. The scan reads one public page without cookies and stores detected keys only. The two AI call sites see policy text and category names, never customer data.
-- **Access.** Every act runs the owner module's permission check; an impersonating operator is refused the acts of AUT-023. Ops-console intents need a typed reason.
-- **Fails closed.** `onboarding.goLiveCheck` runs in the transaction that writes `advisor.state` and counts an error in any condition as missing (`check_error`), so `live` never rests on stale or unknown facts.
-- **Fails soft.** Scan, policy read, proxy ping, reminders and metrics log and continue; a failed detection reads „nicht erkannt“. A failing owner module leaves its step `waiting` with that module's message and „Erneut versuchen“.
-- **Approval declined or abandoned.** `advisor.state` stays `test`; nothing is charged ([`22-billing.md`](./22-billing.md)).
-- **Uninstall mid-way.** `shop.offboard` stops the jobs; the state row keeps the step reached.
+- **Personal data.** The wizard's tables hold member ids and short operator notes. The scan reads one public page without cookies and keeps detected keys only. The AI call sites see policy text and category names, never customer data.
+- **Access.** Acts run their owner module's permission check; ops-console intents need a typed reason.
+- **Fails closed.** `onboarding.goLiveCheck` runs in the transaction that writes `advisor.state`; a condition it cannot evaluate counts as missing (`check_error`).
+- **Fails soft.** Scan, policy read, proxy ping, reminders and metrics log and continue; a failing owner module leaves its step `waiting` with that module's message and „Erneut versuchen“.
+- **Declined approval, uninstall mid-way.** `advisor.state` stays `test` and nothing is charged; `shop.offboard` stops the jobs, and the state row keeps the step reached.
 
 ## 9. Acceptance checks
 
-1. A German development store sees the wizard before `shop.install` ends; the catalog import runs; no order import starts before the agreement.
-2. A US store sees only `country_not_served` and has no import job; a `shop/update` to DE opens step 1.
+1. A German development store sees the wizard before `shop.install` ends; the catalog import runs; the order import waits for the agreement.
+2. A US store sees only `country_not_served` and gets no import job; a `shop/update` to DE opens step 1.
 3. Agreement postponed: steps 2, 5 and 7 wait with `agreement_required`; an admin's acceptance releases them.
-4. A corrected detection survives a rescan.
-5. A colour pair below 4.5:1 is refused with the pair named; the probe changes no token a member set.
-6. Recall below 85 %: step 5 stays open, and setting `live` on `/settings/advisor` answers `go_live_blocked` with `brain_not_ready`.
-7. An imprint value absent from the policy text stays empty; a found marker sentence leads to `privacy_notice`.
-8. Embed saved: the test bootstrap is seen and the checklist ticks from the `is_test` conversation; not saved: the diagnosis appears after 90 seconds.
-9. A concierge pilot accepts the offer; `/app/plan/confirm` reads `ACTIVE`; the check passes; `advisor.state` is `live`; `onboarding.wizard.completed` is emitted.
-10. An impersonating operator is refused agreement, attestation, publication, plan and go-live; a step finished in a support view records `assisted_by`.
-11. Automation verdict `shared_code`: `welcome` answers `play_not_ready` with `automation_check` until `switched_off`.
-12. Reinstall on day 10: content steps stay done, steps 7 and 8 reopen, state `test`; after the purge a new wizard without a trial.
-13. Two members save the same screen: the second gets `409 step_changed`.
-14. A concierge step idle for 7 days raises `onboarding_stalled`; the nightly `onboarding_metrics` row counts the step.
-15. A keyboard-only run passes the accessibility check; the end-to-end run's screenshots feed the help pages.
+4. A corrected detection survives a rescan; the probe changes no token a member set.
+5. Recall below 85 %: setting `live` on `/settings/advisor` answers `go_live_blocked` with `brain_not_ready`.
+6. An imprint value absent from the policy stays empty; a found marker sentence leads to `privacy_notice`.
+7. Embed saved: the test bootstrap is seen and the checklist ticks from the `is_test` conversation; not saved: the diagnosis appears after 90 seconds.
+8. A concierge pilot accepts the offer; `/app/plan/confirm` reads `ACTIVE`; the check passes; `advisor.state` is `live`; `onboarding.wizard.completed` is emitted.
+9. An impersonating operator is refused agreement, attestation, publication, plan and go-live; a step finished in a support view records `assisted_by`.
+10. Verdict `shared_code`: `welcome` answers `play_not_ready` with `automation_check` until `switched_off`.
+11. Reinstall on day 10: content steps stay done, steps 7 and 8 reopen, state `test`; after the purge a new wizard without a trial.
+12. A stale save of a second member gets `409 step_changed`; a concierge step idle for 7 days raises `onboarding_stalled`.
+13. A keyboard-only run passes the accessibility check; its screenshots feed the help pages.
 
 ## 10. Open points
 
-- OPEN (owner): who may accept the processing agreement — [`19-admin-app.md`](./19-admin-app.md) says owner or admin, [`15-trust.md`](./15-trust.md) TRU-062 says owner. Default: owner or admin with the authority confirmation; otherwise screen 1.3 becomes an owner hand-off.
-- OPEN (owner): Free holds 10 rehearsal conversations a month, one gate run; a correction afterwards makes the run stale. Default: goodwill units in concierge mode; for P3, 30 conversations in a shop's first period ([`22-billing.md`](./22-billing.md)).
-- OPEN (owner, with the lawyer): may the persona carry a human first name? Default: yes, with „KI-Berater“ always beside it (TRU-066).
-- OPEN (owner): the pilot transfer `copy_brain`. Default: on, on the owner's recorded request.
-- OPEN (owner): the targets of section 4.14. Default: as written.
-- To verify at build time: the theme-editor deep link that switches on `advisor-embed`, and whether the merchant must still save; the App Bridge call that requests optional scopes; whether the embed stays on across uninstall and reinstall; the theme name in storefront HTML; Shopify's policy types for legal notice and contact data; the taxes-included field; whether the shop's brand settings (logo, colours) are readable without a theme scope, which would prefill step 3 before the probe; whether app embeds render on the password page; test payments for the test order; whether `write_discounts` can read code discounts; a market's locales with `read_markets`; whether an App Store install link can carry a plan hint; whether Shopify's own e-mail automations are readable, so O2 could detect instead of ask.
+- OPEN (owner): who may accept the processing agreement — [`19-admin-app.md`](./19-admin-app.md) says owner or admin, [`15-trust.md`](./15-trust.md) (TRU-062) owner. Default: owner or admin with the authority confirmation; otherwise screen 1.3 becomes an owner hand-off.
+- OPEN (owner): Free's 10 rehearsal conversations a month allow one gate run, and a later correction makes it stale. Default: goodwill units in concierge mode; for P3, 30 in a shop's first period ([`22-billing.md`](./22-billing.md)).
+- OPEN (owner, with the lawyer): a human first name as persona name. Default: allowed, with „KI-Berater“ always beside it (TRU-066).
+- OPEN (owner): `copy_brain` for pilots and the targets of 4.14. Default: as written.
+- To verify at build time: the deep link that switches on `advisor-embed`, and whether the merchant must still save; the App Bridge call for optional scopes; whether the embed survives uninstall and reinstall; whether app embeds render on the password page; the theme name in storefront HTML; Shopify's policy types for legal notice and contact data; the taxes-included field; whether brand settings (logo, colours) are readable without a theme scope, which would prefill step 3 before the probe; test payments; reading code discounts with `write_discounts`; market locales with `read_markets`; a plan hint in the install link; whether Shopify's own e-mail automations are readable.
 
 Changes other chapters must make:
 
-- [`10`](./10-shopify-app.md), [`13`](./13-brain.md): no catalog or order import for an unserved country (ONB-011).
-- [`11`](./11-advisor.md): admit test visitors without `advisor.live`, or the shop test fails on Free; the `advisor.state` setter calls `onboarding.goLiveCheck` for `live`; a reinstall turns `live` and `paused` into `test`; layer 3 renders `brand.persona_name` and `brand.voice`.
-- [`12`](./12-widget.md): the `brand_tokens.avatar` values of 4.6; a lookup of a test bootstrap by token since a time.
-- [`13`](./13-brain.md): origin `transfer` and an import for `copy_brain`; a `brand.*` change before the first publication publishes nothing.
+- [`10`](./10-shopify-app.md), [`13`](./13-brain.md): no import for an unserved country (ONB-011).
+- [`11`](./11-advisor.md): admit test visitors without `advisor.live`, or the shop test fails on Free; the state setter calls `onboarding.goLiveCheck` for `live`; a reinstall turns `live` and `paused` into `test`; layer 3 renders `brand.persona_name` and `brand.voice`.
+- [`12`](./12-widget.md): the `brand_tokens.avatar` values of 4.6; a test-bootstrap lookup by token.
+- [`13`](./13-brain.md): origin `transfer` for `copy_brain`; no publication for a `brand.*` change before the first one.
 - [`14`](./14-customers.md): the gross order revenue of the last 60 days for `recommendPlan`.
-- [`15`](./15-trust.md): owner or admin for the agreement; a plain summary per agreement version; the privacy block's marker sentence.
-- [`17`](./17-messaging.md): the mail templates of 4.12; the sending wizard embeddable in `/setup/outreach`.
-- [`18`](./18-proof.md): a signal for an order attributed through a test token since a time.
-- [`19`](./19-admin-app.md): routes `/setup` and `/setup/outreach`; the ops screen „Einrichtung“; the notification types; the Home checklist.
+- [`15`](./15-trust.md): owner or admin for the agreement; a plain summary per version; the privacy block's marker sentence.
+- [`17`](./17-messaging.md): the templates of 4.12; the sending wizard embeddable in `/setup/outreach`.
+- [`18`](./18-proof.md): a signal for an order with a test attribution token.
+- [`19`](./19-admin-app.md): `/setup`, `/setup/outreach`, the ops screen „Einrichtung“, the notification types, the Home checklist, excluded templates on `/settings/advisor`.
 - [`22`](./22-billing.md): revenue bands in `plans.json`; goodwill rehearsal units.
-- [`01`](./01-foundation.md): the new tables, jobs and events; `onboarding_metrics` on the platform allow-list.
-- [`30`](./30-site.md): the install button and the five sentences of 7.3.
+- [`01`](./01-foundation.md): the new tables, jobs and events, `onboarding_metrics` on the allow-list; [`30`](./30-site.md): the install button and 7.3.
+
+<!-- status: complete -->

@@ -212,7 +212,7 @@ The app never requests `write_orders`, `read_themes` or `write_themes`.
 2. Shopify loads `application_url` in the admin; `admin` verifies the ID token and takes the shop from `dest`.
 3. Token state not `ok`: the token service exchanges the ID token under the lease. One transaction upserts `organizations`, `shops` and `shop_installations` and enqueues `shop.install`.
 4. `admin` exchanges the ID token for an online token, hands the staff member to [`21-auth.md`](./21-auth.md) and discards it. The onboarding ([`20-onboarding.md`](./20-onboarding.md)) appears without waiting for `shop.install`.
-5. `shop.install` (idempotent) fills the Shopify-derived columns of `shops` (section 5), stores granted scopes, queues `metafield.set` (`$app.widget_enabled = false`) and `pixel.ensure`, and emits `shop.installed`.
+5. `shop.install` (idempotent) fills the Shopify-derived columns of `shops` (section 5), stores granted scopes, queues `metafield.set` (`$app.widget_enabled = false`) and `pixel.ensure`, and emits `shop.installed`. A shop whose country is not served (`trust.isCountryServed`) gets the state `country_not_served`: no import starts (PRD-025), and `shop/update` re-evaluates the state.
 
 A reinstall runs the same flow on the existing `shops` row.
 

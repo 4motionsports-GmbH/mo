@@ -240,7 +240,7 @@ type TurnEvent =
   | { type: 'turn.finished'; reason: 'complete' | 'stopped' | 'limit' | 'error'; aiGenerated: true };
 ```
 
-1. **Admit** (one transaction, no model). Check in order: shop active; `advisor.state` is `live`, or `test` with a test visitor; entitlement `advisor.live`; `billing.checkAllowance(tx, shopId, 'conversations')` for a new conversation, which admits on `allow` and `grace` ([`22-billing.md`](./22-billing.md)); the storefront budget (ADV-069); the caps (ADV-021). On the first turn create the conversation and pin release, Brain version, pack version and tool-list variant. Take the lease (`turn_lease_until = now() + 120 s`). Mask and store the shopper message. Commit.
+1. **Admit** (one transaction, no model). Check in order: shop active; `advisor.state` is `live`, or `test` with a test visitor; entitlement `advisor.live` (not asked for a test visitor, so the shop test of [`20-onboarding.md`](./20-onboarding.md) runs on Free); `billing.checkAllowance(tx, shopId, 'conversations')` for a new conversation, which admits on `allow` and `grace` ([`22-billing.md`](./22-billing.md)); the storefront budget (ADV-069); the caps (ADV-021). On the first turn create the conversation and pin release, Brain version, pack version and tool-list variant. Take the lease (`turn_lease_until = now() + 120 s`). Mask and store the shopper message. Commit.
 2. **Emit** `turn.started` and the status `thinking`, so the shopper sees progress while the model reasons.
 3. **Prepare in parallel**, each step optional and with its own deadline: moderation (1.5 s); reply language (pure code); page-context validation; query embedding and a search for 6 candidates (1.2 s together); the need-profile call (ADV-070, not awaited).
 4. **Act on moderation** (section 4.10). A blocked message ends the turn with a fixed text and no `advisor` call.
@@ -613,7 +613,7 @@ Exact shapes are fixed in [`03-data-model.md`](./03-data-model.md). All are tena
 - **Routes:** none of its own; [`12-widget.md`](./12-widget.md) defines the routes that call `runTurn` and `submitHandover`.
 - **Jobs:** `advisor.conversation.analyze` (registry). New: `advisor.conversation.finish` (delayed, one per conversation) · `advisor.eval.run`.
 - **Events:** `advisor.conversation.started` · `advisor.conversation.finished` · `advisor.handover.requested` (registry). New: `advisor.conversation.analyzed`.
-- **Settings:** `advisor.state` (`off`, `test`, `live`, `paused`; default `off`) · `advisor.capture.max_asks` (0 to 2; default 2) · `advisor.handover.enabled` (default `true`) · `advisor.memory.enabled` (default `false`; P2). Read here: `advisor.locales`, `brand.address_form`, `brand.price_note`.
+- **Settings:** `advisor.state` (`off`, `test`, `live`, `paused`; default `off`; the setter calls `onboarding.goLiveCheck` before `live`, and a reinstall turns `live` and `paused` into `test`) · `advisor.capture.max_asks` (0 to 2; default 2) · `advisor.handover.enabled` (default `true`) · `advisor.memory.enabled` (default `false`; P2). Read here: `advisor.locales`, `brand.address_form`, `brand.price_note`.
 - **Feature flags:** `advisor.candidate` · `advisor.guided_mode` · `advisor.memory` (P2) · `advisor.order_status` (P3) · `ai.embed_local`.
 - **Entitlement key asked:** `advisor.live`.
 - **Error codes:** `advisor_unavailable` · `turn_in_progress` · `conversation_limit_reached` · `ai_budget_exhausted` · `ai_output_invalid`. Reused: `rate_limited`, `validation_failed`.
