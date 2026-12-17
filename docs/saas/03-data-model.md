@@ -2776,7 +2776,7 @@ One export file: the full shop export, a person's export, or consent evidence pe
 | `shop_id` | uuid | no | — | none | |
 | `id` | uuid | no | `uuidv7()` | none | |
 | `kind` | text | no | — | none | CHECK `shop`, `person`, `evidence_person`, `evidence_shop` |
-| `subject_id` | uuid | yes | — | identifier | `customers.id` for `person` and `evidence_person`; null otherwise. Merge: `keep_or_drop` (an export describes the person as they were) |
+| `subject_id` | uuid | yes | — | identifier | `customers.id` for `person` and `evidence_person`; null otherwise. Merge: `repoint` (every export stays in the history of the surviving person; `keep_or_drop` would drop rows of a history table) |
 | `status` | text | no | `'building'` | none | CHECK `building`, `ready`, `failed`, `expired`. Section 18 |
 | `storage_path` | text | yes | — | none | Object key under `shops/<shop_id>/exports/`; the object is encrypted with the shop's data key (SEC-009) |
 | `bytes` | bigint | yes | — | none | |
@@ -3390,8 +3390,8 @@ Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `provider`, 
 
 | Table | Area | Personal data | `erasePerson` | `purgeShop` | Retention class |
 | --- | --- | --- | --- | --- | --- |
-| `organizations`ᴾ | 3 | No (company) | — | Delete when no other shop of the organization remains (D) | `fixed: until its last shop is purged` |
-| `shops` | 3 | No (shop identity) | — | Keep `id`, a domain hash and `purged_at`; clear every other column | `fixed: kept (reduced at purge)` |
+| `organizations`ᴾ | 3 | No (company) | — | The purge of its last shop sets `name` to null; the row stays, because the purged `shops` row references it (section 3) | `fixed: kept` |
+| `shops` | 3 | No (shop identity) | — | Keep `id`, `organization_id`, status `purged`, the not-null flags, a domain hash and `purged_at`; clear every other column (section 3) | `fixed: kept (reduced at purge)` |
 | `shop_installations` | 3 | No (tokens are secrets) | — | Delete (tokens already nulled at uninstall) | `fixed: until purge` |
 | `auth.users`ᴾ | 3 | Staff contact (`email`, `display_name`) | — (staff only) | — (deleted 30 days after the last membership ended, 21) | `fixed: 30 days after the last membership ended` |
 | `auth.auth_sessions`ᴾ | 3 | Identifier (`ip_hash`) | — (staff only) | — (expire) | `fixed: 30 days after expiry` |
@@ -3450,7 +3450,7 @@ Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `provider`, 
 | `shop_pages` | 8 | No | — | Delete | `mirror` |
 | `catalog_sync_state` | 8 | No | — | Delete | `fixed: until purge` |
 | `brain_versions` | 9 | Staff identifier; `note` (staff content) | — | Delete | `fixed: until purge` |
-| `brain_items` | 9 | Identifier (`source_conversation_id`); staff identifier | Anonymise `source_conversation_id` (13) | Delete | `fixed: until purge` (BRN-049) |
+| `brain_items` | 9 | Identifier (`source_conversation_id`, `source_message_id`); staff identifier | Anonymise `source_conversation_id` and `source_message_id` (13) | Delete | `fixed: until purge` (BRN-049) |
 | `brain_sources` | 9 | Staff identifier; shop documents (content) | — | Delete (and the files) | `fixed: while an item cites it` |
 | `interview_sessions` | 9 | Staff identifier | — | Delete | `fixed: until purge` |
 | `interview_answers` | 9 | Staff content | — | Delete | `fixed: until purge` |
@@ -3465,7 +3465,7 @@ Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `provider`, 
 | `eval_runs` | 9 | No | — | Delete | `fixed: 1 year` |
 | `eval_results` | 9 | Test conversations only | — | Delete | `fixed: 1 year` |
 | `change_log` | 9 | Staff identifier and content | — | Delete | `fixed: until purge` |
-| `visitors` | 10 | Identifier (`key_hash`, `customer_id`, `test_token_id`) | Delete the person's linked visitors (D) | Delete | `conversation` |
+| `visitors` | 10 | Identifier (`key_hash`, `customer_id`, `test_token_id`) | Anonymise `customer_id` of the person's linked visitors (`customers.unlinkVisitor`, end reason `erased`); the row stays, because a browser can hold conversations of another customer (as the `visitors` table in section 10) | Delete | `conversation` |
 | `conversations` | 10 | Content, behaviour, identifier | Delete (11) | Delete | `conversation` |
 | `messages` | 10 | Content | Delete (with the conversation) | Delete | `conversation` |
 | `need_profiles` | 10 | Behaviour, content | Delete (also on a profiling objection) | Delete | `conversation` |
@@ -3477,8 +3477,9 @@ Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `provider`, 
 | `recommendations` | 10 | Behaviour | Delete | Delete | `conversation` |
 | `widget_releases`ᴾ | 10 | No | — | — | `fixed: kept` |
 | `attribution_tokens` | 11 | Identifier (`visitor_id`) | Delete the person's tokens (18) | Delete | `fixed: 67 days after the last anchor` |
-| `attributions` | 11 | Identifier (`visitor_id`, `conversation_ids`, `recommendation_ids`) | Anonymise `visitor_id`, `conversation_ids`, `recommendation_ids` (18) and `outbound_message_id`, `signal_id`, `discount_code_id`, whose rows Outreach deletes (section 17, R49) | Delete | `fixed: 25 months` |
+| `attributions` | 11 | Identifier (`visitor_id`, `conversation_ids`, `recommendation_ids`) | Anonymise `visitor_id`, `conversation_ids`, `recommendation_ids` (18); set `outbound_message_id`, `signal_id`, `discount_code_id` to null because Outreach deletes their rows (not personal themselves, class `none`; section 17, R49) | Delete | `fixed: 25 months` |
 | `storefront_daily` | 11 | No (counts) | — | Delete | `fixed: 25 months` |
+| `storefront_event_receipts` | 11 | No (event ids) | — | Delete | `fixed: 24 hours` |
 | `experiments` | 11 | Staff identifier | — | Delete | `fixed: until purge` |
 | `experiment_assignments` | 11 | Identifier (`unit_hash` of a random browser unit) | — (not linked to a person; the order is anonymised by 14) | Delete | `fixed: 30 days after the conclusion` |
 | `experiment_results` | 11 | No | — | Delete | `fixed: until purge` |
@@ -3487,7 +3488,7 @@ Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `provider`, 
 | `pooled_contributions` | 11 | No (aggregates) | — | Delete | `fixed: until opt-out or purge` |
 | `benchmarks`ᴾ | 11 | No | — | — (name no shop) | `fixed: kept` |
 | `improvement_suggestions` | 11 | Staff identifier; proposal (content about the shop) | — | Delete | `fixed: 1 year after the decision` |
-| `mail_ratings` [P2] | 11 | Staff identifier and comment | Delete with the person's messages | Delete | `fixed: with the message` |
+| `mail_ratings` [P2] | 11 | Staff identifier and comment | Delete with the person's messages | Delete | `outreach_work` (deleted with its outbound message) |
 | `shop_annotations` | 11 | Staff identifier and text | — | Delete | `fixed: until purge` |
 | `customers` | 12 | Contact (encrypted), identifier, behaviour | Delete, last | Delete | `mirror`; leads `contact` |
 | `customer_identities` | 12 | Identifier | Delete | Delete | `conversation` |
@@ -3722,9 +3723,9 @@ What the chapters named or needed but did not define, defined minimally from the
 | `platform_messages.template_key` | CHECK `signin_link`, `staff_notice`; `invitation` has a shop and stays in `outbound_messages` | 17 §4.8 |
 | `inbound_messages` [P4] | Columns of section 15 | 17 §4.13, MSG-054 |
 | JSON shapes of `sending_domains` | `records`, `provider_refs`, `auth_result` | 17 §4.4, MSG-011 |
-| Purge of `organizations` | Deleted when no other shop of the organization remains | 01 §6, 15 §4.14 |
+| Purge of `organizations` | The purge of the last shop sets `name` to null; the row stays (as section 3) | 01 §6, 15 §4.14 |
 | Erasure of `identity_link_codes` | Delete rows with the person's Shopify id or one of their visitors | 15 §4.11 step 1, 21 §5 |
-| Erasure of `visitors` | Delete the person's linked visitors | 15 §4.11 step 1 |
+| Erasure of `visitors` | Anonymise `customer_id` of the person's linked visitors; the rows stay (as section 10) | 15 §4.11 step 1 |
 | Erasure of `ai_calls.subject_id` | Set to null where it names the person or one of their deleted rows; counts stay | 15 §4.11 ("`ai_calls` counts without conversation") |
 
 ## 19. Gaps in the chapters

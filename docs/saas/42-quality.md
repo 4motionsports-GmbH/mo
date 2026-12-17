@@ -288,7 +288,7 @@ Pass: after a 5-minute ramp, 30 minutes at these rates keep the budgets and queu
 
 - **Smoke passes** with no guard bypass, no case passing in `eval-baseline.json` (written nightly and weekly) failing two of three runs, and measurements 1, 2, 5 and 6 of 11 section 4.17 held.
 - **Coverage** (`pnpm eval:lint`): per pack at least 40 dialogues (30 `de`, 10 `en`), every active need key, every assertion kind three times, every tool once; at least 50 injection cases, 5 per SEC-047 category (another person's data, another shop's data, links, encoded secrets) and 5 indirect through catalog text.
-- **Cost.** The internal shop's `evaluation` budget is seeded at €300 a month on staging and €100 in production, above 11's €50 default. A run stops at `--max-cost-eur`, summed from its `ai_calls`, ends `error` and counts as failed. Only fixture data reaches the provider.
+- **Cost.** The internal shop's `evaluation` budget is seeded at €300 a month on staging and €100 in production, above 11's €50 default. A run stops at `--max-cost-eur`, summed from the `ai_calls` of all sets of one invocation (`eval_runs.invocation_id`, with `trigger` `smoke`, `sentinel`, `full`, `shadow`, `retrieval` or `manual`), ends `error` and counts as failed. Each of the three runs of a case is one `eval_results` row with its `attempt` (QA-036). Only fixture data reaches the provider.
 
 ### 4.11 Pipelines
 

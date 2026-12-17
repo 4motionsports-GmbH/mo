@@ -280,7 +280,7 @@ The merchant app reads through the public interfaces of the modules. It owns thr
 
 | Table | Purpose | Columns (pii class) | Key | Retention |
 | --- | --- | --- | --- | --- |
-| `notifications` (tenant) | Attention items | `shop_id`, `id`, `type`, `severity`, `subject_ref`, `dedupe_key`, `created_at`, `resolved_at`, `last_mailed_at` (all `none`) | unique `(shop_id, dedupe_key)` | 90 days after resolution |
+| `notifications` (tenant) | Attention items | `shop_id`, `id`, `type`, `severity`, `subject_ref` (`identifier`; `<table>:<id>`), `dedupe_key`, `created_at`, `resolved_at`, `last_mailed_at`, `mail_count` (mails sent for the open condition: one mail, one reminder) (all others `none`) | unique `(shop_id, dedupe_key)` | 90 days after resolution |
 | `member_preferences` (tenant) | A member's UI and mail choices | `shop_id`, `membership_id` (`identifier`), `color_scheme`, `shortcuts_enabled`, `mail_types_off` text[] | `(shop_id, membership_id)` | With the membership |
 | `platform_deadlines` (platform) | Vendor deadlines of the version watch | `id`, `vendor`, `subject`, `due_on`, `source_url`, `state` (`open`, `done`, `not_applicable`), `owner`, `note` (all `none`) | `id` | Kept |
 

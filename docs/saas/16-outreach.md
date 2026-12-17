@@ -198,6 +198,7 @@ Figures in brackets are parameter defaults stored in the definition. Measurement
 1. An order placed after detection resolves the open item of a marketing play.
 2. `setup_help` is `service`: control share 0, no recommendation, offer or product link, full gate chain (PRD-012).
 3. `welcome` has no default offer value. The merchant sets one, or 0, when switching it on.
+4. Default: `back_in_stock` finds the variants a customer asked about while unavailable through `advisor.askedUnavailable` ([`11-advisor.md`](./11-advisor.md) §6).
 
 ### 4.3 Activation and detection
 
@@ -492,23 +493,23 @@ All tables are tenant tables with `shop_id` and the policy, except `plays`. Each
 
 | Table | Columns beyond ids and timestamps (pii class) | Keys | Retention |
 | --- | --- | --- | --- |
-| `plays` (platform) | `key`, `version`, `kind`, `phase`, `state` (`released`, `retired`), `definition` | PK `(key, version)` | Kept |
+| `plays` (platform) | `key`, `version`, `kind`, `phase`, `state` (`released`, `retired`), `definition` | PK `(key, version)`; one `released` version per key | Kept |
 | `shop_plays` | `play_key`, `state` (`off`, `on`), `params`, `offer`, `control_share`, `brief_note` (`content`), `default_assignee`, `autopilot`, `changed_by` | PK `(shop_id, play_key)` | Life of the shop |
 | `signals` | `play_key`, `play_version`, `customer_id` (`identifier`), `episode_key` (`identifier`), `outcome`, `outcome_reason`, `drawn_at` (time of the control-share draw, kept for held-out and sent runs alike, so [`18-proof.md`](./18-proof.md) compares by intention to treat), `priority`, `evidence` (`behaviour`), `window_ends_at`, `is_test` | Unique `(shop_id, play_key, customer_id, episode_key)` | 24 months |
-| `desk_items` | `kind`, `state`, `customer_id` (`identifier`), `signal_id`, `campaign_recipient_id`, `priority`, `reason_key`, `evidence` (`behaviour`), `expires_at`, `snoozed_until`, `assignee_membership_id`, `locked_by`, `locked_until`, `current_draft_id`, `regenerations`, `returned_reason`, `decision_reason`, `decided_by`, `decided_at`, `is_test` | Index `(shop_id, state, priority)`; unique `(shop_id, signal_id)` | 12 months after the final state |
+| `desk_items` | `kind`, `state`, `customer_id` (`identifier`), `signal_id`, `campaign_recipient_id`, `priority`, `reason_key`, `evidence` (`behaviour`), `expires_at`, `snoozed_until`, `assignee_membership_id`, `locked_by`, `locked_until`, `current_draft_id`, `regenerations`, `returned_reason`, `decision_reason` (skip: `not_fitting`, `already_handled`, `wrong_time`, `other`; resolve: `ordered`, `product_unavailable`, `play_off`, `campaign_ended`, `no_products`, `merged`; block: `gate:<code>`), `decided_by`, `decided_at`, `is_test` | Index `(shop_id, state, priority)`; unique `(shop_id, signal_id)` | 12 months after the final state |
 | `drafts` | `desk_item_id`, `seq`, `version`, `state` (`queued`, `generating`, `ready`, `failed`), `language`, `content`, `generated_content`, `staff_note` (all `content`), `product_refs`, `offer`, `checks`, `checked_at`, `ai_call_id`, `prompt_version`, `brain_version_id`, `inputs_hash`, `edited_by` | Unique `(shop_id, desk_item_id, seq)` | With the item |
 | `approvals` | `desk_item_id`, `draft_id`, `draft_version`, `mode` (`manual`, `autopilot`), `approved_by`, `policy_version`, `fingerprint`, `checks`, `edited`, `review_ms`, `state` (`active`, `withdrawn`, `used`, `returned`) | Index `(shop_id, desk_item_id)` | With the message |
-| `outbound_messages` | Own columns: `desk_item_id`, `approval_id`, `customer_id` (`identifier`), `kind`, `source` (`play`, `campaign`, `manual`), `play_key`, `campaign_id`, `signal_id`, `discount_code_id`, `ai_generated`. Delivery columns, among them `status`, `recipient`, `document`, `content_hash` and `not_before`: chapter 17 | Index `(shop_id, customer_id, accepted_at)` | 12 months after the send |
+| `outbound_messages` | Own columns: `desk_item_id`, `approval_id`, `customer_id` (`identifier`; the person the mail is to or about, so a `handover_team` mail names its shopper), `kind` (`marketing`, `service`, `transactional`), `source` (`play`, `campaign`, `manual`), `play_key`, `campaign_id`, `signal_id`, `discount_code_id`, `ai_generated`. Delivery columns, among them `status`, `recipient`, `document`, `content_hash` and `not_before`: chapter 17 | Index `(shop_id, customer_id, accepted_at)` | 12 months after the send |
 | `discount_codes` | `code` (`identifier`), `customer_id` (`identifier`), `outbound_message_id`, `play_key`, `campaign_id`, `percent`, `product_ids`, `variant_ids`, `starts_at`, `ends_at`, `state`, `shopify_discount_id`, `offer_token_hash`, `offer_identity_hash` (`identifier`), `redeemed_order_id`, `redeemed_at`, `is_test` | Unique `(shop_id, code)`, `(shop_id, outbound_message_id)`; unique `(shop_id, offer_identity_hash)` where `play_key = 'welcome'` | 24 months after the end |
 | `holdout_assignments` | `scope`, `customer_id` (`identifier`), `bucket`, `held_out`, `share` | PK `(shop_id, scope, customer_id)` | 24 months after the scope's last run |
-| `campaigns` | `name`, `slug`, `state`, `audience`, `brief` (`content`), `offer`, `control_share`, `button`, `sender_identity_id`, `starts_at`, `ends_at`, `daily_draft_limit`, `export_audience`, `created_by`, `started_by` | Unique `(shop_id, slug)` | Until the merchant deletes it |
+| `campaigns` | `name`, `slug`, `state`, `audience`, `brief` (`content`), `offer`, `control_share`, `button`, `sender_identity_id`, `starts_at`, `ends_at`, `daily_draft_limit`, `export_audience`, `created_by`, `started_by`, `ended_at`, `end_kind` (by hand or at `ends_at`), `resumed_at` (the one resume of section 4.12, step 8) | Unique `(shop_id, slug)` | Until the merchant deletes it |
 | `campaign_recipients` | `campaign_id`, `customer_id` (`identifier`), `state` (`pending`, `held_out`, `excluded`, `proposed`, `sent`, `skipped`, `expired`), `excluded_reason`, `desk_item_id` | Unique `(shop_id, campaign_id, customer_id)` | 12 months after the campaign's end |
 | `integration_connections` (new, P3) | `provider`, `state`, `credentials_enc`, `key_id`, `attestation_id`, `connected_by` | PK `(shop_id, provider)` | Until disconnected |
-| `integration_outbox` (new, P3) | `provider`, `kind`, `subject_key` (`identifier`), `target` (`behaviour`), `status`, `attempts`, `next_attempt_at` | Unique `(shop_id, provider, kind, subject_key)` while pending | 90 days after `done` |
+| `integration_outbox` (new, P3) | `provider`, `kind`, `customer_id` (`identifier`), `subject_key` (`identifier`), `target` (`behaviour`), `status`, `attempts`, `next_attempt_at` | Unique `(shop_id, provider, kind, subject_key)` while pending | 90 days after `done` |
 
 - `message_events` and `links` are in the registry of this module; chapter 17 defines and writes them.
 - New column: `shops.holdout_salt bytea`, random at installation.
-- **Erasure plan.** `trust.erasePerson` calls `outreach.erasePersonData`. It deletes every row of these tables that carries the person's `customer_id`, and pending `integration_outbox` rows. Active codes get the outbox target "absent".
+- **Erasure plan.** `trust.erasePerson` calls `outreach.erasePersonData`. It deletes every row of these tables that carries the person's `customer_id`, `integration_outbox` rows included, and removes the person's id from a campaign's `audience.customer_ids`. Active codes get the outbox target "absent".
 - **Purge plan.** Every row of the shop in these tables.
 
 ## 6. Interfaces
@@ -532,7 +533,7 @@ Writes are actions of the screens of chapter 19, selected by the field `intent`:
 - **Settings.** Section 4.10; read from chapter 17: `mail.send_window`. **Feature flags.** `outreach.desk`, `outreach.offers` (P2); `outreach.campaigns`, `outreach.email_tool_route`, `outreach.klaviyo` (P3); `outreach.autopilot` (P4).
 - **Entitlement keys asked** (chapter 22, through `entitled(ctx, key)`): `desk.enabled`, `desk.play.<play_key>` (one key per play), `desk.offers` (an offer above 0 % in a play, a campaign or a composed mail), `campaigns.enabled`, `desk.autopilot`. **Attestation kinds asked** (chapter 15): `outreach_master`, `email_tool_klaviyo`, `autopilot_policy`.
 - **Error codes.** `play_not_available`, `play_not_ready`, `already_decided`, `conflict`, `check_failed`, `gate_refused`, `regenerate_limit`, `schedule_out_of_range`, `offer_out_of_range`, `audience_invalid`, `campaign_closed`.
-- **Returned reasons** (closed list): `changed_after_approval`, `check:<key>`, `gate:<code>`, `mail:<code>`, `offer_not_created`, `campaign_ended`.
+- **Returned reasons** (closed list): `changed_after_approval`, `check:<key>`, `gate:<code>`, `mail:<code>`, `offer_not_created`, `campaign_ended`, `plan_changed`.
 
 ## 7. User interface
 
@@ -603,6 +604,8 @@ The offer block's wording belongs to chapter 17.
 - OPEN (owner): may a member change the offer value of a single mail? In use: no; remove only.
 - OPEN (owner): the Klaviyo adapter sends personal data to a US company on the merchant's instruction. In use: built in P3 behind `outreach.klaviyo`, off, with an attestation. It needs an entry in [`00-decisions.md`](./00-decisions.md) and in the data flows of [`41-privacy-security.md`](./41-privacy-security.md).
 - OPEN (owner): the autopilot thresholds of section 4.16. In use: as written, revisited with pilot data before P4.
+- OPEN (owner): what an erasure removes from the merchant's e-mail tool. Default: as with Shopify tags, after deleting the person's rows it queues one `profile` row that clears every property this product pushed; events already sent and the profile itself stay in the tool the merchant controls.
+- OPEN (owner): how a campaign is deleted (section 5 keeps one until the merchant deletes it, but no intent deletes it). Default: intent `delete` on `/app/campaigns/:id` for a `draft` or `ended` campaign.
 - Quiet hours are one setting, `mail.send_window`, owned by chapter 17. This chapter adds none, so that two settings cannot disagree.
 - To verify with the lawyer ([`41-privacy-security.md`](./41-privacy-security.md)): § 11 PAngV and the notice of Art. 246a EGBGB for personal codes; a service mail without marketing consent; whether the AI marker must stay on an edited, approved mail; autopilot under Art. 22 GDPR; whether `offer_identity_hash` may outlive an erasure (in use: it is deleted).
 - To verify at build time: the input fields of `discountCodeBasicCreate` for product and variant scope and for "not combinable" (the brief confirms `usageLimit`, `appliesOncePerCustomer`, `context.customers`); the mutation that removes a code; Shopify's link that applies a code; the delivery event behind `setup_help`.

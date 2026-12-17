@@ -122,8 +122,8 @@ A shop owner who has never heard of us must reach a live advisor alone, in their
 ### 3.13 Measures
 
 - **ONB-076** [P1] A nightly job must compute, per wizard and step, shops reached, done and skipped and the median hours, plus time to first value and to live, excluding `review-demo` and internal shops.
-- **ONB-077** [P1] A concierge shop's step without progress for 7 days must raise `onboarding_stalled`.
-- **ONB-078** [P3] A step whose 28-day completion rate falls below 60 % over at least 10 shops must raise `onboarding_dropoff`.
+- **ONB-077** [P1] A concierge shop's step without progress for 7 days must raise `onboarding.stalled`.
+- **ONB-078** [P3] A step whose 28-day completion rate falls below 60 % over at least 10 shops must raise `onboarding.dropoff`.
 
 ### 3.14 Re-install and uninstall
 
@@ -346,7 +346,7 @@ The PoC was set up by hand. Its lesson for the automation check: a consent writt
 | Table | Purpose | Columns (pii class `none` unless named) | Keys | Retention |
 | --- | --- | --- | --- | --- |
 | `onboarding_states` | One row per shop and wizard | `shop_id`, `id`, `wizard` (`setup`, `outreach`), `mode` (`concierge`, `self_service`), `status` (`not_started`, `in_progress`, `blocked`, `completed`), `blocked_code`, `notify_when_served` bool, `current_step`, `started_at`, `completed_at`, `live_at`, `go_live_requested_by` (identifier), `go_live_requested_at`, `checklist_hidden_until`, `installs` int, `uninstalled_at_step`, `version` int | Unique `(shop_id, wizard)` | `fixed`, until purge |
-| `onboarding_steps` (new) | One row per step | `shop_id`, `id`, `wizard`, `step_key`, `state`, `state_reason`, `first_seen_at`, `started_at`, `check_started_at`, `completed_at`, `completed_by` (identifier), `assisted_by` (identifier), `result` jsonb, `attempts` int, `last_activity_at`, `version` int | Unique `(shop_id, wizard, step_key)` | `fixed`, until purge |
+| `onboarding_steps` (new) | One row per step | `shop_id`, `id`, `wizard`, `step_key` (steps 1 to 8: `shop_read`, `xray`, `persona`, `brain`, `rehearsal`, `legal`, `shop_test`, `go_live`; O1 to O6: `consents`, `automations`, `sending_domain`, `master_approval`, `first_play`, `first_mail`), `state`, `state_reason`, `first_seen_at`, `started_at`, `check_started_at`, `completed_at`, `completed_by` (identifier), `assisted_by` (identifier), `result` jsonb, `attempts` int, `last_activity_at`, `version` int | Unique `(shop_id, wizard, step_key)` | `fixed`, until purge |
 | `onboarding_assists` (new) | Concierge work | `shop_id`, `id`, `operator_id` (identifier), `step_key`, `kind` (`support_view`, `call`, `mail`), `started_at`, `minutes` int, `note` (content, 500 characters, no customer data) | Index `(shop_id, started_at)` | `fixed`, until purge |
 | `onboarding_metrics` (new, platform) | Nightly funnel without shop ids | `day`, `wizard`, `step_key`, `cohort` (`pilot`, `self_service`, `development`), `reached`, `done`, `skipped`, `median_hours`, `uninstalled` | Unique `(day, wizard, step_key, cohort)` | `fixed`, 36 months |
 
@@ -366,7 +366,7 @@ The PoC was set up by hand. Its lesson for the automation check: a consent writt
 | Feature flags | `onboarding.self_service` (off until P3), `onboarding.storefront_scan` (on) |
 | Entitlement asked | `advisor.live` |
 | AI call sites | `onboarding.imprint`, `onboarding.starters` (role `helper`, through `ai.call`) |
-| Notifications, alerts | Types `onboarding.progress` (the other mails of 4.12) and `onboarding.owner_action`; alerts `onboarding_stalled`, `onboarding_dropoff` |
+| Notifications, alerts | Types `onboarding.progress` (the other mails of 4.12) and `onboarding.owner_action`; alerts `onboarding.stalled`, `onboarding.dropoff` |
 | Error codes | `go_live_blocked` (409, `details.missing`), `step_locked` (409), `step_changed` (409), `owner_required` (403) |
 
 Permissions are those of the acting module (19); a viewer sees the wizard read-only.
@@ -443,7 +443,7 @@ The five sentences are the catalog keys `onboarding.integration.s1` to `s5` (`de
 9. An impersonating operator is refused agreement, attestation, publication, plan and go-live; a step finished in a support view records `assisted_by`.
 10. Verdict `shared_code`: `welcome` answers `play_not_ready` with `automation_check` until `switched_off`.
 11. Reinstall on day 10: content steps stay done, steps 7 and 8 reopen, state `test`; after the purge a new wizard without a trial.
-12. A stale save of a second member gets `409 step_changed`; a concierge step idle for 7 days raises `onboarding_stalled`.
+12. A stale save of a second member gets `409 step_changed`; a concierge step idle for 7 days raises `onboarding.stalled`.
 13. A keyboard-only run passes the accessibility check; its screenshots feed the help pages.
 
 ## 10. Open points

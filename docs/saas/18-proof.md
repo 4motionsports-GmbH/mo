@@ -159,12 +159,13 @@ Unresolved markers are counted per reason under „ohne Zuordnung“ / "not attr
 
 ### 4.5 Storefront counts
 
-`POST /v1/widget/events` takes the closed list of chapter 12. Unknown names are dropped and counted; a repeated `event_id` within 24 hours is ignored; time is the server's.
+`POST /v1/widget/events` takes the closed list of chapter 12. Unknown names are dropped and counted; a repeated `event_id` within 24 hours is ignored (`storefront_event_receipts`); events of test visitors are not counted; time is the server's.
 
 | Event | Effect |
 | --- | --- |
 | `cart.added` | Recommendation `carted`, conversation `cart_built` (ladders of chapter 11); counter |
 | `card.clicked` | Recommendation `clicked`; counter |
+| `form.declined` | `conversations.capture_state = 'declined'`, so no further contact card is offered (ADV-045); counter |
 | Every other event | Counter in `storefront_daily` |
 
 The web pixel [P1] runs only after analytics consent and sends to `POST /v1/pixel/events` one `session` event per browser session and one `checkout` event per completed checkout, without identifier. They feed `storefront_daily.sessions` and `checkouts`. From P2, during a launcher experiment, both carry the experiment key, arm and unit id from `adv.x`, and `checkout` carries the order id (section 4.6).
@@ -182,7 +183,7 @@ Browser assignment:
 1. The widget configuration carries the running experiment's key, control share and end date.
 2. At the first page view with `analyticsProcessingAllowed()` true and no `adv.v`, the loader draws with `crypto.getRandomValues`. It writes `adv.x = { k, a, u, s }`: key, arm, a random 128-bit unit id, start day.
 3. Without the signal the browser stays outside the experiment and sees the normal widget. A unit never changes arm.
-4. The pixel's first `session` event of a unit creates its `experiment_assignments` row.
+4. The pixel's first `session` event of a unit creates its `experiment_assignments` row, keyed by `unit_hash`, the SHA-256 of the unit id `adv.x.u`.
 5. A pixel `checkout` is the unit's outcome when its order is valid, processed within 30 minutes of the event, inside the outcome window, and unclaimed by another unit.
 
 Play and campaign units come from `holdout_assignments`, `signals` and `campaign_recipients`. `held_out` is the control arm; every other run that reached the draw is treatment, whether proposed, skipped, expired or sent. The outcome is a valid order of the customer within 30 days of the draw. A later run of the same scope for the customer inside those 30 days is no new unit. The order rate of sent mails alone appears only as a secondary figure labelled „kein Vergleich“ / "not a comparison".
@@ -240,6 +241,7 @@ The dialog shows weeks for minimum lifts of 10, 20 and 30 %. Above 180 days it r
 - Rates use the two-proportion z; counts use z = (c_after − c_before) ÷ sqrt(c_after + c_before); amounts are shown with their order count, untested.
 - Results, checked in this order: `too_early` (under 7 complete days); `not_comparable` (measurement annotation in a window); `not_measurable` (base under 30, or under 20 events); `fits_better` or `fits_worse` (|z| ≥ 1.96 and a move of at least 1 percentage point or 5 % of a count); `no_change`.
 - Confidence is `high` without another publish or behaviour annotation in either window, `medium` with one, `low` with more or a window under 14 days.
+- Default: the result of a change made from a suggestion is stored in `improvement_suggestions.result`; the result of a change without one is computed when shown and not stored, because snapshots, windows and annotations determine it.
 
 ### 4.10 Pooling and benchmarks
 
@@ -290,7 +292,7 @@ The first set: `advisor.purchase_rate`, `advisor.need_unmet_rate`, `advisor.unme
 
 ### 4.13 Cost, usage and pay-back
 
-- `cost.ai_eur` sums non-test `ai_calls.cost_micro_eur` per area: `advice`, `analysis`, `mails`, `knowledge`, `reports`, `tests`. Each call site names its area in `packages/ai/call-sites.ts`. Rounding to cents is half up, once per figure.
+- `cost.ai_eur` sums non-test `ai_calls.cost_micro_eur` per area: `advice`, `analysis`, `mails`, `knowledge`, `reports`; default: the area `tests` sums the `is_test` calls (rehearsal, „Ausprobieren“ / "Try it", test sends), because they cost money although they are no shop activity. Each call site names its area in `packages/ai/call-sites.ts`. Rounding to cents is half up, once per figure.
 - Allowances and their use are read from `billing.getAllowance` and shown unchanged ([`22-billing.md`](./22-billing.md)). `cost.charges_net` comes from `billing.chargesForPeriod(shopId, from, to)`.
 - `payback.ratio` = `proof.gross_margin` × `revenue.credited_net` ÷ `cost.charges_net`; `payback.break_even_net` = charges ÷ margin. The margin defaults to 0.30 (0.05 to 0.90); at a €449 plan that gives €1,497.
 - Both read „berechnet aus der Zuordnung, nicht gemessen“ / "computed from attribution, not measured", with the verdicts of the shop's experiments beside them.
@@ -312,33 +314,34 @@ The first set: `advisor.purchase_rate`, `advisor.need_unmet_rate`, `advisor.unme
 ### 4.16 Improvement suggestions [P3]
 
 - `proof.suggestions.generate` runs weekly for shops entitled to `brain.suggestions`. Code picks candidates: frequent unmet need keys, answer-queue questions asked three times or more, answers rated −1.
-- The `analyst` drafts title, reason, proposed item and expected effect in words, and rates impact, effort, confidence and risk as `low`, `medium` or `high`. Code copies the evidence figures from the snapshot.
+- The `analyst` drafts title, reason, proposed item and expected effect in words, and rates impact, effort, confidence and risk as `low`, `medium` or `high`. Code copies the evidence figures from the snapshot. Default: the texts are written in the language of the proposed item (`proposal.locale`).
 - At most five are open; each expires after 30 days. Acceptance follows BRN-067; measurement follows section 4.9.
 
 **PoC reference.** `docs/ORDER_ATTRIBUTION.md`, `docs/BUSINESS_SNAPSHOT.md`, `docs/ADMIN_DASHBOARD.md` §5, `src/lib/order-attribution.mjs`, `src/lib/improvement-effects.mjs`, `src/lib/page-context.mjs` (experiment arms and sample size), `src/lib/business-snapshot-core.mjs`, `src/lib/kpi-releases.mjs`.
 
 ## 5. Data
 
-Tenant tables with `shop_id` and the policy, except `benchmarks`. Each has `id` and timestamps. Columns without a class are `pii:none`. Retention values are defaults proposed to `retention_policies` ([`15-trust.md`](./15-trust.md)).
+Tenant tables with `shop_id` and the policy, except `benchmarks`. Each has `id` and timestamps, except `storefront_daily` and `storefront_event_receipts`, whose primary keys are named below. Columns without a class are `pii:none`. Retention values are defaults proposed to `retention_policies` ([`15-trust.md`](./15-trust.md)).
 
 | Table | Columns beyond ids and timestamps (pii class) | Keys | Retention |
 | --- | --- | --- | --- |
-| `attribution_tokens` | `token_hash`, `source`, `visitor_id` (`identifier`), `outbound_message_id`, `product_ids`, `last_anchor_at`, `is_test` | Unique `(shop_id, token_hash)`, `(shop_id, source, visitor_id)`, `(shop_id, outbound_message_id)` | 67 days after `last_anchor_at` |
-| `attributions` | `order_id`, `processed_at`, `status` (`attributed`, `unresolved`, `test`), `tier`, `path`, `money_state`, `window_days`, `anchor_at`, `token_id`, `visitor_id` (`identifier`), `conversation_ids`, `recommendation_ids`, `outbound_message_id`, `signal_id`, `discount_code_id`, `matched_product_ids`, `unresolved` (reason counts), `secondary`, `order_net_minor`, `order_gross_minor`, `credited_net_minor`, `credited_gross_minor`, `currency` | Unique `(shop_id, order_id)` | 25 months |
+| `attribution_tokens` | `token_hash` (`identifier`), `source`, `visitor_id` (`identifier`), `outbound_message_id` (`identifier`), `product_ids`, `last_anchor_at`, `is_test` | Unique `(shop_id, token_hash)`, `(shop_id, source, visitor_id)`, `(shop_id, outbound_message_id)` | 67 days after `last_anchor_at`, or after creation while no anchor exists |
+| `attributions` | `order_id`, `processed_at`, `status` (`attributed`, `unresolved`, `test`), `tier` (`behaviour`), `path` (`behaviour`), `money_state`, `window_days`, `anchor_at`, `token_id`, `visitor_id` (`identifier`), `conversation_ids` (`identifier`), `recommendation_ids` (`identifier`), `outbound_message_id` (`identifier`), `signal_id` (`identifier`), `discount_code_id`, `matched_product_ids`, `unresolved` (reason counts), `secondary`, `order_net_minor`, `order_gross_minor`, `credited_net_minor`, `credited_gross_minor`, `currency` | Unique `(shop_id, order_id)` | 25 months |
 | `storefront_daily` (new) | `day`, `sessions`, `checkouts`, `counts` (per event name), `events_dropped` | PK `(shop_id, day)` | 25 months |
-| `experiments` | `kind`, `key`, `scope`, `state` (`planned`, `running`, `paused`, `concluded`), `control_share`, `min_lift`, `planned_days`, `outcome_days`, `starts_at`, `ends_at`, `expected`, `verdict`, `started_by` (`identifier`), `stop_reason` | Unique `(shop_id, key)` | Life of the shop |
-| `experiment_assignments` | `experiment_id`, `unit_hash` (`identifier`), `arm`, `first_seen_at`, `order_id`, `outcome_at` | Unique `(experiment_id, unit_hash)`, `(experiment_id, order_id)` | 30 days after the conclusion |
-| `experiment_results` | `experiment_id`, `look`, `n_t`, `x_t`, `n_c`, `x_c`, `z`, `p_value`, `diff_low`, `diff_high`, `lift`, `lift_low`, `lift_high`, `verdict` | Unique `(experiment_id, look)` | Life of the shop |
-| `metric_snapshots` | `grain` (`day`, `month`), `period_start`, `metric_key`, `dimension`, `numerator`, `denominator`, `value`, `definition_version` | Unique `(shop_id, grain, period_start, metric_key, dimension)` | Day rows 25 months; month rows life of the shop |
+| `storefront_event_receipts` (new) | `event_id` of each accepted widget or pixel event | PK `(shop_id, event_id)` | 24 hours |
+| `experiments` | `kind`, `key`, `scope` (`launcher` for browser experiments; `play:<play_key>`, `campaign:<campaign id>`), `state` (`planned`, `running`, `paused`, `concluded`), `control_share`, `min_lift`, `planned_days`, `outcome_days`, `starts_at`, `ends_at`, `expected`, `verdict`, `started_by` (`identifier`), `stop_reason` (`final_look`, `early_stop`, `member`, `design_change`), `concluded_at` | Unique `(shop_id, key)` | Life of the shop |
+| `experiment_assignments` | `experiment_id`, `unit_hash` (`identifier`), `arm`, `first_seen_at`, `order_id`, `outcome_at` | Unique `(shop_id, experiment_id, unit_hash)`, `(shop_id, experiment_id, order_id)` | 30 days after `experiments.concluded_at` |
+| `experiment_results` | `experiment_id`, `look`, `n_t`, `x_t`, `n_c`, `x_c`, `z`, `p_value`, `diff_low`, `diff_high`, `lift`, `lift_low`, `lift_high`, `verdict` | Unique `(shop_id, experiment_id, look)` | Life of the shop |
+| `metric_snapshots` | `grain` (`day`, `month`), `period_start`, `metric_key`, `dimension`, `numerator`, `denominator`, `value` (in minor units of `currency` for unit `eur`), `currency`, `definition_version` | Unique `(shop_id, grain, period_start, metric_key, dimension)` | Day rows 25 months; month rows life of the shop |
 | `reports` | `period_start`, `state` (`ready`, `failed`), `snapshot`, `recommendations`, `pdf_keys` | Unique `(shop_id, period_start)` | Life of the shop |
 | `pooled_contributions` | Chapter 02's columns and `dimension` | Unique `(shop_id, pack_key, metric_key, dimension, period_start)` | Until opt-out or purge |
 | `benchmarks` (platform) | Chapter 02's columns, `dimension`, `interval_kind` | Unique `(pack_key, metric_key, dimension, period_start)` | Kept |
-| `improvement_suggestions` | `state` (`open`, `accepted`, `dismissed`, `expired`), `title`, `reason`, `proposal` (`content`), `evidence`, `expected_effect`, `success_metric`, `impact`, `effort`, `confidence`, `risk`, `ai_call_id`, `decided_by` (`identifier`), `expires_at`, `result` | Index `(shop_id, state)` | One year after the decision |
-| `mail_ratings` (new, P2) | `outbound_message_id`, `rating`, `reason`, `comment` (`content`), `created_by` (`identifier`) | Unique `(shop_id, outbound_message_id, created_by)` | With the message |
+| `improvement_suggestions` | `state` (`open`, `accepted`, `dismissed`, `expired`), `title`, `reason`, `proposal` (`content`), `evidence`, `expected_effect`, `success_metric`, `impact`, `effort`, `confidence`, `risk`, `ai_call_id`, `decided_by` (`identifier`), `decided_at`, `expires_at`, `result` | Index `(shop_id, state)` | One year after `decided_at`, or after `expires_at` for an expired row |
+| `mail_ratings` (new, P2) | `outbound_message_id`, `rating`, `reason`, `comment` (`content`), `created_by` (`identifier`), `is_test` (copied from the message) | Unique `(shop_id, outbound_message_id, created_by)` | With the message |
 | `shop_annotations` (new) | `day`, `text` (`content`), `created_by` (`identifier`) | Index `(shop_id, day)` | Life of the shop |
 
 - New columns elsewhere: `orders.attribution_markers` (chapter 14), `conversation_feedback.reason` and `conversations.source_message_id` (chapter 11).
-- **Erasure plan.** `proof.erasePersonData` deletes the person's tokens and sets `visitor_id`, `conversation_ids` and `recommendation_ids` of their `attributions` to null; tier and amounts stay, as chapter 14 anonymises the order.
+- **Erasure plan.** `proof.erasePersonData` deletes the person's tokens and sets `visitor_id`, `conversation_ids`, `recommendation_ids`, `outbound_message_id`, `signal_id` and `discount_code_id` of their `attributions` to null (Outreach deletes those rows); tier and amounts stay, as chapter 14 anonymises the order.
 - **Purge plan.** Every row of the shop in these tables, `pooled_contributions` included. Benchmarks name no shop and stay.
 
 ## 6. Interfaces

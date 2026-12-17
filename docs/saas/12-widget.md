@@ -261,7 +261,7 @@ The PoC kept the transcript in `localStorage` and re-sent it with every turn. Th
 | --- | --- |
 | `product` | `recommendation_id`, `product_id`, `variant_id`, `title`, `variant_title`, `url`, `image` (`url`, `width`, `height`, `alt`), `price` (`amount_minor`, `currency`), `price_note`, `unit_price?`, `reduction?` (`was_minor`, `percent`), `available`, `reason` |
 | `comparison` | 2 or 3 product payloads and `rows[]` (`label`, one value per product) |
-| `cart` | `lines[]` (`variant_id`, `quantity`, `title`, `price`), `total`, `cart_url` |
+| `cart` | `lines[]` (`recommendation_id`, `variant_id`, `quantity`, `title`, `price`), `total`, `cart_url` |
 | `suggestions` | Up to 3 `replies[]` (text of at most 60 characters) |
 | `contact`, `handover` | `form_id`, `surface` (`capture_marketing` for the contact form, `capture_service` for the hand-over form), `state`; consent texts come from `consent-texts` |
 
@@ -307,7 +307,7 @@ The loader loads the Customer Privacy API with `Shopify.loadFeatures` when a gat
 | `marketingAllowed()`, `saleOfDataAllowed()` | Nothing; e-mail marketing needs the explicit consent of chapter 15 | — |
 | Not gated | Visitor key, `adv.open`, `adv.test`, conversation, forms, service events | Needed for the service the shopper asked for |
 
-Service events: `cart.added`, `cart.add_failed`, `form.declined`. Measurement events: `panel.opened`, `panel.closed`, `entry.used`, `card.clicked`, `link.clicked`, `nudge.shown`, `nudge.clicked`, `nudge.dismissed`. The PoC sent its usage events without asking any consent signal.
+Service events: `cart.added`, `cart.add_failed`, `form.declined`. Measurement events: `panel.opened`, `panel.closed`, `entry.used`, `card.clicked`, `link.clicked`, `nudge.shown`, `nudge.clicked`, `nudge.dismissed`. Default payload: every event carries its name and an `event_id` of at most 64 characters, unique per event; `card.clicked` adds the `recommendation_id` of the clicked product, `cart.added` those of the added products, and `form.declined` the `conversation_id`. The PoC sent its usage events without asking any consent signal.
 
 Test mode (what a test conversation does: chapter 11, section 4.15):
 
@@ -342,7 +342,7 @@ In the theme editor the loader shows launcher and panel with a fixed sample conv
 
 ### 5.1 Tables
 
-**`widget_releases`** (new; platform table without `shop_id`, because it holds no shop data; retention: kept; all columns `pii:none`): `id uuid` (primary key), `version text` (unique), `ring text` (`internal`, `canary`, `stable`: the widest ring reached), `state text` (`active`, `withdrawn`), `min_loader text`, `files jsonb` (path → integrity and size), `released_by uuid`, `released_at`, `promoted_at`, `withdrawn_at`, `notes text`.
+**`widget_releases`** (new; platform table without `shop_id`, because it holds no shop data; retention: kept; all columns `pii:none` except `released_by`): `id uuid` (primary key), `version text` (unique), `ring text` (`internal`, `canary`, `stable`: the widest ring reached), `state text` (`active`, `withdrawn`), `min_loader text`, `files jsonb` (path → integrity and size), `released_by uuid` (`pii:identifier`; null when the pipeline registered the release), `released_at`, `promoted_at`, `withdrawn_at`, `notes text`.
 
 Used here, owned elsewhere: `brand_tokens`, `shop_settings`; `visitors`, `conversations`, `messages`, `recommendations`, `handovers`, `conversation_feedback` (chapter 11); `consent_texts`, `doi_requests` (chapter 15); `attribution_tokens` (chapter 18).
 
@@ -435,7 +435,7 @@ The widget shows its own catalog text per code, and `error.generic` for a code i
 | Signing purpose | `WIDGET_TEST` (`KEY_WIDGET_TEST_<id>`) | Rotation as in chapter 21 |
 | Function | `widget.testBootstrapSeen(shopId, testTokenId)` | The time of the first bootstrap that carried that test token (a `visitors` row with `is_test` and that `test_token_id`), or `null`; screen 7.2 of [`20-onboarding.md`](./20-onboarding.md) polls it |
 
-`brand_tokens` holds `primary`, `on_primary`, `surface`, `on_surface`, `radius` (0–24), `font` (`theme`, `system`), `scheme` (`light`, `dark`, `auto`) and `avatar` (`initial`, the default; `icon:<key>`; `logo` after the brand probe; `upload` [P3], a square image of at most 512 KB; [`20-onboarding.md`](./20-onboarding.md)). No new job and no new outbox event.
+The group `widget` of `brand_tokens.tokens` (the group `mail` belongs to [`17-messaging.md`](./17-messaging.md), which owns the table) holds `primary`, `on_primary`, `surface`, `on_surface`, `radius` (0–24), `font` (`theme`, `system`), `scheme` (`light`, `dark`, `auto`) and `avatar` (`initial`, the default; `icon:<key>`; `logo` after the brand probe; `upload` [P3], a square image of at most 512 KB; [`20-onboarding.md`](./20-onboarding.md)). No new job and no new outbox event.
 
 ### 6.4 Public JavaScript API
 

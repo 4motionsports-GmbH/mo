@@ -333,7 +333,7 @@ The BFSG (since 28 June 2025) binds the shop operator; micro-enterprises are exe
 
 ### 4.17 Data Act
 
-Chapter VI applies since 12 September 2025. The terms of service state: notice of at most 2 months; transition of at most 30 days; export of all exportable data in documented machine-readable formats (PRD-042 to PRD-045); retrieval for at least 30 days; no switching charges (banned from 12 January 2027; the product never charges them). Default: the retrieval period runs while the app stays installed, read-only and free, because Shopify's 30-day deletion rule caps the time after uninstall. Uninstalling earlier starts the 28-day purge; the app warns of it (L14).
+Chapter VI applies since 12 September 2025. The terms of service state: notice of at most 2 months; transition of at most 30 days; export of all exportable data in documented machine-readable formats (PRD-042 to PRD-045); retrieval for at least 30 days; no switching charges (banned from 12 January 2027; the product never charges them). Default: the retrieval period runs while the app stays installed, read-only and free, because Shopify's 30-day deletion rule caps the time after uninstall. It is stored as `shops.status = 'switching'` from the notice (`shops.switching_notice_at`, chapter 10) for at least 30 days; how billing makes it free: [`22-billing.md`](./22-billing.md) §10. Uninstalling earlier starts the 28-day purge; the app warns of it (L14).
 
 ### 4.18 Security programme
 
@@ -377,7 +377,7 @@ PoC reference:
 | Table (level) | Columns | Retention |
 | --- | --- | --- |
 | `legal_clearances` (platform) | `id`, `key` (such as `pooling.anonymisation`), `version`, `status` (`open`, `cleared`, `refused`, `withdrawn`), `summary`, `conditions` jsonb, `document_ref`, `recorded_by`, `recorded_at`; unique (`key`, `version`) | Kept |
-| `security_incidents` (platform) | `id`, `opened_at`, `source`, `kind` (`confidentiality`, `integrity`, `availability`), `severity` (`sev1` to `sev4` of [`42-quality.md`](./42-quality.md) 4.18), `status` (`open`, `contained`, `notified`, `closed`), `summary` (pii:none), `scope` jsonb (pii:identifier), `notifiable`, `decision_reason`, `authority_notified_at`, `closed_at`, `lessons` | 5 years |
+| `security_incidents` (platform) | `id`, `opened_at`, `source` (`alert`, `isolation_test`, `redaction_test`, `region_violation`, `security_report`, `provider_notice`, `merchant_report`, `shopper_report`: the signals of 4.11), `kind` (`confidentiality`, `integrity`, `availability`), `severity` (`sev1` to `sev4` of [`42-quality.md`](./42-quality.md) 4.18), `status` (`open`, `contained`, `notified`, `closed`), `summary` (pii:none), `scope` jsonb (pii:identifier), `notifiable`, `decision_reason`, `authority_notified_at`, `closed_at`, `lessons` | 5 years |
 | `incident_notices` (tenant) | `shop_id`, `id`, `incident_id`, `version`, `sent_at`, `channels`, `acknowledged_at`, `acknowledged_by` | 5 years or purge |
 
 `data.personal.read` is an `audit_log` event with `target_type` (`customer`, `conversation`, `customer_list`, `export`), `target_id` and `surface` (`app`, `widget`, `api`, `ops`). Files: the register, `packages/db/inventory.ts`, and `docs/compliance/` (controller record, own assessment, incident runbook).

@@ -357,7 +357,7 @@ The level follows the severity of [`42-quality.md`](./42-quality.md) 4.18: `sev1
 2. `pnpm ops:status-post` publishes the post through Gatus on `probe-1`; while the database answers it also writes `status_incidents` and emits `platform.status_incident.posted`, which drives banner and mail.
 3. States: `investigating` → `identified` → `monitoring` → `resolved`; an update follows at the time the last post named, at most 2 hours later.
 4. The report under `incidents/<date>-<slug>`: summary, impact, timeline (Europe/Berlin), cause, fix, prevention.
-5. Planned maintenance is posted 5 business days ahead and avoids November (O19), except security fixes.
+5. Planned maintenance is posted 5 business days ahead, in state `scheduled` until it starts, and avoids November (O19), except security fixes.
 
 A security incident follows [`41-privacy-security.md`](./41-privacy-security.md) 4.11; its status post names only the affected function.
 
@@ -467,6 +467,7 @@ The help panel is [`19-admin-app.md`](./19-admin-app.md) 4.9's. Ops `/support` l
 1. The binding language of terms and agreement (with O6). Default: German binds; English is a translation.
 2. Public post-incident reports. Default: published for every `major` and `critical` incident.
 3. Support hours (O14). Default: Monday to Friday, 09:00–17:00 Europe/Berlin, in German and English.
+4. Support requests can name a shop's customer, whom `redactSupportText` does not remove and `trust.erasePerson` does not reach. Default: accepted; the form's redaction notice asks members not to name customers, and `subject` and `body_enc` are cleared 12 months after `closed_at`.
 
 **To verify at build time:** Starlight serving `/hilfe` and `/help` as locales of one collection beside an English-only one; Pagefind per language with front-matter terms; `starlight-openapi` rendering OpenAPI 3.1 `webhooks`; Gatus announcements, their languages and how to post them; external links opening in a new tab from Shopify's admin frame; the EN 301 549 version; the `Deprecation` and `Sunset` header formats; Shopify's rules for changing a released Flow trigger; a fixed clock in the fixture shops; versions and licences of the help-desk candidates.
 

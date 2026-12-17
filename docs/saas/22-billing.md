@@ -348,7 +348,7 @@ Timing: BIL-035; an upgrade opens new periods. A switch to Free is cancelled at 
 | Extra shops beyond `shops` | Full plan price from their next cycle, after their owner's approval; else Free |
 | Reports, Brain, conversations, customers, consent | Kept; screens the plan lacks show `not_entitled`; the export holds everything |
 
-A switching notice under the Data Act is no plan change: the shop keeps its data read-only and free for at least 30 days while the app stays installed, and neither the export nor the switch is charged ([`41-privacy-security.md`](./41-privacy-security.md) 4.17).
+A switching notice under the Data Act is no plan change: the shop keeps its data read-only and free for at least 30 days while the app stays installed (`shops.status = 'switching'` from `shops.switching_notice_at`, [`10-shopify-app.md`](./10-shopify-app.md) §5), and neither the export nor the switch is charged ([`41-privacy-security.md`](./41-privacy-security.md) 4.17).
 
 ### 4.10 Shopify's Billing API
 
@@ -410,7 +410,7 @@ Exact shapes are fixed in [`03-data-model.md`](./03-data-model.md). Tenant table
 
 | Table | Purpose | Columns (pii class where not `none`) | Keys; retention |
 | --- | --- | --- | --- |
-| `subscriptions` | Offered, requested or approved terms of a shop | `id`, `plan_id`, `plans_version`, `terms` (jsonb snapshot), `interval` (`every_30_days`, `annual`), `currency`, `price_minor`, `discount_percent`, `discount_cycles`, `trial_days`, `trial_ends_at`, `capped_amount_minor`, `status` (section 4.4), `shopify_subscription_id`, `shopify_line_item_id`, `current_period_end`, `test`, `replaces_id`, `starts_at`, `ends_at`, `offered_by`, `requested_by`, `approved_at` | Exclusion constraint: one `active` or `frozen` row per shop at a time; life of the shop |
+| `subscriptions` | Offered, requested or approved terms of a shop | `id`, `plan_id`, `plans_version`, `terms` (jsonb snapshot), `interval` (`every_30_days`, `annual`), `currency`, `price_minor`, `discount_percent`, `discount_cycles`, `trial_days`, `trial_ends_at`, `capped_amount_minor`, `status` (section 4.4), `shopify_subscription_id`, `shopify_line_item_id`, `current_period_end`, `is_test`, `replaces_id`, `starts_at`, `ends_at`, `offered_by`, `requested_by`, `approved_at` | Partial unique index on `(shop_id)` where `status` is `active` or `frozen`: one such row per shop; life of the shop |
 | `usage_periods` | One meter's window and counters | `id`, `subscription_id`, `kind` (`free`, `trial`, `paid`), `meter`, `period_start`, `period_end`, `included`, `topped_up`, `goodwill`, `grace`, `used`, `state` (`normal`, `notice`, `exhausted`, `grace_spent`, `closed`), `notice_at`, `exhausted_at`, `grace_spent_at` | Unique `(shop_id, meter, period_start)`; life of the shop |
 | `usage_events` | One counted unit | `id`, `usage_period_id`, `meter`, `subject_type` (`conversation`, `outbound_message`, `rehearsal_conversation`), `subject_id`, `visitor_id` (identifier), `in_grace`, `occurred_at` | Unique `(shop_id, meter, subject_id)`; index `(shop_id, visitor_id, occurred_at)`; 13 months, so a disputed period can be checked |
 | `top_ups` | One top-up | `id`, `usage_period_id`, `meter`, `top_up_key`, `units`, `price_minor`, `currency`, `mode`, `status` (`requested`, `charging`, `charged`, `failed`, `granted`, `cancelled`), `failure_code`, `shopify_usage_record_id`, `requested_by`, `reason`, `charged_at` | Unique `(shop_id, usage_period_id, meter)` for `automatic` rows in `requested` or `charging`; life of the shop |
@@ -418,7 +418,7 @@ Exact shapes are fixed in [`03-data-model.md`](./03-data-model.md). Tenant table
 
 Reserved for P4 (section 4.16): `partners`, `partner_ledger`. Columns read on other chapters' tables: `visitors.flagged_automated`, `conversations.counted_at` ([`11`](./11-advisor.md)); `outbound_messages.ai_generated` ([`16`](./16-outreach.md)); `shops.is_development` ([`10`](./10-shopify-app.md)); `memberships.role`, `is_shopify_owner`, `last_seen_at` ([`21`](./21-auth.md)).
 
-Erasure nulls `usage_events.visitor_id` for the person's visitors and keeps the counts. AI customer profiles are not a meter: generating or regenerating one counts nothing; the limit `customer_profiles` is enforced by `customer_facts.in_profile_limit` (BIL-045, [`14-customers.md`](./14-customers.md)), and a Free shop's mirror stores no contact data. Purge deletes every billing tenant table; `trial_grants` joins the platform allow-list, because BIL-039 must outlive the shop.
+Erasure nulls `usage_events.visitor_id` for the person's visitors and keeps the counts. AI customer profiles are not a meter: generating or regenerating one counts nothing; the limit `customer_profiles` is enforced by `customer_facts.in_profile_limit` (BIL-045, [`14-customers.md`](./14-customers.md)), and a shop that has never held `customers.list` stores no address and no name of a Shopify customer (CUS-006). Purge deletes every billing tenant table; `trial_grants` joins the platform allow-list, because BIL-039 must outlive the shop.
 
 ## 6. Interfaces
 
@@ -495,6 +495,7 @@ Layout and the `not_entitled` state: [`19-admin-app.md`](./19-admin-app.md). `bi
 - OPEN (owner): on which plans the product mark can be hidden (O25). Default: from Grow (`widget.branding.removable`).
 - OPEN (owner): whether extra shops pool their allowances. Default: not pooled.
 - OPEN (owner, with the lawyer): net price display; whether a remaining annual term is an early-termination charge under the Data Act (legal brief question 10). Default: net prices, `billing.annual` off.
+- OPEN (owner, with the lawyer): how the Data Act switching period (`shops.status = 'switching'`) is made free. Default: at the notice billing cancels the Shopify subscription, so the shop runs on Free terms; nothing is deleted and the export holds everything (section 4.9).
 
 Changes other chapters must make:
 

@@ -47,7 +47,7 @@ This chapter fixes how the product installs on a shop, authenticates, exchanges 
 - **SHP-012** [P0] The first verified request of a shop whose token state is not `ok` must exchange the ID token for an expiring offline pair and enqueue `shop.install` in the storing transaction.
 - **SHP-013** [P0] Offline tokens must be stored envelope-encrypted; an online token must be used once to read the staff member and then be discarded.
 - **SHP-014** [P0] Token exchange and refresh for one shop must run under one database lease, because Shopify forbids running both at once.
-- **SHP-015** [P0] A pair must be refreshed when its access token has under 5 minutes left, and `shopify.token.refresh` must refresh every installed shop every 24 hours.
+- **SHP-015** [P0] A pair must be refreshed when its access token has under 120 seconds left (AUT-045), and `shopify.token.refresh` must refresh every installed shop every 24 hours.
 - **SHP-016** [P0] A refresh whose result was not stored must be repeated with the stored refresh token, because Shopify accepts it until the new one is used.
 - **SHP-017** [P0] A rejected refresh token must set token state `reauth_required`, hold the shop's Shopify work without failing it, and notify the shop's owner.
 
@@ -210,21 +210,21 @@ The app never requests `write_orders`, `read_themes` or `write_themes`.
 
 1. The merchant opens the install link; Shopify shows the released version's scopes and installs.
 2. Shopify loads `application_url` in the admin; `admin` verifies the ID token and takes the shop from `dest`.
-3. Token state not `ok`: the token service exchanges the ID token under the lease. One transaction upserts `organizations`, `shops` and `shop_installations` and enqueues `shop.install`.
+3. Token state not `ok`: the token service exchanges the ID token under the lease. One transaction upserts `organizations`, `shops` (status `installing` until `shop.install` ran) and `shop_installations` and enqueues `shop.install`.
 4. `admin` exchanges the ID token for an online token, hands the staff member to [`21-auth.md`](./21-auth.md) and discards it. The onboarding ([`20-onboarding.md`](./20-onboarding.md)) appears without waiting for `shop.install`.
 5. `shop.install` (idempotent) fills the Shopify-derived columns of `shops` (section 5), stores granted scopes, queues `metafield.set` (`$app.widget_enabled = false`) and `pixel.ensure`, and emits `shop.installed`. A shop whose country is not served (`trust.isCountryServed`) gets the state `country_not_served`: no import starts (PRD-025), and `shop/update` re-evaluates the state.
 
 A reinstall runs the same flow on the existing `shops` row.
 
-**Token service.** `shopify.withAdminClient(shopId, callClass, fn)` supplies a valid access token and applies rate gate, retry rules, version pin and an audit entry for mutations. Refresh:
+**Token service.** `shopify.withAdminClient(shopId, callClass, fn)` supplies a valid access token and applies rate gate, retry rules, version pin and an audit entry for mutations. Refresh ([`21-auth.md`](./21-auth.md) 4.8 owns this behaviour):
 
-1. Claim the lease with one conditional update: `lease_until = now() + 30 s` where it is free or expired.
+1. Claim the lease with one conditional update: `token_lease_until = now() + 30 s` where it is free or expired.
 2. Won: call the token endpoint (timeout 10 seconds) with the stored refresh token; store the pair and clear the lease in one transaction.
-3. Lost: re-read every 250 ms for at most 12 seconds, then throw `shopify_token_unavailable` (retryable).
+3. Lost: re-read every 200 ms for at most 10 seconds, then fail with `shopify_token_busy` (retryable).
 
 Token states besides `ok`:
 
-- `degraded` — 3 consecutive refresh failures by network or `5xx`; work continues while the access token lives; alert after 60 minutes.
+- `refresh_failing` — 3 consecutive refresh failures by network or `5xx`; work continues while the access token lives; alert `shopify.token_degraded` after 60 minutes.
 - `reauth_required` — refresh token rejected or expired; jobs and outbox rows wait; the storefront keeps reading the mirror; the next opening of the app repeats step 3.
 - `revoked` — after `app/uninstalled`.
 
@@ -295,7 +295,7 @@ Each shop runs between 01:00 and 05:00 shop time, at a minute derived from its i
 | `customer.erasure` | P2 | Erasure requested at Shopify | — |
 | `discount.code` | P2 | The code exists with these limits | The code |
 
-`shopify.outbox.push` runs per shop, enqueued with each row and by a sweep every 5 minutes; it pushes due rows oldest first, one per subject at a time. Personal data is read at push time; if the person was erased meanwhile, the row is `cancelled`. Permanent user errors are `NOT_FOUND`, `INVALID` and "has been taken"; a target already reached or an object already gone counts as `done`.
+`shopify.outbox.push` runs per shop, enqueued with each row and by a sweep every 5 minutes; it pushes due rows oldest first, one per subject at a time. Personal data is read at push time; if the person was erased meanwhile, the row is `cancelled`, unless the erasure queued it (section 5). Permanent user errors are `NOT_FOUND`, `INVALID` and "has been taken"; a target already reached or an object already gone counts as `done`.
 
 ### 4.10 Extensions
 
@@ -332,7 +332,7 @@ Metafields in the app's namespace `$app`, written through the outbox:
 
 ### 4.12 Uninstall
 
-`shop.offboard` runs in the `priority` class and does SHP-052 in one transaction. Running jobs stop at their next step, because the job wrapper checks the shop's status. The bootstrap answers `404`; link hosts keep answering until the purge. `shop/redact` arrives 48 hours after the uninstall; Shopify's API terms require deletion within 30 days. Purge timing and a reinstall before the purge: [`15-trust.md`](./15-trust.md).
+`shop.offboard` runs in the `priority` class and does SHP-052 in one transaction. Running jobs stop at their next step, because the job wrapper checks the shop's status. The bootstrap answers `404`; link hosts keep answering until the purge. `shop/redact` arrives 48 hours after the uninstall; Shopify's API terms require deletion within 30 days. The purge order is `shops.purge_due_at` (SHP-054); purge timing and a reinstall before the purge: [`15-trust.md`](./15-trust.md).
 
 ### 4.13 Environments and development stores
 
@@ -385,14 +385,14 @@ Read for edge cases, never for code: `src/lib/shopify-throttle.mjs`, `shopify-re
 
 Four tenant tables with the standard policy. Timestamps are `timestamptz`; columns are `pii:none` unless marked. Consolidated definitions: [`03-data-model.md`](./03-data-model.md).
 
-- **`shop_installations`** — one row per shop (primary key `shop_id`). `app_client_id text`, `status text` (`active`, `uninstalled`), `granted_scopes text[]`, `access_token_enc bytea`, `refresh_token_enc bytea`, `key_id text`, `access_expires_at`, `refresh_expires_at`, `token_state text`, `token_failures int`, `lease_until`, `lease_owner text`, `throttled_until`, `installed_at`, `uninstalled_at`, `last_webhook_at`, `last_bootstrap_at`. Retention: life of the shop; tokens nulled at uninstall.
-- **`webhook_inbox`** — one row per delivery; unique `(shop_id, vendor, vendor_event_id)`. `id`, `vendor text`, `vendor_event_id text`, `topic text`, `shopify_resource_id bigint` (`pii:identifier`), `triggered_at`, `api_version text`, `payload jsonb` (`pii:contact` for compliance topics), `status text`, `attempts int`, `received_at`, `processed_at`. Retention: payload nulled 7 days after processing, row deleted after 30 days; a compliance payload lives until its request is closed.
+- **`shop_installations`** — one row per shop (primary key `shop_id`). `app_client_id text`, `status text` (`active`, `uninstalled`), `granted_scopes text[]`, `access_token_enc bytea`, `refresh_token_enc bytea`, `key_id uuid` (the `shop_keys.id` of both envelopes), `access_token_expires_at`, `refresh_token_expires_at`, `token_state text` (`ok`, `refresh_failing`, `reauth_required`, `revoked`), `consecutive_failures int`, `token_lease_until`, `token_lease_owner text`, `throttled_until`, `installed_at`, `uninstalled_at`, `last_webhook_at`, `last_bootstrap_at`. Retention: life of the shop; tokens nulled at uninstall.
+- **`webhook_inbox`** — one row per delivery; unique `(shop_id, vendor, vendor_event_id)`. `id`, `vendor text`, `vendor_event_id text`, `topic text`, `shopify_resource_id bigint` (`pii:identifier`), `triggered_at`, `api_version text`, `payload jsonb` (`pii:contact` for compliance topics and mail-provider events), `status text` (`pending`, `processed`, `ignored`, `failed`), `attempts int`, `received_at`, `processed_at`. Retention: payload nulled 7 days after processing, row deleted after 30 days; a compliance payload lives until its request is closed. A mail-provider event is stored under the shop of its echoed message id, resolved at intake ([`17-messaging.md`](./17-messaging.md) 4.10); an event of a `platform_messages` row or an unmatched event under the internal shop.
 - **`shopify_outbox`** — unique `(shop_id, kind, subject_key)` where status is `pending` or `blocked`. `id`, `kind text`, `subject_key text` (`pii:identifier`), `target jsonb` (`pii:identifier`), `status text` (`pending`, `blocked`, `done`, `dead`, `cancelled`), `attempts int`, `next_attempt_at`, `last_error_code text`, `created_at`, `done_at`. Retention: 90 days after `done` or `cancelled`; `dead` rows until resolved.
 - **`sync_runs`** — unique `(shop_id, kind)` where status is `running`. `id`, `kind text` (`catalog_import`, `customers_import`, `orders_import`, `reconcile`, `reconcile_full`), `mode text` (`bulk`, `paginated`), `scope text` (`full`; `contacts` for a `customers_import` that only refills the contact columns after a plan upgrade, [`14-customers.md`](./14-customers.md)), `status text` (`running`, `done`, `incomplete`, `failed`), `shopify_bulk_operation_id bigint`, `floor_at`, `checkpoint jsonb`, `counts jsonb` (including `fields_withheld`, the fields Shopify withheld, CUS-009), `started_at`, `finished_at`, `error_code text`. Retention: 90 days; the newest `done` run per shop and kind is kept.
 
-`shop.install` and `shop/update` write these columns of `shops`: `shopify_shop_id`, `myshopify_domain`, `primary_domain`, `name`, `currency`, `iana_timezone`, `primary_locale`, `country_code`, `shopify_plan`, `is_development`, `status`. `shop.install` also sets `shops.slug` once: the myshopify subdomain, lowercased, reduced to `[a-z0-9-]`, at most 30 characters, a number appended on collision; the reserved slugs `acme`, `api`, `app`, `dns`, `ingress`, `mail`, `mx`, `ops`, `staging`, `status` and `www` are refused, because the slug names the shop's link host `<slug>.{{link_domain}}` ([`40-infrastructure.md`](./40-infrastructure.md)).
+`shop.install` and `shop/update` write these columns of `shops`: `shopify_shop_id`, `myshopify_domain`, `primary_domain`, `name`, `contact_email` (`pii:contact`, the shop's contact address), `storefront_origins` (the `https://` origins of its storefront domains, AUT-059), `currency`, `iana_timezone`, `primary_locale`, `country_code`, `shopify_plan`, `is_development`, `status`. `shop.install` also sets `shops.slug` once: the myshopify subdomain, lowercased, reduced to `[a-z0-9-]`, at most 30 characters, a number appended on collision; the reserved slugs `acme`, `api`, `app`, `dns`, `ingress`, `mail`, `mx`, `ops`, `staging`, `status` and `www` are refused, because the slug names the shop's link host `<slug>.{{link_domain}}` ([`40-infrastructure.md`](./40-infrastructure.md)). A purged shop's slug may be taken by a later shop, because every link token names its shop and a purged shop answers 410 `shop_gone` (TRU-061). `shops.status` is `installing` from the first upsert until `shop.install`, then `active` or `country_not_served`; `switching` during a Data Act retrieval period from `shops.switching_notice_at` ([`41-privacy-security.md`](./41-privacy-security.md) 4.17); `offboarding` after the uninstall; `purged` ([`15-trust.md`](./15-trust.md) 4.14).
 
-Erasure plan: `trust.erasePerson` deletes inbox rows and cancels outbox rows that carry the person's Shopify id. Purge plan: every row of the shop in the four tables.
+Erasure plan: `trust.erasePerson` deletes inbox rows that carry the person's Shopify id; a mail-provider payload holds an address that erasure cannot find, so only its 7-day window removes it. It first cancels the person's pending outbox rows, then queues its own target-state rows ([`14-customers.md`](./14-customers.md) 4.11, [`15-trust.md`](./15-trust.md) 4.11, [`16-outreach.md`](./16-outreach.md) §5), which the push delivers. Purge plan: every row of the shop in the four tables.
 
 ## 6. Interfaces
 
@@ -401,7 +401,7 @@ Erasure plan: `trust.erasePerson` deletes inbox rows and cancels outbox rows tha
 - **Events:** `shop.installed`, `shop.uninstalled`.
 - **Public interface of `packages/shopify`:** `withAdminClient`, `registerResource({ type, scopes, query, map, write, handleMissing })`, `runImport(shopId, kind)`, `enqueueOutbox(tx, kind, subjectKey, target)`, `verifyWebhook`, `verifyProxy`, `getShopHealth(shopId)`.
 - **Alert codes:** `shopify.admin_api_forbidden`, `shopify.api_version_mismatch`, `shopify.token_degraded`, `shopify.token_reauth_required`, `shopify.webhooks_silent`, `shopify.webhooks_platform_silent`, `shopify.webhook_signature_failures`, `shopify.reconcile_late`, `shopify.bulk_idle`, `shopify.outbox_dead`, `shopify.erasure_burst`, `shopify.purge_trigger_missing`.
-- **Error codes:** `shopify_session_invalid`, `webhook_signature_invalid`, `proxy_signature_invalid`, `proxy_timestamp_stale`, `shop_not_installed`, `shopify_token_unavailable`, `shopify_scope_missing`.
+- **Error codes:** `shopify_session_invalid`, `webhook_signature_invalid`, `proxy_signature_invalid`, `proxy_timestamp_stale`, `shop_not_installed`, `shopify_token_busy`, `shopify_scope_missing`.
 - **Feature flag:** `shopify.events_subscriptions` (off, section 10). Settings and entitlement keys: none.
 
 ## 7. User interface

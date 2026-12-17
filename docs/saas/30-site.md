@@ -512,6 +512,7 @@ The pages of section 4 are the interface, tested at 360, 768, 1,024 and 1,440 px
 - OPEN (owner): prices public during the pilot phase. Default: yes, because [`22`](./22-billing.md) fixes them and cost is the first question.
 - OPEN (owner, O14): the reply promise. Default: one business day.
 - OPEN (owner): a hosted EU scheduler for demo slots. Default: none; one would first need a register entry and an ADR.
+- OPEN (owner): the options of the demo form's revenue band and e-mail tool (`site_requests.revenue_band`, `email_tool`). Default: the key of the plan whose `revenue_band_eur` holds the band (`start`, `grow`, `scale`, `enterprise`) or `below`; `klaviyo`, `shopify_email`, `mailchimp`, `brevo`, `cleverreach`, `rapidmail`, `other`, `none`.
 - OPEN (owner): pilot results and quotes. Default: only with a verdict and written permission.
 - OPEN (owner): „in fünf Minuten“ in the integration heading. Default: not before [`20`](./20-onboarding.md) measures the median install time.
 - OPEN (owner, with the lawyer): German as binding language; the comparison pages.

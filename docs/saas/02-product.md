@@ -206,7 +206,7 @@ Rules, each learned in the PoC:
 
 ### 4.4 Vertical packs
 
-A pack is data, not code: a folder `packages/packs/<pack_key>/`, released as an immutable row in `packs`. Format and publish flow: [`13-brain.md`](./13-brain.md). A pack has nine parts.
+A pack is data, not code: a file `packs/<pack_key>/<version>.json`, released as an immutable row in `packs`. Format and publish flow: [`13-brain.md`](./13-brain.md). A pack has ten parts.
 
 | Part | Content |
 | --- | --- |
@@ -219,6 +219,7 @@ A pack is data, not code: a folder `packages/packs/<pack_key>/`, released as an 
 | Evaluation conversations | Scripted cases with the expected behaviour |
 | Analysis categories | Topic and objection lists for conversation analysis |
 | Play parameters | Default thresholds for shops with little history; from P4 pack plays and a seasonal calendar |
+| Measurement fallbacks | Values for the shop measurements of [`14-customers.md`](./14-customers.md) while a shop's own history is below the minimum base |
 
 The five need dimensions are the same in every pack, so shops of different packs stay comparable.
 
@@ -328,15 +329,15 @@ This chapter owns no table. It fixes what the hooks need; the owner chapters and
 
 | Table | Owner | Required by this chapter | pii |
 | --- | --- | --- | --- |
-| `packs` (platform) | 13 | One row per `(pack_key, version)`; `status`; `content jsonb` with the nine parts | none |
-| `shop_packs` | 13 | `pack_key`, `version`, `active`; one active row per shop | none |
+| `packs` (platform) | 13 | One row per `(pack_key, version)`; `status`; `content jsonb` with the ten parts | none |
+| `shop_packs` | 13 | `pack_key`, `pack_version`, `active`; one active row per shop | none |
 | `brain_versions` | 13 | `pack_key`, `pack_version` | none |
 | `brain_items` | 13 | `origin`, `library_key` (nullable) | none |
 | `change_log` | 13 | Per publish: `brain_version_id`, `items_added`, `items_changed`, `items_removed`, actor | identifier |
 | `conversations` | 11 | `outcome`, `brain_version_id` | behaviour |
 | `conversation_analyses` | 11 | `assessment`, `need_keys text[]`, `unmet_need_key`, `unmet_reason` | behaviour |
 | `need_profiles` | 11 | `need_keys text[]` | behaviour |
-| `recommendations` (new) | 11 | Per card shown: `conversation_id`, `message_id`, `product_id`, `variant_id`, `need_keys text[]`, `position`, `outcome`, `is_test` | behaviour |
+| `recommendations` (new) | 11 | Per product shown in a card: `conversation_id`, `message_id`, `product_id` and `variant_id` (nullable, set to null when the product or variant is deleted), `need_keys text[]`, `position`, `outcome`, `is_test` | behaviour |
 | `signals` | 16 | `play_key`, `customer_id`, `episode_key`, `outcome`; unique on `(shop_id, play_key, customer_id, episode_key)` | behaviour |
 | `pooled_contributions` | 18 | `pack_key`, `metric_key`, `period_start`, `numerator`, `denominator`, `value_days` | none |
 | `benchmarks` (platform) | 18 | `pack_key`, `metric_key`, `period_start`, `shop_count`, `value`, `interval_low`, `interval_high` | none |

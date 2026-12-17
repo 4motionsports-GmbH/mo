@@ -253,7 +253,7 @@ At most 5 per shop, one default; local part `[a-z0-9._-]{1,40}`. Address, displa
 
 `mail.render(document, context)` is pure: validate the document against the block vocabulary → MJML of the design → HTML → lints → text part. The same input gives the same bytes. Designs are code modules in `packages/mail/designs`: `classic` (P1) and `editorial` (P3), both one 600 px column. A shipped design key is final; a redesign gets a new key.
 
-**Brand tokens.** Value order: set by a person, read from the theme, Shopify's brand settings, default.
+**Brand tokens.** The group `mail` of `brand_tokens.tokens`; the group `widget` belongs to [`12-widget.md`](./12-widget.md). Value order: set by a person, read from the theme, Shopify's brand settings, default.
 
 | Token | Default | Rule |
 | --- | --- | --- |
@@ -324,7 +324,7 @@ Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use th
 - `doi_confirm` has a plain layout: shop name as text, the consent text of chapter 15, one button, the footer. When the provider accepts it, the send step reports the acceptance to Trust in the same transaction, so the `doi_requests` row turns `sent` and the consent `pending` (TRU-010); a refusal or failure reports `failed`. Its `outbound_messages` row belongs to the retention class `consent_evidence` of chapter 15, not to the class of other mails.
 - `conversation_summary` holds the transcript and the products recommended in it; no offer, no further product.
 - Default: no mail confirms an unsubscribe, because a further mail to someone who just left is unwelcome.
-- Mails without a shop (sign-in link, operator notices) are recorded in `platform_messages`.
+- Mails without a shop (`signin_link`; `staff_notice` to an operator) are recorded in `platform_messages`; an `invitation` has a shop and stays in `outbound_messages`.
 - `support_forward` carries the redacted text of the request (DOC-042) and the subject `[S-<number>] <category> · <shop domain>`; `incident_notice` uses the subject „Störung bei {component} – aktueller Stand“ / "Disruption affecting {component} – current state" ([`31`](./31-docs.md) 7).
 - `site_request_ack` and `site_request_team` are sent under the internal shop (`shops.is_internal`); the team mail carries only the request's reference, its kind and a link to `/requests` in the ops console, never the sender's details.
 
@@ -352,7 +352,7 @@ Images are re-encoded with metadata stripped. `/m/` answers with `Cache-Control:
 
 ### 4.10 Events
 
-`POST /webhooks/mail/<provider>`: verify (AUT-038), insert into `webhook_inbox` with key `<provider>:<event id>` (or a body hash), answer `200`. `mail.event.process` maps each event with the adapter's table. An event is matched by the echoed message id, else the provider message id, never by address; an unmatched one is kept 30 days and counted.
+`POST /webhooks/mail/<provider>`: verify (AUT-038), find the shop of the echoed message id, else of the provider message id (`db.asPlatform('mail.event_match')`; an event of a `platform_messages` row or an unmatched event goes under the internal shop), insert into `webhook_inbox` under that shop with key `<provider>:<event id>` (or a body hash), answer `200`. `mail.event.process` maps each event with the adapter's table. An event is matched by the echoed message id, else the provider message id, never by address; an unmatched one is kept 30 days and counted.
 
 | Normalised event | On `outbound_messages` | Further effect |
 | --- | --- | --- |
@@ -394,6 +394,8 @@ Shops send from the provider's shared, warm IP addresses. Mailbox groups come fr
 | Provider account: complaints above 0.08 % of delivered in 7 days | Freeze every step-up; alert the operator |
 | Provider account: above 0.2 % | Pause all marketing; alert |
 
+Default: the freeze and the pause of a provider account are its open operator alerts (`mail.provider_step_up_frozen`, `mail.provider_paused`, under the internal shop); step-ups and marketing sends of the shops on that provider check them, and an operator lifts them by resolving the alert.
+
 `mail.reputation.evaluate` runs hourly per shop and after every complaint or policy rejection. The hard-bounce rate is 1 %, not the research brief's 2 %, to match the Certified Senders Alliance's ceiling. A second pause within 30 days is lifted only by an operator.
 
 ### 4.12 Queues and limits
@@ -406,7 +408,7 @@ Shops send from the provider's shared, warm IP addresses. Mailbox groups come fr
 
 **P2.** Replies normally go straight to the reply address. Mail sent to the sending domain itself reaches the provider's inbound route; `mail.inbound.forward` re-wraps it (From `"<sender name> via <shop>" <forward@notify.{{domain}}>`, `Reply-To` the original sender) for the identity's reply address. Nothing is stored; at most 50 forwards a day per shop.
 
-**P4.** Inbound replies become Desk items (chapter 16). This chapter adds the table `inbound_messages`, matching by MSG-054, HTML sanitising and a `mailto:` unsubscribe address.
+**P4.** Inbound replies become Desk items (chapter 16). This chapter adds the table `inbound_messages` (the sender address encrypted, like `outbound_messages.recipient`), matching by MSG-054, HTML sanitising and a `mailto:` unsubscribe address.
 
 **Letters (P4).** Letters get their own port `LetterProvider` in `packages/mail/letters`. Rules from the PoC: the address comes only from the latest completed order; the order row exists before submission and is the idempotency anchor; every letter passes the gate chain with the postal rules of chapter 15; a postage budget per shop caps spending. The vendor is open (section 10).
 
@@ -419,21 +421,21 @@ pii class in brackets where it is not `none`. Exact shapes: [`03-data-model.md`]
 | Table | Columns | Keys, retention |
 | --- | --- | --- |
 | `sending_domains` | `shop_id`, `id`, `domain`, `label`, `dns_key`, `mode`, `dns_host_key`, `status`, `records` (jsonb: expected and found), `provider_refs` (jsonb), `provider_credentials` (encrypted), `auth_result` (jsonb), `handoff_token_hash`, `handoff_expires_at`, `dmarc_policy`, `warmup_stage`, `warmup_stage_since`, `daily_cap`, `failed_checks`, `verified_at`, `last_checked_at` | One not `removed` per shop; `domain` and `dns_key` unique across all shops; a `dns_key` is never reused; kept until purge |
-| `sender_identities` | `shop_id`, `id`, `sending_domain_id`, `local_part`, `display_name`, `reply_to` [contact], `reply_token_hash`, `reply_confirmed_at`, `is_default`, `status` (`pending`, `active`, `archived`) | Unique `(shop_id, local_part)` among active; archived, never deleted |
+| `sender_identities` | `shop_id`, `id`, `sending_domain_id`, `local_part`, `display_name`, `reply_to` [contact; plain, the merchant's address], `reply_token_hash`, `reply_confirmed_at`, `is_default`, `status` (`pending`, `active`, `archived`) | Unique `(shop_id, local_part)` among active; archived, never deleted |
 | `link_hosts` | `shop_id`, `id`, `host`, `kind` (`platform`, `merchant`), `status` (`pending_dns`, `pending_certificate`, `active`, `retired`), `use_for_marketing` | `host` unique across all shops; looked up by `db.asPlatform('mail.link_host_lookup')`, cached 60 seconds |
 | `mail_templates` — a shop's version of a template | `shop_id`, `id`, `template_key`, `version`, `design_key`, `overrides` (jsonb: text slots per locale), `status` (`draft`, `active`, `archived`), `created_by` | Unique `(shop_id, template_key, version)`; one `active` per key; a save names the expected version, else `409 version_conflict`; never deleted. Without a row the platform default in code applies |
-| `brand_tokens` | `shop_id`, `tokens` (jsonb), `sources` (jsonb per token), `probed_at`, `probe_requested_at`, `version`, `updated_by` | One row per shop |
+| `brand_tokens` | `shop_id`, `tokens` (jsonb, groups `widget` and `mail`), `sources` (jsonb per token), `probed_at`, `probe_requested_at`, `version`, `updated_by` | One row per shop |
 | `mail_images` (new) — images mails reference | `shop_id`, `id`, `key`, `class`, `storage_path`, `width`, `height`, `bytes`, `last_referenced_at` | Unique `(shop_id, key)`; object under `shops/<shop_id>/mail/`; removed by `mail.image.sweep` |
-| `sending_pauses` (new) — pauses and halved caps | `shop_id`, `id`, `scope` (`shop`, `mailbox_group`), `mailbox_group`, `reason`, `evidence` (jsonb: counts only), `cap_before`, `started_at`, `lifted_at`, `lifted_by` | Kept 24 months |
-| `platform_messages` (new, platform table) — mails without a shop | `id`, `user_id`, `recipient` [contact], `email_hash`, and the delivery columns below | On the allow-list because the recipient is an account or operator, not a shop's person; deleted after 30 days |
+| `sending_pauses` (new) — pauses and halved caps | `shop_id`, `id`, `scope` (`shop`, `mailbox_group`), `mailbox_group`, `reason` (pause: `complaints`, `hard_bounces`, `policy_rejection`, `dns_failing`; halved cap: `single_complaint`, `unsubscribes`, `deferrals`), `evidence` (jsonb: counts only), `cap_before`, `started_at`, `ends_at` (a halved cap: 7 days on), `lifted_at`, `lifted_by`, `lifted_by_kind` (`member`, `operator`, `system`) | Kept 24 months |
+| `platform_messages` (new, platform table) — mails without a shop | `id`, `user_id`, `template_key` (`signin_link`, `staff_notice`), `recipient` [contact; plain, staff contact], `email_hash`, and the delivery columns below | On the allow-list because the recipient is an account or operator, not a shop's person; deleted after 30 days |
 
 Columns this chapter needs on tables of chapter 16:
 
-- `outbound_messages`: `stream`, `template_key`, `delivery_class`, `is_test`, `recipient` [contact], `email_hash`, `mailbox_group`, `sender_identity_id`, `link_host_id`, `document` [content], `content_hash`, `subject`, `html`, `text` [content], `bytes`, `status`, `refusal_code`, `attempt`, `claimed_at`, `not_before`, `gate_checked_at`, `provider`, `provider_message_id`, `accepted_at`, `delivered_at`, `first_deferred_at`, `bounced_at`, `bounce_class`, `complained_at`. Index `(shop_id, status, not_before)`; unique `(provider, provider_message_id)`.
+- `outbound_messages`: `stream`, `template_key`, `delivery_class`, `is_test`, `recipient` [contact; encrypted `bytea` in every row], `email_hash`, `mailbox_group`, `sender_identity_id`, `link_host_id`, `document` [content], `content_hash`, `subject`, `html`, `text` [content], `bytes`, `status`, `refusal_code`, `attempt`, `claimed_at`, `not_before`, `gate_checked_at`, `provider`, `provider_message_id`, `accepted_at`, `delivered_at`, `first_deferred_at`, `bounced_at`, `bounce_class`, `complained_at`. Index `(shop_id, status, not_before)`; unique `(provider, provider_message_id)` and `(id)`, read only through `db.asPlatform('mail.event_match')`; unique `(shop_id, approval_id)`.
 - `message_events`: `outbound_message_id`, `type`, `bounce_class`, `smtp_status`, `provider`, `provider_event_id`, `occurred_at`; unique per provider event.
-- `links`: `outbound_message_id` (null for a shared counter), `scope_key`, `position`, `kind`, `target_url`, `first_clicked_at` [behaviour], `click_count`, `scanner_count`.
+- `links`: `outbound_message_id` (null for a shared counter: one row per `(scope_key, target_url)`, kept until purge), `scope_key`, `position`, `kind`, `target_url`, `first_clicked_at` [behaviour], `click_count`, `scanner_count`.
 
-Also needed: `shops.slug` (chapter 10); the settings `legal.imprint` and `legal.privacy_url`, and the functions `trust.isSuppressed` and `trust.suppress` (chapter 15). Raw provider payloads in `webhook_inbox` hold addresses and are deleted 7 days after processing.
+Also needed: `shops.slug` (chapter 10); the settings `legal.imprint` and `legal.privacy_url`, and the functions `trust.isSuppressed` and `trust.suppress` (chapter 15). Raw provider payloads in `webhook_inbox` hold addresses and are deleted 7 days after processing; erasure cannot find them, so only this window removes them.
 
 ## 6. Interfaces
 
@@ -451,7 +453,7 @@ Also needed: `shops.slug` (chapter 10); the settings `legal.imprint` and `legal.
 | Flags | `mail.route.transactional` (`scaleway`), `mail.route.marketing` (`lettermint`), `mail.domain_connect` (off), `mail.inbound_forward` (on) |
 | Permission | `mail.sending.manage` (matrix in chapter 19) |
 | Entitlement keys | None |
-| Alert codes | `mail.domain_dns_failing`, `mail.sending_paused`, `mail.outcome_uncertain`, `mail.quota_high`, `mail.webhook_silent` (mails accepted, no provider event for 24 hours) |
+| Alert codes | `mail.domain_dns_failing`, `mail.sending_paused`, `mail.outcome_uncertain`, `mail.quota_high`, `mail.webhook_silent` (mails accepted, no provider event for 24 hours), `mail.provider_step_up_frozen`, `mail.provider_paused` (4.11) |
 | Error codes | `needs_own_domain`, `sending_domain_not_ready`, `sender_identity_invalid`, `sending_paused`, `warmup_cap_reached`, `outside_send_window`, `recipient_suppressed`, `gate_stale`, `mail_content_changed`, `mail_footer_incomplete`, `mail_header_missing`, `mail_too_large`, `mail_lint_failed`, `link_target_not_allowed`, `provider_rejected`, `mail_outcome_uncertain`, `version_conflict` |
 | Environment | Registry: `MAIL_PROVIDER_KEY_TRANSACTIONAL`, `MAIL_PROVIDER_KEY_MARKETING`. New: `MAIL_PROVIDER_KEY_MARKETING_SECOND`; `MAIL_WEBHOOK_SECRET_<PROVIDER>` in place of the single `MAIL_WEBHOOK_SECRET` |
 
@@ -488,7 +490,7 @@ Screens are placed by [`19-admin-app.md`](./19-admin-app.md); the wizard is also
 | Sub-processors | Scaleway, Lettermint and AhaSend are register entries before use. A provider sees address, subject and body of the mails it carries. |
 | Stored bodies | HTML and text of an accepted mail are evidence, kept under chapter 15's retention; a secret template's body is never stored. |
 | Abuse of sending | Test mails go to members only; mails to typed addresses are capped per address and shop (section 4.8). |
-| Dangling DNS | A removed domain's zone names resolve to nothing and its `dns_key` is never reused, so another shop cannot claim an abandoned merchant record. |
+| Dangling DNS | A removed domain's zone names resolve to nothing and its `dns_key` is never reused, so another shop cannot claim an abandoned merchant record. Default: after the purge, when no row holds the key any longer, its 60 random bits make a repeat negligible. |
 | Machine routes | Link hosts and webhook routes are exempt from the proof-of-work challenge and from limits that could block a mailbox provider's one-click request. |
 | DKIM rotation | Yearly, through the idle selector; no merchant action. |
 | Transactional provider down | Class `critical` fails over (section 4.1); other classes wait with back-off; alert. |
@@ -520,7 +522,7 @@ Screens are placed by [`19-admin-app.md`](./19-admin-app.md); the wizard is also
 - **OPEN (owner):** accounts at Scaleway, Lettermint and AhaSend (O11) and the domains `{{domain}}` and `{{link_domain}}` (O5). The platform sending domain needs weeks of warm-up before the first pilot. Default: fake and vendor sandboxes until then.
 - **OPEN (owner):** Lettermint's written answer whether it switches its hosted unsubscribe off and accepts several hundred customer domains. Default: Lettermint; if it refuses, `ahasend` becomes primary once it confirmed EU-only data.
 - **OPEN (owner, with the lawyer):** may the shop's logo appear in the confirmation mail. Default: no image.
-- **OPEN (owner):** the letter vendor. The PoC used a Swiss vendor (adequacy decision, outside the EU); EU vendors are unexamined. Default: no letter code before P4.
+- **OPEN (owner):** the letter vendor. The PoC used a Swiss vendor (adequacy decision, outside the EU); EU vendors are unexamined. Default: no letter code before P4; the letter order table (the idempotency anchor of 4.13) is defined with the vendor.
 - **Differences from the foundation, reported:** it names two adapters and one webhook secret; a real marketing fallback needs a third adapter and one secret per provider. The brief advises a second platform domain for staff mail; this chapter keeps the foundation's single `notify.{{domain}}`.
 - **Decision recorded:** transactional mail stays on the platform domain for good (MSG-004), unlike the business plan's chapter 7.8.
 

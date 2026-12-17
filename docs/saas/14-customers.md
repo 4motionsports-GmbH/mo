@@ -323,17 +323,17 @@ The `writer` role answers in the member's language in at most 1,200 characters (
 The survivor is the row with a Shopify id; between two leads, the older row. `customers.merge(tx, { survivorId, mergedId, reason, actor })`:
 
 1. Lock both rows in id order. Refuse two Shopify ids (`merge_not_allowed`), an erased side (`erased`) and a row changed since the candidate was shown (`conflict`).
-2. Apply the merge plan `packages/modules/customers/merge-plan.ts`. Each (table, column) is `repoint`, `keep_or_drop` (keep the survivor's row; move the other only when the survivor has none) or `drop` (derived data). The plan test parses `db/migrations/*.sql`.
+2. Apply the merge plan `packages/modules/customers/merge-plan.ts`. Each (table, column) is `repoint`, `keep_or_drop` (keep the survivor's row; move the other only when the survivor has none) or `drop` (derived data); history columns (`merge_candidates`) keep the merged id. The plan test parses `db/migrations/*.sql`. Further entries: `repoint` for `customer_identities`, `orders`, `exports.subject_id` and the `customer_id` of `desk_items`, `outbound_messages`, `discount_codes`, `integration_outbox` and `inbound_messages`; `keep_or_drop` for `signals`, `campaign_recipients` and `holdout_assignments`. Before repointing, an open play or campaign item of the merged person is resolved with `merged` where the survivor has one (OUT-007).
 3. Fill the survivor's empty contact columns from the merged row, encrypted again for the survivor's row.
 4. Call chapter 15's consent merge in the same transaction.
 5. Delete the merged row, store its id as `merged_customer_id` on the candidate, set `facts_dirty_at` and drop the survivor's profile.
 6. Audit `customers.merged`; emit `customers.customer.merged`.
 
-A candidate ends as `merged`, `kept_apart` or `obsolete`, the last when a side is erased or merged elsewhere.
+A candidate ends as `merged`, `kept_apart` or `obsolete`, the last when a side is merged elsewhere; an erasure deletes every candidate naming the person.
 
 ### 4.11 Write-back to Shopify [P3]
 
-The facts run derives each Shopify customer's target tags from chapter 16's segment list, each with the prefix `customers.shopify_tag_prefix` (default `advisor:`, independent of the product name as in O24). It queues `customer.tags` only when the set's hash differs from `customers.shopify_tags_hash`. Metafields go through `metafield.set` in the app's namespace with keys `lifecycle_stage`, `value_tier`, `next_reorder_on`, `last_consultation_on` and `need_keys`. An erasure also queues the empty set.
+The facts run derives each Shopify customer's target tags from chapter 16's segment list, each with the prefix `customers.shopify_tag_prefix` (default `advisor:`, independent of the product name as in O24). It queues `customer.tags` only when the set's hash differs from `customers.shopify_tags_hash`. Metafields go through `metafield.set` in the app's namespace with keys `lifecycle_stage`, `value_tier`, `next_reorder_on`, `last_consultation_on` and `need_keys`. An erasure also queues the empty set; default: it also clears the five metafields, as an objection to profiling does (CUS-061).
 
 ### 4.12 Currency and VAT
 
@@ -366,6 +366,7 @@ Every table has `shop_id`, a uuid v7 `id` unless a primary key is named, `create
 
 - **Encryption.** XChaCha20-Poly1305 with the shop's data key (`shop_keys`, chapter 21); associated data `shop_id|customers|<column>|<id>`. A merge encrypts moved values again.
 - **Search tokens.** First name, last name, the address's local part and its domain are lower-cased, stripped of diacritics, `ß` → `ss`, and split at spaces, dots and hyphens. Each token and each prefix of 3 to 12 characters is stored as HMAC-SHA-256 under `KEY_SEARCH_TOKEN` over `shop_id` and the token. A query token must match one hash.
+- **Address hash.** Default: `email_hash` is HMAC-SHA-256 under `KEY_EMAIL_HASH` over `shop_id` and the normalised address (CUS-005), like the search tokens, so one address does not link persons across shops.
 - **Mirror.** Mirror rows follow Shopify and erasure ([`15-trust.md`](./15-trust.md) §4.12). `identity_link_codes` belongs to chapter 21.
 
 ## 6. Interfaces
@@ -425,7 +426,7 @@ The detail's badges are stage, value tier, consent and „{n}× beraten“ / "ad
 
 ## 8. Privacy, security and failure behaviour
 
-- **Minimal record.** The address serves sending and matching, the first name greetings and memory, the last name recognition by staff, locale the mail language, country the jurisdiction gate. Nothing else of Shopify's contact data is stored, and Free shops store none (CUS-006).
+- **Minimal record.** The address serves sending and matching, the first name greetings and memory, the last name recognition by staff, locale the mail language, country the jurisdiction gate. Nothing else of Shopify's contact data is stored, and a shop that has never held `customers.list` stores no address and no name of a Shopify customer (CUS-006).
 - **Erasure.** `customers.erasePersonData` deletes links, facts, profile and candidates and anonymises the person's orders (clears `customer_id`, `shopify_customer_id` and `name`) before chapter 15 deletes the row, so shop totals stay right.
 - **Purge.** `purgeShopData` deletes every table; deleting the data key last leaves backups without readable contact data.
 - **Logs and models.** Logs carry ids only. Model inputs follow CUS-044 and 11's back-office rules; „Fragen zum Kunden“ stores no text.
