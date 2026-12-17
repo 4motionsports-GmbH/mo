@@ -243,7 +243,7 @@ The content hash covers the document with send-time values (code, link tokens) b
 | `Feedback-ID` | `<play or campaign key>:mkt:<shop key>:<sender id>` | `<template key>:txn:<shop key>:<sender id>` | same |
 | `X-Auto-Response-Suppress` | `OOF, AutoReply` | `All` | `All` |
 
-`To` holds one address; `Cc` and `Bcc` are never used. Only `Message-ID` identifies the message. The AI marker header is defined in [`41-privacy-security.md`](./41-privacy-security.md). No `mailto:` unsubscribe exists before P4.
+`To` holds one address; `Cc` and `Bcc` are never used. Only `Message-ID` identifies the message. The AI marker header `X-AI-Generated` (`assisted; reviewed=human`, from P4 also `generated; reviewed=sample`) is set from `outbound_messages.ai_generated`, listed in the DKIM `h=` tag and mirrored in the HTML part, as [`41-privacy-security.md`](./41-privacy-security.md) 4.13 defines. No `mailto:` unsubscribe exists before P4.
 
 ### 4.6 Sender identities
 

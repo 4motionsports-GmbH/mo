@@ -106,7 +106,7 @@ The module keeps a minimal local copy of a shop's customers and orders, and ever
 
 - **CUS-043** [P2] An AI profile must be generated only through `ai.object` at call site `customers.profile` (role `helper`, budget `backoffice`) and only for a customer eligible under section 4.8.
 - **CUS-044** [P2] A profile input must hold only the allowed inputs of section 4.8, and a fixture test must prove that none of the excluded data reaches the model.
-- **CUS-045** [P2] Code must reject a summary containing an address, URL, five-digit run, currency amount or the customer's name, and mark the profile `failed` after one retry.
+- **CUS-045** [P2] Code must reject a summary containing an address, URL, five-digit run, currency amount, the customer's name or a term of the special-category word list (SEC-028), and mark the profile `failed` after one retry.
 - **CUS-046** [P2] A profile must be regenerated only after its input hash changed, at most once per customer per day and `customers.profiles.nightly_max` times per shop per night.
 - **CUS-047** [P2] `customers.dropProfile` must delete the profile in the caller's transaction when chapter 15 records an objection to profiling, and every read must re-check `trust.mayPersonalise` with use `profile`.
 - **CUS-048** [P2] `customers.getAdvisorMemory` must return only the fields of section 4.9 of [`11-advisor.md`](./11-advisor.md), read fresh, and nothing for an erased, merged-away or objecting person.

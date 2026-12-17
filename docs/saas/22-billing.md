@@ -344,6 +344,8 @@ Timing: BIL-035; an upgrade opens new periods. A switch to Free is cancelled at 
 | Extra shops beyond `shops` | Full plan price from their next cycle, after their owner's approval; else Free |
 | Reports, Brain, conversations, customers, consent | Kept; screens the plan lacks show `not_entitled`; the export holds everything |
 
+A switching notice under the Data Act is no plan change: the shop keeps its data read-only and free for at least 30 days while the app stays installed, and neither the export nor the switch is charged ([`41-privacy-security.md`](./41-privacy-security.md) 4.17).
+
 ### 4.10 Shopify's Billing API
 
 Default (B22): the Billing API in euro, one 30-day recurring line and one usage line per subscription, because App Pricing bills in US dollars without usage caps or one-time charges, irreversibly.

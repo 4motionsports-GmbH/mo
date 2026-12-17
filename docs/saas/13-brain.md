@@ -323,6 +323,7 @@ A pack version is one JSON file, validated by the Zod schema `packages/core/pack
 | `no_urls` · `no_prices` · `no_ids` | A text contains a URL or domain; an amount with a currency sign or code; a number of six or more digits or `gid://` |
 | `keys` | A key of the previous release is missing without `retired_in`, a key is reused, `merged_into` names an inactive key, or more than 150 need keys are active |
 | `references` | A question, shopper, evaluation, rule or season names an inactive need key |
+| `special_categories` | A need key, structured field or analysis label names a special category of Art. 9 GDPR (health condition, religion, sexual life and the others), checked against the word list in `packages/core/special-categories.ts` (SEC-028) |
 | `patterns` | A forbidden-claim pattern does not compile in RE2 syntax |
 | `layer_size` | Layer 2 of one language exceeds 12,000 characters |
 

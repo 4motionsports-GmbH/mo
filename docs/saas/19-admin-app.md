@@ -232,6 +232,7 @@ A subscriber in `packages/platform/notifications` turns domain events and shop-s
 | `billing.plan` | Trial ending (`billing.trial.ending`), plan changed, a change scheduled, billing frozen (`billing.plan.changed`) | warning | O A | yes | P1 |
 | `trust.attestation` | A legal text needs a new confirmation (`trust.attestation.required`) | critical | O A | yes | P1 |
 | `trust.request` | A data request arrives (`trust.request.received`); again 7 days before its deadline | critical | O A | yes | P1 |
+| `security.incident` | An incident notice for the shop (`incident_notices`); an in-app banner stays until a member chooses „Gelesen“ / "Acknowledge" | critical | O A | yes | P1 |
 | alert code of a module | A health check of section 7.3 fails | by check | O A | no | P1 |
 | `advisor.handover` | `advisor.handover.requested` | info | O A E | no | P1 |
 | `support.view` | A support view started | — | O | no | P1 |
@@ -398,6 +399,7 @@ Hostname `ops.{{domain}}`; routes below it.
 | Flags | `/flags` | Registry with defaults and per-shop overrides · set, clear |
 | Dead letters | `/dead-letters` | Failed jobs by queue: error code, attempts, shop · retry, discard, retry all of one code |
 | Capacity | `/capacity` | `capacity_limits` (ADM-049) · edit limit and threshold, record a manual check |
+| Incidents | `/incidents` | `security_incidents`: status, kind, severity, scope per shop · open, record containment, notify affected shops with confirmation ([`41-privacy-security.md`](./41-privacy-security.md) 4.11) |
 | Versions | `/versions` | Shopify API version and end date; runtime, Shopify packages, model ids with retirement dates; `platform_deadlines` · add or close a deadline |
 | Audit | `/audit` | Platform audit log and support views · filter, export |
 | Operators | `/operators` | Operator accounts · create, disable (`operator_admin` only) |

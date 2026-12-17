@@ -109,7 +109,7 @@ One choice per concern. An alternative is used only after an architecture decisi
 | PDF | Gotenberg (self-hosted HTML-to-PDF) | Reports and agreements from the same HTML templates |
 | Tests | Vitest (unit; integration against a real PostgreSQL started by Testcontainers from the production image), Playwright (end-to-end, accessibility with axe, screenshots), Mailpit (mail sink), k6 (load) | See [`42-quality.md`](./42-quality.md) |
 | Observability | OpenTelemetry in every process; JSON logs with `pino`; an OpenTelemetry Collector feeding self-hosted VictoriaMetrics, VictoriaLogs and VictoriaTraces with Grafana on top; errors to self-hosted GlitchTip through the Sentry SDK; an uptime probe and status page (Gatus) on a small server at a second EU provider | Vendor-neutral; no personal data leaves our servers; the probe must not share the platform's fate |
-| Analytics | Website: self-hosted, cookieless Umami. Product: own event table in PostgreSQL; no third-party script in the admin or the widget | No consent banner on the site; no further sub-processor |
+| Analytics | Website: self-hosted, cookieless Umami. Product: own event table in PostgreSQL; no third-party script, font, pixel or tracker in the admin, the widget or mails other than Shopify's own (App Bridge, theme-extension hosting; SEC-029) | No consent banner on the site; no further sub-processor |
 | Bot defence | Self-hosted proof-of-work challenge (ALTCHA) on public forms, rate limits kept in PostgreSQL, honeypot fields | Nothing leaves our servers; no cookies |
 | Feature flags | Own tables with a typed registry in code (section 7) | No vendor needed |
 | Hosting | Hetzner Cloud, Germany; second Hetzner location for backups | See [`40-infrastructure.md`](./40-infrastructure.md) |
@@ -301,13 +301,17 @@ Decisions taken while the chapters were written, binding like the rest of this f
 - **Hashes outlive key rotation.** Rows that hold only an `email_hash` (suppressions, erasure tombstones, the trust journal) keep the id of the key that made them; a retired `EMAIL_HASH` key stays `verify` for them ([`21-auth.md`](./21-auth.md)).
 - **Purge date.** The purge of an uninstalled shop runs 28 days after the uninstall; the merchant can export everything until then (default until the lawyer answers, O32).
 - **Contact data is encrypted.** E-mail, first and last name in `customers` are encrypted with the shop's data key like a stored secret (AUT-050); search uses keyed hashes of whole words and prefixes (`KEY_SEARCH_TOKEN`), so lists cannot search inside words or sort by name; a Free shop stores no contact data ([`14-customers.md`](./14-customers.md); owner question O34).
+- **Legal clearances.** A lawyer's answer that changes platform-wide behaviour is a `legal_clearances` row (`key`, `version`, `status`); code that depends on one refuses without a `cleared` row, for example `proof.pooling` without `pooling.anonymisation` (SEC-051). Per-country answers stay jurisdiction-policy versions and per-shop confirmations stay attestations (TRU-020).
+- **AI marker on mails.** `mail.deliver` sets the header `X-AI-Generated` from `outbound_messages.ai_generated`, signs it under DKIM and mirrors it in the HTML part ([`41-privacy-security.md`](./41-privacy-security.md) 4.13).
+- **Reading personal data is audited.** Every read of one person's stored data writes the audit event `data.personal.read`, at most one per actor, subject and hour (SEC-021).
+- **Switching under the Data Act.** After a merchant's switching notice the app stays installed in a read-only, free retrieval state for at least 30 days; an earlier uninstall starts the 28-day purge with a warning ([`41-privacy-security.md`](./41-privacy-security.md) 4.17).
 - **One trial per Shopify shop,** recorded in `trial_grants` by `shopify_shop_id`; the row survives uninstall and purge ([`22-billing.md`](./22-billing.md)).
 
 ### 9.1 Tables
 
 | Area | Tables |
 | --- | --- |
-| Tenancy and access | `organizations`, `shops`, `shop_installations`, `users`, `memberships`, `invitations`, `identity_link_codes`, `auth_sessions`, `auth_passkeys`, `auth_verifications`, `api_keys`, `audit_log` |
+| Tenancy and access | `organizations`, `shops`, `shop_installations`, `users`, `memberships`, `invitations`, `identity_link_codes`, `auth_sessions`, `auth_passkeys`, `auth_verifications`, `api_keys`, `audit_log`, `platform_audit_log` (platform), `rate_limit_buckets` (platform) |
 | Configuration | `shop_settings`, `shop_settings_history`, `feature_flags`, `shop_feature_flags`, `attestations`, `brand_tokens` |
 | Billing | `subscriptions`, `usage_periods`, `usage_events`, `top_ups`, `trial_grants` (platform) |
 | Catalog | `products`, `product_variants`, `collections`, `product_collections`, `variant_prices`, `product_documents`, `shop_pages`, `catalog_sync_state` |
@@ -318,9 +322,9 @@ Decisions taken while the chapters were written, binding like the rest of this f
 | Outreach | `plays`, `shop_plays`, `signals`, `desk_items`, `drafts`, `approvals`, `campaigns`, `campaign_recipients`, `outbound_messages`, `message_events`, `discount_codes`, `links`, `holdout_assignments` |
 | Messaging | `sending_domains`, `sender_identities`, `link_hosts`, `mail_templates` |
 | Proof | `attribution_tokens`, `attributions`, `experiments`, `experiment_assignments`, `experiment_results`, `metric_snapshots`, `reports`, `pooled_contributions`, `benchmarks`, `improvement_suggestions` |
-| Integration and operations | `webhook_inbox`, `outbox_events`, `shopify_outbox`, `sync_runs`, `webhook_endpoints`, `webhook_deliveries`, `alerts`, `capacity_limits`, `onboarding_states` |
+| Integration and operations | `webhook_inbox`, `outbox_events`, `shopify_outbox`, `sync_runs`, `webhook_endpoints`, `webhook_deliveries`, `alerts`, `capacity_limits`, `onboarding_states`, `legal_clearances` (platform), `security_incidents` (platform), `incident_notices` |
 
-Platform tables without `shop_id` (allow-list): `organizations`, `users`, `auth_*`, `feature_flags`, `packs`, `plays`, `jurisdiction_policies`, `benchmarks`, `capacity_limits`, `trial_grants` (survives purge, because one Shopify shop gets one trial), and the queue's own schema.
+Platform tables without `shop_id` (allow-list): `organizations`, `users`, `auth_*`, `feature_flags`, `packs`, `plays`, `jurisdiction_policies`, `benchmarks`, `capacity_limits`, `trial_grants` (survives purge, because one Shopify shop gets one trial), `platform_audit_log`, `rate_limit_buckets`, `legal_clearances`, `security_incidents`, and the queue's own schema.
 
 ### 9.2 Routes
 
@@ -339,7 +343,7 @@ Platform tables without `shop_id` (allow-list): `organizations`, `users`, `auth_
 
 ### 9.3 Jobs
 
-`shop.install` · `shop.offboard` · `shop.purge` · `shopify.webhook.process` · `shopify.outbox.push` · `shopify.token.refresh` · `shopify.reconcile.run` · `catalog.import.run` · `catalog.product.sync` · `catalog.document.generate` · `catalog.document.embed` · `brain.draft.generate` · `brain.rehearsal.run` · `advisor.conversation.analyze` · `customers.import.run` · `customers.facts.compute` · `customers.profile.generate` · `customers.xray.compute` · `trust.dsr.process` · `trust.retention.run` · `trust.export.build` · `trust.doi.expire` · `trust.deadlines.check` · `trust.journal.export` · `trust.journal.replay` · `outreach.signals.detect` · `outreach.draft.generate` · `outreach.message.send` · `outreach.digest.send` · `mail.event.process` · `mail.domain.verify` · `proof.order.attribute` · `proof.experiment.evaluate` · `proof.report.generate` · `proof.metrics.snapshot` · `proof.benchmarks.compute` · `billing.usage.rollup` · `billing.subscription.sync` · `billing.subscription.cancel` · `billing.topup.charge` · `platform.events.dispatch` · `platform.alerts.evaluate`
+`shop.install` · `shop.offboard` · `shop.purge` · `shopify.webhook.process` · `shopify.outbox.push` · `shopify.token.refresh` · `shopify.reconcile.run` · `catalog.import.run` · `catalog.product.sync` · `catalog.document.generate` · `catalog.document.embed` · `brain.draft.generate` · `brain.rehearsal.run` · `advisor.conversation.analyze` · `customers.import.run` · `customers.facts.compute` · `customers.profile.generate` · `customers.xray.compute` · `trust.dsr.process` · `trust.retention.run` · `trust.export.build` · `trust.doi.expire` · `trust.deadlines.check` · `trust.journal.export` · `trust.journal.replay` · `outreach.signals.detect` · `outreach.draft.generate` · `outreach.message.send` · `outreach.digest.send` · `mail.event.process` · `mail.domain.verify` · `proof.order.attribute` · `proof.experiment.evaluate` · `proof.report.generate` · `proof.metrics.snapshot` · `proof.benchmarks.compute` · `billing.usage.rollup` · `billing.subscription.sync` · `billing.subscription.cancel` · `billing.topup.charge` · `platform.region.assert` · `platform.events.dispatch` · `platform.alerts.evaluate`
 
 ### 9.4 Events
 
