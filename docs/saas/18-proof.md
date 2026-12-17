@@ -37,61 +37,61 @@ The glossary of chapter 02 defines Proof, attribution tier, control group, verdi
 
 ### 3.1 Tokens and stamps
 
-- **PRF-001** [P1] A token must hold 128 random bits in base64url and be stored only as its SHA-256 hash, because a copy of the table must not yield usable stamps.
+- **PRF-001** [P1] A token must hold 128 random bits in base64url and be stored only as its SHA-256 hash, because a table copy must not yield usable stamps.
 - **PRF-002** [P1] A token must name one source (`widget`, `advisor_cart`, `mail`) and one subject, and be reused for that pair, because one subject's orders must resolve to one record.
-- **PRF-003** [P1] The stamp mode must default to `consent_or_requested_cart` and be `consent` in every shop while the platform flag `proof.stamp_requested_cart` is off, because counsel may reject the legal brief's reading.
-- **PRF-004** [P1] `proof.mintToken` must return no token where the stamp mode requires the analytics signal and the request lacks it, because the brief allows a stamp only with consent or for a cart the shopper asked for.
+- **PRF-003** [P1] The stamp mode must default to `consent_or_requested_cart` and be `consent` in every shop while the platform flag `proof.stamp_requested_cart` is off, because counsel may reject the brief's reading.
+- **PRF-004** [P1] `proof.mintToken` must return no token when the mode needs the analytics signal and the request lacks it, because the legal brief requires it.
 - **PRF-005** [P2] A mail token must be minted only for a message whose click measurement is `person`, because a per-recipient link parameter measures a person ([`15-trust.md`](./15-trust.md)).
-- **PRF-006** [P1] A token minted in a test conversation, on the Try-it screen or for a test send must carry `is_test`, and an order carrying it must be listed as a test and counted nowhere, because staff verify the pipeline with real orders.
+- **PRF-006** [P1] A test-mode token must carry `is_test`; an order carrying it must be listed as a test and counted nowhere, because staff test with real orders.
 - **PRF-007** [P1] A token must be deleted 67 days after its last anchor, the longest window plus seven days, because it can no longer attribute.
 
 ### 3.2 Order processing
 
-- **PRF-008** [P1] `proof.attributeOrder` must be the only writer of `attributions` and run for every recorded order change, from webhooks and from the nightly reconcile, because one write path keeps one answer per order.
+- **PRF-008** [P1] `proof.attributeOrder` must be the only writer of `attributions` and run on every recorded order change, because one write path gives one answer per order.
 - **PRF-009** [P1] Running it twice on the same order state must leave the same row, because Shopify delivers webhooks at least once and out of order.
 - **PRF-010** [P1] A token must attribute an order only when its anchor lies inside the window before `processed_at`, because advice given after an order caused nothing.
-- **PRF-011** [P1] A token the ledger cannot use must be stored as an unresolved marker with reason `unknown_token` or `outside_window` and counted once per order, because silent losses hide a broken stamp.
+- **PRF-011** [P1] An unusable token must become an unresolved marker with reason `unknown_token` or `outside_window`, counted once per order, because silent losses hide a broken stamp.
 - **PRF-012** [P1] When several paths apply, the highest tier must win, then the latest anchor, and the others must be kept as secondary evidence, because every order counts once.
-- **PRF-013** [P1] A tier must never move down, while validity and amounts must follow the latest order state, because a refund changes the money, not the path to the order.
+- **PRF-013** [P1] A tier must never move down, while validity and amounts follow the latest order state, because a refund changes the money, not the path to the order.
 - **PRF-014** [P2] An order carrying a single-use offer code of [`16-outreach.md`](./16-outreach.md) must be attributed with path `offer_code` whatever its tokens, because a code survives every checkout path.
 - **PRF-015** [P1] The ledger must read no name, address, e-mail address or note from an order, because attribution needs ids, tokens, codes, lines and money only.
 
 ### 3.3 Tiers, window and money
 
 - **PRF-016** [P1] Tiers must be assigned exactly by the table of section 4.3, because merchants compare tiers across months.
-- **PRF-017** [P1] The window must default to 30 days, accept 7 to 60, and be stored on each row at first attribution, because an order keeps the rule it was judged by.
-- **PRF-018** [P1] Amounts must be those of valid orders in the shop currency, after refunds, net and gross apart, by the rules of [`14-customers.md`](./14-customers.md), and an order in a former shop currency must be excluded and counted.
-- **PRF-019** [P2] Credited revenue must count only `direct` and `assisted` orders and only the lines whose products the path had shown, because `influenced` orders show reach, not effect.
+- **PRF-017** [P1] The window must default to 30 days, accept 7 to 60, and be stored on each row at first attribution, because an order keeps its rule.
+- **PRF-018** [P1] Amounts must be valid-order amounts in the shop currency, after refunds, net and gross apart, by [`14-customers.md`](./14-customers.md); a former-currency order is excluded and counted, because currencies are never converted.
+- **PRF-019** [P1] Credited revenue must count only `direct` and `assisted` orders and only the lines whose products the path had shown, because `influenced` orders show reach, not effect.
 
 ### 3.4 Experiments
 
 - **PRF-020** [P2] Every comparison of groups must count each unit in the arm it was assigned to, because counting only users or recipients favours the treated group.
 - **PRF-021** [P2] A verdict other than `collecting` must require the minimum counts and the critical value of section 4.7 for its look, because repeated looks inflate false findings.
-- **PRF-022** [P2] A test must show its expected time to a verdict, computed from the shop's own traffic and base rate, before it can be started, because many shops cannot reach a verdict in useful time.
-- **PRF-023** [P2] A browser must be assigned to a launcher experiment only while the analytics signal allows device storage, and its arm must be stored only in `adv.x`, because the legal brief allows storage before interaction only with consent.
-- **PRF-024** [P2] A running experiment's share, duration and outcome must not change; a change must end it as `inconclusive` and start a new one, because a design fixed in advance makes the verdict valid.
+- **PRF-022** [P2] Before a test starts, its expected time to a verdict must be shown from the shop's own traffic, because many shops cannot reach one in useful time.
+- **PRF-023** [P2] A browser must join a launcher experiment only under the analytics signal, its arm stored only in `adv.x`, because the brief allows pre-interaction storage only with consent.
+- **PRF-024** [P2] A running experiment's share, duration and outcome must stay fixed; a change ends it as `inconclusive`, because only a fixed design yields a valid verdict.
 - **PRF-025** [P2] The standing holdout must be off by default, offer 5 or 10 %, and pause while a time-boxed test runs, because it withholds advice from real shoppers.
 - **PRF-026** [P2] A shop must have at most one running launcher test, because two splits of the same browsers confound each other.
-- **PRF-027** [P2] The comparison per play or campaign must use the draws of [`16-outreach.md`](./16-outreach.md), with a valid order within 30 days of the draw as outcome, because the draw is the randomisation.
+- **PRF-027** [P2] A play or campaign comparison must use the draws of [`16-outreach.md`](./16-outreach.md) and, as outcome, a valid order within 30 days, because the draw is the randomisation.
 
 ### 3.5 Before and after
 
-- **PRF-028** [P3] A published Brain change must be measured over the windows of [`13-brain.md`](./13-brain.md) with the tests of section 4.9, and read "fits with", never as a cause, because the comparison has no control group.
+- **PRF-028** [P3] A Brain change must be measured over the windows of [`13-brain.md`](./13-brain.md) by section 4.9 and read "fits with", never as a cause, because no control group exists.
 - **PRF-029** [P3] A before-and-after result must be `not_comparable` when a measurement annotation falls inside either window, because the windows then count differently.
 
 ### 3.6 Pooling and benchmarks
 
-- **PRF-030** [P2] Contribution and display must follow PRD-035 to PRD-039 of [`02-product.md`](./02-product.md) and the clearance rule SEC-051 of [`41-privacy-security.md`](./41-privacy-security.md), and a contribution must exclude development stores, test data and every figure with a denominator below 30.
+- **PRF-030** [P2] Pooling must follow PRD-035 to PRD-039 ([`02-product.md`](./02-product.md)) and SEC-051 ([`41-privacy-security.md`](./41-privacy-security.md)), and exclude development stores, test data and denominators below 30, because such bases distort shared figures.
 - **PRF-031** [P2] Turning the opt-in on must require an accepted processing agreement with the pooling clause, because the clause is the shop's instruction to pool ([`15-trust.md`](./15-trust.md)).
-- **PRF-032** [P3] A benchmark must cover the last three complete months and be stored with its shop count, interval and interval kind, because a merchant must see how solid it is.
+- **PRF-032** [P3] A benchmark must cover the last three complete months and store its shop count, interval and interval kind, because a merchant must see how solid it is.
 
 ### 3.7 Figures
 
-- **PRF-033** [P1] Every figure on a screen, in a mail or in a report must be a metric key of section 4.12 with its definition one click away, because one definition per number keeps every surface consistent.
-- **PRF-034** [P1] A metric key must never be renamed or redefined; a new definition must get a new key or definition version and a measurement annotation, because frozen snapshots must stay readable.
-- **PRF-035** [P1] A comparison with an earlier period must use a range of equal length, move rates in percentage points, and be hidden below a base of 30 or across a measurement annotation, because small bases and changed counting fake trends.
+- **PRF-033** [P1] Every figure shown or mailed must be a registry key of section 4.12 with its definition at hand, because one definition per number keeps surfaces consistent.
+- **PRF-034** [P1] A metric key must never be renamed or redefined; a new definition needs a new key or version plus a measurement annotation, because frozen snapshots must stay readable.
+- **PRF-035** [P1] A period comparison must use an equal-length range and percentage points, and be hidden below base 30 or across a measurement annotation, because those produce false trends.
 - **PRF-036** [P1] Test data and development stores must be excluded from every figure, because staff testing is not shop activity.
-- **PRF-037** [P1] A model must never compute, round, compare or estimate a number the merchant sees; a number in model text must be a placeholder that code fills, because principle 5 of [`01-foundation.md`](./01-foundation.md) forbids it.
+- **PRF-037** [P1] A model must never compute, compare or estimate a number the merchant sees; model text holds numbers only as placeholders, because principle 5 of [`01-foundation.md`](./01-foundation.md) forbids it.
 - **PRF-038** [P1] AI cost must be shown per area and period from `ai_calls` in euros, because the merchant should see what the product consumes.
 
 ### 3.8 Report, inspector and feedback
@@ -112,7 +112,7 @@ The glossary of chapter 02 defines Proof, attribution tier, control group, verdi
 | Source | Subject | Minted by | Carried as | Anchor |
 | --- | --- | --- | --- | --- |
 | `widget` | Visitor | `POST /v1/widget/attribution` | Cart attribute `_adv`; line property `_adv` on lines the widget adds | Latest consultation of the visitor |
-| `advisor_cart` | Visitor | `core.buildCartLink` in a conversation, also for the summary mail's cart link | `attributes[_adv_link]` in the cart link | Latest cart link built for the visitor |
+| `advisor_cart` | Visitor | `build_cart`, which passes it to `core.buildCartLink`; also the summary mail's cart link | `attributes[_adv_link]` in the cart link | Latest cart link built for the visitor |
 | `mail` [P2] | Sent message | Rendering at click measurement `person` | `_adv_link` in the mail's cart links; `advisor_ref` on other storefront targets | Latest person-level click on the message |
 
 1. `proof.mintToken(tx, { source, visitorId | messageId, analyticsAllowed, isTest })` returns the live token of the pair or a new one. For `advisor_cart` it adds the link's product ids to the token.
@@ -126,13 +126,13 @@ The glossary of chapter 02 defines Proof, attribution tier, control group, verdi
 
 1. Chapter 14 records an order insert or change. It stores the SHA-256 hashes of `_adv` and `_adv_link` values found in the order attributes and line properties, with their place, in `orders.attribution_markers`, and emits `customers.order.recorded`.
 2. The event enqueues `proof.order.attribute`, keyed by order id. The job runs `proof.attributeOrder(tx, orderId)` under `db.withShop`.
-3. An order that is `is_test` or carries only test tokens gets status `test` and nothing else.
+3. An order that is `is_test` or carries only test tokens gets status `test`. `proof.testOrdersSince(shopId, testToken, since)` returns the count and latest `processed_at` of such rows carrying that token, for the test-order check of [`20-onboarding.md`](./20-onboarding.md). Consumers of step 9's event ignore status `test`.
 4. Each marker is looked up by hash. An unknown hash becomes marker `unknown_token`; a token whose anchor lies outside the window becomes `outside_window`.
-5. Order discount codes are matched, ignoring case, against `discount_codes.code`: candidate path `offer_code` [P2].
+5. [P2] Order discount codes are matched, ignoring case, against `discount_codes.code`: candidate path `offer_code`.
 6. [P2] Person-level clicks of the ordering customer on mails inside the window give candidate `mail_click`. Visitors linked to the customer ([`14-customers.md`](./14-customers.md)) give candidate `customer_match`, only where `trust.mayPersonalise({ customerId, use: 'measure' })` is true.
 7. Every candidate gets a tier by section 4.3. The winner follows PRF-012; the others are stored in `secondary`.
 8. Amounts follow section 4.4. The row is upserted; tier and money state never move down.
-9. When tier, path or money state changed, `proof.order.attributed` is written through the outbox. Chapter 11 sets `purchased` on the conversations and recommendations it names; chapter 16 sets `signals.outcome = ordered`.
+9. When status, tier, path or money state changed, `proof.order.attributed` is written through the outbox. Chapter 11 sets `purchased` on the conversations and recommendations it names; chapter 16 sets `signals.outcome = ordered`.
 10. `proof.orders.sweep` re-runs, nightly, every order of the last 35 days that carries a marker or code, to repair missed events.
 
 Unresolved markers are counted per reason under „ohne Zuordnung“ / "not attributed". An order with no marker, code or match gets no row. Orders placed before installation have no token; Proof shows an empty state until the first attributed order.
@@ -154,7 +154,7 @@ Unresolved markers are counted per reason under „ohne Zuordnung“ / "not attr
 
 - **Money state** `pending` → `valid` → `partially_refunded` → `refunded`, or `cancelled`, derived from the order's validity and refunds by [`14-customers.md`](./14-customers.md). It never moves back; a contradicting later state is logged and ignored.
 - **Order amounts** `order_net_minor` and `order_gross_minor`: the order's net and gross after refunds by chapter 14's section 4.12, in the shop currency.
-- **Credited amounts** for `direct` and `assisted` rows: the sum over matched lines of line gross = `discounted_total_minor` × (quantity − refunded quantity) ÷ quantity, and line net = line gross − the same share of line `tax_minor` where taxes are included. A code without product restriction matches every line. Rounding is half up, once per order.
+- **Credited amounts** for `direct` and `assisted` rows sum the matched lines. Line gross = `discounted_total_minor` × (quantity − refunded quantity) ÷ quantity; line net subtracts the same share of line `tax_minor` where taxes are included. A code without product restriction matches every line. Rounding is half up, once per order.
 - An order in a former shop currency gets money state `excluded` and is counted, never converted.
 
 ### 4.5 Storefront counts
@@ -180,10 +180,10 @@ The web pixel [P1] runs only after analytics consent and sends to `POST /v1/pixe
 Browser assignment:
 
 1. The widget configuration carries the running experiment's key, control share and end date.
-2. At the first page view where `analyticsProcessingAllowed()` is true and no `adv.v` exists, the loader draws with `crypto.getRandomValues` and writes `adv.x = { k, a, u, s }`: key, arm, a random 128-bit unit id, start day.
+2. At the first page view with `analyticsProcessingAllowed()` true and no `adv.v`, the loader draws with `crypto.getRandomValues`. It writes `adv.x = { k, a, u, s }`: key, arm, a random 128-bit unit id, start day.
 3. Without the signal the browser stays outside the experiment and sees the normal widget. A unit never changes arm.
 4. The pixel's first `session` event of a unit creates its `experiment_assignments` row.
-5. A pixel `checkout` counts as the unit's outcome when its order is valid, was processed within 30 minutes of the event, lies inside the outcome window, and no other unit claimed it.
+5. A pixel `checkout` is the unit's outcome when its order is valid, processed within 30 minutes of the event, inside the outcome window, and unclaimed by another unit.
 
 Play and campaign units come from `holdout_assignments`, `signals` and `campaign_recipients`. `held_out` is the control arm; every other run that reached the draw is treatment, whether proposed, skipped, expired or sent. The outcome is a valid order of the customer within 30 days of the draw. A later run of the same scope for the customer inside those 30 days is no new unit. The order rate of sent mails alone appears only as a secondary figure labelled „kein Vergleich“ / "not a comparison".
 
@@ -202,12 +202,12 @@ lift = p_t/p_c − 1, interval exp(ln(p_t/p_c) ± 1.96·sqrt(1/x_t − 1/n_t + 1
 - **Minimum for any verdict:** 20 units with an order across both arms, and n·p ≥ 5 in each arm.
 - **Time-boxed test:** weekly looks, where |z| ≥ 3.0 ends it early; a final look after the outcome days with |z| ≥ 1.96.
 - **Standing holdout and control share:** monthly looks on cumulative counts with |z| ≥ 3.0 at every look.
-- **Verdicts:** `collecting` (no interval, no direction), `better`, `worse`, `no_difference` (final look below 1.96, with its interval), `inconclusive` (stopped by a member or by PRF-024).
+- **Verdicts:** `collecting` (no interval, no direction), `better`, `worse`, `no_difference` (final look below 1.96, with its interval), `inconclusive` (stopped by a member or by PRF-024, or ended below the minimum).
 
 | Treatment | Control | z | p | Difference | Lift |
 | --- | --- | --- | --- | --- | --- |
 | 230 / 10,000 | 200 / 10,000 | 1.463 | 0.144 | −0.10 to +0.70 pp | −4.7 % to +38.7 % |
-| 260 / 10,000 | 200 / 10,000 | 2.830 | 0.005 | +0.19 to +1.02 pp | +8.3 % to +56.0 % |
+| 260 / 10,000 | 200 / 10,000 | 2.830 | 0.005 | +0.18 to +1.02 pp | +8.3 % to +56.0 % |
 | 150 / 5,000 | 100 / 5,000 | 3.203 | 0.001 | +0.39 to +1.62 pp | +16.8 % to +92.6 % |
 
 These golden values are unit tests. Row 2 is `better` at a final look and `collecting` at an interim one; row 3 ends a test early.
@@ -248,7 +248,7 @@ The dialog shows weeks for minimum lifts of 10, 20 and 30 %. Above 180 days it r
 3. On day 5 `proof.benchmarks.compute` runs under `db.asPlatform('benchmarks')` over the last three complete months, per pack, key and dimension, when five shops contributed and none holds over half the summed denominators.
 4. Both jobs first check for a `cleared` `legal_clearances` row for `pooling.anonymisation` (SEC-051) and do nothing without it.
 5. Rates: the median of shop rates with the 25th to 75th percentile (`interval_kind` `spread`). Day values: the median of shop medians, same interval. Comparisons of arms: the Mantel–Haenszel lift with its 95 % interval (`confidence`).
-6. P2 only collects. From P3 the flag `proof.benchmarks` shows benchmarks and the pooled comparison to shops that contributed in one of the three months; otherwise „Noch zu wenige Shops“ / "Not enough shops yet".
+6. P2 only collects. From P3 the flag `proof.benchmarks` shows benchmarks and the pooled comparison to shops that contributed in one of the three months. Below the thresholds a figure reads „Noch zu wenige Shops“ / "Not enough shops yet".
 
 The first set: `advisor.purchase_rate`, `advisor.need_unmet_rate`, `advisor.unmet_need_share` (five most frequent need keys), `consent.doi_confirm_rate`, `play.contact_order_rate` against `play.holdout_order_rate` per play, and the Customer X-ray figures 6 to 8 of [`14-customers.md`](./14-customers.md).
 
@@ -266,14 +266,14 @@ The first set: `advisor.purchase_rate`, `advisor.need_unmet_rate`, `advisor.unme
 
 | Key | Unit | Definition | Source |
 | --- | --- | --- | --- |
-| `advisor.sessions` | count | Consented storefront sessions | `storefront_daily` |
+| `storefront.sessions` | count | Consented storefront sessions | `storefront_daily` |
 | `advisor.conversations` · `advisor.reach` | count · rate | Conversations with a shopper turn · ÷ sessions | `conversations` |
 | `advisor.recommendation_rate` · `advisor.cart_rate` · `advisor.purchase_rate` | rate | Conversations at `recommended`, `cart_built`, `purchased` or higher ÷ conversations | `conversations` |
 | `advisor.click_rate` | rate | Recommendations `clicked` or higher ÷ recommendations | `recommendations` |
 | `advisor.need_unmet_rate` · `advisor.unmet_need_share` | rate | Assessed `need_unmet` ÷ analysed · per need key, share of `need_unmet` | `conversation_analyses` |
 | `advisor.handover_rate` | rate | Conversations with a handover ÷ conversations | `handovers` |
 | `advisor.helpful_share` | rate | Positive ÷ all ratings, per source | `conversation_feedback`, `mail_ratings` |
-| `revenue.attributed_orders` · `revenue.unresolved_orders` | count | Valid attributed orders per tier · orders with only unresolved markers, per reason | `attributions` |
+| `revenue.attributed_orders` · `revenue.unresolved_orders` | count | Valid attributed orders per tier · orders not counted, per reason (`unknown_token`, `outside_window`, `former_currency`) | `attributions` |
 | `revenue.attributed_net` · `revenue.attributed_gross` · `revenue.credited_net` | eur | Order amounts after refunds per tier · credited net | `attributions` |
 | `revenue.shop_net` · `revenue.attributed_share` | eur · rate | Net after refunds of all valid orders · attributed net ÷ shop net | `orders` |
 | `outreach.mails_sent` · `outreach.offers_redeemed` | count | Personal mails sent · codes redeemed on valid orders, per play | `outbound_messages`, `discount_codes` |
@@ -312,7 +312,7 @@ The first set: `advisor.purchase_rate`, `advisor.need_unmet_rate`, `advisor.unme
 ### 4.16 Improvement suggestions [P3]
 
 - `proof.suggestions.generate` runs weekly for shops entitled to `brain.suggestions`. Code picks candidates: frequent unmet need keys, answer-queue questions asked three times or more, answers rated −1.
-- The `analyst` drafts title, reason and proposed item, and rates impact, effort, confidence and risk as `low`, `medium` or `high`. Code copies the evidence figures from the snapshot.
+- The `analyst` drafts title, reason, proposed item and expected effect in words, and rates impact, effort, confidence and risk as `low`, `medium` or `high`. Code copies the evidence figures from the snapshot.
 - At most five are open; each expires after 30 days. Acceptance follows BRN-067; measurement follows section 4.9.
 
 **PoC reference.** `docs/ORDER_ATTRIBUTION.md`, `docs/BUSINESS_SNAPSHOT.md`, `docs/ADMIN_DASHBOARD.md` §5, `src/lib/order-attribution.mjs`, `src/lib/improvement-effects.mjs`, `src/lib/page-context.mjs` (experiment arms and sample size), `src/lib/business-snapshot-core.mjs`, `src/lib/kpi-releases.mjs`.
@@ -333,7 +333,7 @@ Tenant tables with `shop_id` and the policy, except `benchmarks`. Each has `id` 
 | `reports` | `period_start`, `state` (`ready`, `failed`), `snapshot`, `recommendations`, `pdf_keys` | Unique `(shop_id, period_start)` | Life of the shop |
 | `pooled_contributions` | Chapter 02's columns and `dimension` | Unique `(shop_id, pack_key, metric_key, dimension, period_start)` | Until opt-out or purge |
 | `benchmarks` (platform) | Chapter 02's columns, `dimension`, `interval_kind` | Unique `(pack_key, metric_key, dimension, period_start)` | Kept |
-| `improvement_suggestions` | `state` (`open`, `accepted`, `dismissed`, `expired`), `title`, `reason`, `proposal` (`content`), `evidence`, `success_metric`, `impact`, `effort`, `confidence`, `risk`, `ai_call_id`, `decided_by` (`identifier`), `expires_at`, `result` | Index `(shop_id, state)` | One year after the decision |
+| `improvement_suggestions` | `state` (`open`, `accepted`, `dismissed`, `expired`), `title`, `reason`, `proposal` (`content`), `evidence`, `expected_effect`, `success_metric`, `impact`, `effort`, `confidence`, `risk`, `ai_call_id`, `decided_by` (`identifier`), `expires_at`, `result` | Index `(shop_id, state)` | One year after the decision |
 | `mail_ratings` (new, P2) | `outbound_message_id`, `rating`, `reason`, `comment` (`content`), `created_by` (`identifier`) | Unique `(shop_id, outbound_message_id, created_by)` | With the message |
 | `shop_annotations` (new) | `day`, `text` (`content`), `created_by` (`identifier`) | Index `(shop_id, day)` | Life of the shop |
 
@@ -361,7 +361,7 @@ Screens, routes, permissions and notifications are chapter 19's. This chapter fi
 | Screen | Shows |
 | --- | --- |
 | Home | P1 tiles from `advisor.conversations`, `advisor.recommendation_rate`, `advisor.cart_rate`; P2 adds `revenue.attributed_net` per tier |
-| `/proof` | Headline `revenue.credited_net` (P1 `revenue.attributed_net`), AI cost, pay-back, the verdict sentence, one trend chart with annotations; groups Advice, Revenue, Outreach, Customers, Cost, Data quality; a freshness notice when chapter 10 reports `webhooks_silent` or `reconcile_late` |
+| `/proof` | Headline `revenue.credited_net`, AI cost, pay-back, the verdict sentence, one trend chart with annotations; groups Advice, Revenue, Outreach, Customers, Cost, Data quality; a freshness notice when chapter 10 reports `webhooks_silent` or `reconcile_late` |
 | `/proof/orders` | Date, order, tier, path, net, gross, money state, badge „Test“; filters by tier, path and state; unresolved markers per reason |
 | `/proof/tests` | Design, share, state, expected weeks, looks with counts, verdict; the start dialog with section 4.8's calculator |
 | `/proof/reports` | Months, the report, PDF in German or English |
@@ -393,7 +393,7 @@ Screens, routes, permissions and notifications are chapter 19's. This chapter fi
 3. A consultation 31 days before the order gives `outside_window`; a chat after the order changes nothing.
 4. An ordered card product gives `assisted`, another product `influenced`, a redeemed offer code `direct` (section 4.3).
 5. A former-currency order is excluded and counted; a test-token order shows „Test“ and counts nowhere.
-6. The golden values of sections 4.7 and 4.8 pass; five shop-month strata (230/9,500 against 10/500; 400/19,000 against 16/1,000; 50/2,850 against 2/150; 90/4,750 against 3/250; 70/3,800 against 3/200) give a pooled ratio of 1.300 with interval 0.926 to 1.827.
+6. The golden values of sections 4.7 and 4.8 pass. Five shop-month strata (230/9,500 against 10/500; 400/19,000 against 16/1,000; 50/2,850 against 2/150; 90/4,750 against 3/250; 70/3,800 against 3/200) give a pooled ratio of 1.300 with interval 0.926 to 1.827.
 7. Without the analytics signal no `adv.x` is written; the control arm shows no launcher; a deep link opens the panel and the unit stays in control.
 8. Skipped and expired play runs count in the treatment arm.
 9. Chapter 02's pooling check passes; without a cleared `pooling.anonymisation` row nothing is contributed.
@@ -403,10 +403,19 @@ Screens, routes, permissions and notifications are chapter 19's. This chapter fi
 
 ## 10. Open points
 
-- OPEN (owner, with the lawyer of [`41-privacy-security.md`](./41-privacy-security.md)): stamp mode `consent_or_requested_cart` without consent. Default: allowed, switchable off platform-wide by `proof.stamp_requested_cart`.
+- OPEN (owner, lawyer question L3 of [`41-privacy-security.md`](./41-privacy-security.md)): stamp mode `consent_or_requested_cart` without consent. Default: allowed, switchable off platform-wide by `proof.stamp_requested_cart`.
 - OPEN (owner): gross margin for pay-back. Default: 30 %, the business plan's figure.
 - OPEN (owner): standing holdout. Default: off, 5 or 10 % offered with the pooling opt-in.
 - OPEN (owner): attribution window. Default: 30 days, as in the PoC.
 - Deviations: chapter 02 places the visitor split in P1; chapter 12 ships `adv.x` in P2, so it is P2 here. WGT-003 forbids writes before interaction, yet `adv.x` is written at page load under the analytics signal: chapter 12 needs that exception. Chapter 02's benchmark "`sent` against `held_out`" is replaced by intention-to-treat. Chapter 19's example „Noch kein Ergebnis“ should read „Noch kein Urteil“.
-- Needed from other chapters: 12 — `line_properties` on cart adds, the experiment configuration and control-arm behaviour; 14 — `orders.attribution_markers`; 11 — `conversations.source_message_id`, `conversation_feedback.reason`, consuming `proof.order.attributed`; 16 — `signals.outcome = ordered`; 17 — tokens on links at level `person`, product ids of mail blocks; 22 — `billing.chargesForPeriod`; 19 — a permission for annotations.
-- To verify at build time: which checkout paths keep the cart attribute and the line property (cart page, drawer, cart link, wallet, „Buy it now“), in a Phase 0 test on a development store; that cart links keep `attributes[_adv_link]`; that underscore keys stay hidden from shoppers; the pixel's event names, its access to `adv.x` and the order id at checkout; whether `discounted_total_minor` includes order-level discounts.
+- Needed from other chapters:
+  - 12: `line_properties` on cart adds; the experiment configuration and the control arm.
+  - 14: `orders.attribution_markers`. 16: `signals.outcome = ordered`. 22: `billing.chargesForPeriod`.
+  - 11: `conversations.source_message_id`, `conversation_feedback.reason`, consuming `proof.order.attributed`.
+  - 17: tokens on links at level `person`; product ids of mail blocks.
+  - 19: a permission for merchant notes (default: `proof.tests.manage`).
+- To verify at build time:
+  - Which checkout paths keep the cart attribute and the line property (cart page, drawer, cart link, wallet, „Buy it now“), by Phase 0 test orders on a development store.
+  - That cart links keep `attributes[_adv_link]`, and that underscore keys stay hidden from shoppers.
+  - The pixel's event names, how it detects a session start, its access to `adv.x`, and the order id at checkout.
+  - Whether `discounted_total_minor` includes order-level discounts.
