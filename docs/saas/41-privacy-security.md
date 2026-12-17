@@ -71,7 +71,7 @@ Every personal column is classified, every outbound host is a registered sub-pro
 
 - **SEC-024** [P0] No log, metric, trace or error report may hold a `contact`, `content` or `sensitive` value, Shopify customer id, order name or IP address; a redaction test covers each sink.
 - **SEC-025** [P0] Error reports must be scrubbed inside the SDK hook for e-mail patterns, Shopify search phrases such as `email:"…"`, bearer tokens and link-token path segments before leaving the process.
-- **SEC-026** [P0] Metric labels must be limited to shop id, role, module, route id, call site, queue and outcome code.
+- **SEC-026** [P0] Labels of application metrics must be limited to shop id, role, module, route id, call site, queue and outcome code; host and database exporters may add instance and location ([`40-infrastructure.md`](./40-infrastructure.md)).
 - **SEC-027** [P1] A model input must contain only the classes section 4.9 allows for its call site, proved by one fixture test per call site.
 - **SEC-028** [P1] No need key, structured field, profile summary or analysis label may name a special category of Art. 9 GDPR; the pack check and the profile check must reject one.
 - **SEC-029** [P1] The widget, the merchant app and every mail must load no third-party script, font, pixel or tracker other than Shopify's own; the website may run only self-hosted, cookieless Umami.
@@ -173,6 +173,8 @@ The statement, verbatim, on the website, in the agreement and in the app; its wo
 >
 > **EN** "We store and process your shop's personal data in the European Union. Our servers are run by Hetzner in Germany; backup copies are also kept in Finland. Mistral AI, a French provider, and Hetzner process AI requests in data centres in the EU and the EFTA states, without storing them and without training on them. E-mails are sent by European providers. Some of these data centres belong to European subsidiaries of US groups; our list of sub-processors names every company in the chain. Outside our control: what you exchange with Shopify, what you send to other tools yourself, and e-mails on their way to the recipient's mailbox."
 
+If both German locations are lost, compute is restored in Helsinki (Finland, [`40-infrastructure.md`](./40-infrastructure.md) 4.12): merchants get a notice the same day, and the sentence on servers reads „in Deutschland und vorübergehend in Finnland“ / "in Germany and temporarily in Finland" until compute is back in Germany.
+
 The honest exceptions are exactly these: Shopify as the merchant's platform; recipients' mailbox providers; connectors the merchant enables (SEC-016); EU data centres of US groups in Mistral's chain (O9); Shopify's CDN for the standalone shell; source-code hosting at GitHub, which holds no personal data (SEC-020).
 
 ### 4.5 Sub-processor register
@@ -188,7 +190,7 @@ Each entry holds `key`, legal entity and seat, role (`subprocessor`, `merchant_p
 | `lettermint` | Lettermint B.V., Zwolle, NL | EU only; chain UpCloud, OVHcloud, Postmastery | Marketing mail; transactional fallback · address, subject, body | DPA online · P2 (O28) |
 | `ahasend` | AhaSend B.V., Amsterdam, NL | Germany, Finland (Hetzner); chain also BG, NO; optional US site unused | Second marketing route · address, subject, body | DPA online; EU-only not confirmed in writing · off until O28 |
 
-Entries with another role, listed for honesty: Shopify International Ltd (merchant's processor); Shopify's CDN (our controller role; staff IP address and browser); Klaviyo [P3] (SEC-016); GitHub (code only); the uptime probe at a second EU provider; AI coding agents (synthetic data); recipients' mailbox providers. The support mailbox and a demo scheduler get entries before first use.
+Entries with another role, listed for honesty: Shopify International Ltd (merchant's processor); Shopify's CDN (our controller role; staff IP address and browser); Klaviyo [P3] (SEC-016); GitHub (code only); the uptime probe, status page and paging relay at a second EU provider (default Scaleway, `fr-par`, role `no_personal_data`); Let's Encrypt (certificates; host names only); AI coding agents (synthetic data); recipients' mailbox providers. The support mailbox and a demo scheduler get entries before first use.
 
 ### 4.6 Data-processing agreement
 
@@ -231,7 +233,7 @@ Shopify's protected customer data, level 1: (1) minimum data — C-13; (2) infor
 ### 4.8 Isolation beyond the database
 
 - Every cache key, object key, queue payload, rate-limit key and vector query carries `shop_id`, checked against the request's or job's shop.
-- Object keys start with `shops/<shop_id>/`; signed URLs live at most 15 minutes.
+- Object keys start with `shops/<shop_id>/`. Private buckets are encrypted with customer-provided keys (SSE-C), so no browser reads a bucket directly: downloads stream through `edge` or `admin` behind our own signed link, valid at most 15 minutes.
 - Job payloads carry ids, never personal values; the worker sets `app.shop_id` before its first query.
 - A model call serves one shop's context.
 - Provider webhooks resolve the shop through the message id, never through an address.

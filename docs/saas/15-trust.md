@@ -392,7 +392,7 @@ Runtime roles get INSERT and SELECT on `consent_events` and `attestations`. Dele
 
 **Jobs:** `trust.dsr.process`, `trust.retention.run` (nightly per shop), `trust.export.build`, `shop.offboard`, `shop.purge`; new: `trust.doi.expire` (hourly), `trust.journal.export` (every minute), `trust.journal.replay` (every 5 minutes, and on demand with a restore point), `trust.deadlines.check` (daily: request deadlines, attestation expiry, text retirement, agreement notices).
 
-**Events:** emits `trust.consent.changed` (`customer_id`, `change`: `state` or `objection`), `trust.person.erased`, `shop.purged`, and the new `trust.request.received` and `trust.attestation.required`, which feed the notifications `trust.request` and `trust.attestation`. Consumes `shop.uninstalled` and `mail.message.complained`.
+**Events:** emits `trust.consent.changed` (`customer_id`, `change`: `state` or `objection`), `trust.person.erased`, `shop.purged`, and the new `trust.request.received` and `trust.attestation.required`, which feed the notifications `trust.request` and `trust.attestation`. Consumes `shop.uninstalled` and `mail.message.complained`. **Alert codes:** `trust.journal_backlog` (critical: unexported journal rows older than 10 minutes), `trust.retention_step_failed` (warning), `trust.request_overdue` (critical: a data request 3 days before its deadline without an answer).
 
 **Settings:** `legal.imprint` (company, legal form, address, representatives, register, VAT id, contact), `legal.imprint_url`, `legal.privacy_url` [P1]; `trust.requests.mode` (`automatic`) [P1]; `trust.consent_card.interval_days` (90; 0 disables) [P2]; `trust.shopify_erasure` (`false`) [P3].
 

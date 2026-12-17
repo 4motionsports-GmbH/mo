@@ -186,7 +186,7 @@ The registrable domain is derived from `shops.primary_domain` with the Public Su
 | `s1._domainkey.post`, `s2._domainkey.post` | CNAME | `s1.<dk>.dkim.dns.{{link_domain}}`, `s2.…` | DKIM with `d=post.<merchant domain>` |
 | `bounce.post` | CNAME | `<dk>.bounce.dns.{{link_domain}}` | Return path; SPF aligned in relaxed mode |
 | `_dmarc.post` | CNAME | `<dk>.dmarc.dns.{{link_domain}}` | DMARC record managed by the platform |
-| `link.post` | CNAME | `<dk>.link.dns.{{link_domain}}` | Link host on the merchant's name |
+| `link.post` | CNAME | `<dk>.link.dns.{{link_domain}}`, which points at `ingress.{{link_domain}}` ([`40-infrastructure.md`](./40-infrastructure.md)) | Link host on the merchant's name |
 | `post` | MX 10 | `mx.dns.{{link_domain}}` | Makes the From domain resolvable; inbound (section 4.13) |
 
 - DMARC is `v=DMARC1; p=none` during warm-up and `p=quarantine` after 30 days at the full cap without a pause. The deprecated `pct` tag is never written.
@@ -434,7 +434,7 @@ Also needed: `shops.slug` (chapter 10); the settings `legal.imprint` and `legal.
 | Kind | Names |
 | --- | --- |
 | Routes (registry) | `POST api.{{domain}}/webhooks/mail/<provider>`; on link hosts `GET /r/<token>`, `GET /m/<key>` |
-| Routes (new) | `POST api.{{domain}}/v1/widget/brand-probe` (bootstrap token); `GET app.{{domain}}/setup/dns/<token>`; `GET` and `POST app.{{domain}}/setup/reply/<token>` (random tokens, stored hashed); `GET /internal/tls/allow?host=` on `edge`, private network only, `200` for a known `link_hosts` row |
+| Routes (new) | `POST api.{{domain}}/v1/widget/brand-probe` (bootstrap token); `GET app.{{domain}}/setup/dns/<token>`; `GET` and `POST app.{{domain}}/setup/reply/<token>` (random tokens, stored hashed); `GET /internal/tls/allow?domain=` on `edge` (Caddy's on-demand ask; `host` is accepted as an alias), private network only, `200` for a known `link_hosts` row |
 | Jobs (registry) | `mail.event.process`, `mail.domain.verify` |
 | Jobs (new) | `mail.message.send`, `mail.message.reconcile`, `mail.reputation.evaluate`, `mail.image.sweep`, `mail.inbound.forward` |
 | Events (registry) | `mail.message.bounced`, `mail.message.complained` |
@@ -443,7 +443,7 @@ Also needed: `shops.slug` (chapter 10); the settings `legal.imprint` and `legal.
 | Flags | `mail.route.transactional` (`scaleway`), `mail.route.marketing` (`lettermint`), `mail.domain_connect` (off), `mail.inbound_forward` (on) |
 | Permission | `mail.sending.manage` (matrix in chapter 19) |
 | Entitlement keys | None |
-| Alert codes | `mail_domain_dns_failing`, `mail_sending_paused`, `mail_outcome_uncertain`, `mail_quota_high`, `mail_webhook_silent` (mails accepted, no provider event for 24 hours) |
+| Alert codes | `mail.domain_dns_failing`, `mail.sending_paused`, `mail.outcome_uncertain`, `mail.quota_high`, `mail.webhook_silent` (mails accepted, no provider event for 24 hours) |
 | Error codes | `needs_own_domain`, `sending_domain_not_ready`, `sender_identity_invalid`, `sending_paused`, `warmup_cap_reached`, `outside_send_window`, `recipient_suppressed`, `gate_stale`, `mail_content_changed`, `mail_footer_incomplete`, `mail_header_missing`, `mail_too_large`, `mail_lint_failed`, `link_target_not_allowed`, `provider_rejected`, `mail_outcome_uncertain`, `version_conflict` |
 | Environment | Registry: `MAIL_PROVIDER_KEY_TRANSACTIONAL`, `MAIL_PROVIDER_KEY_MARKETING`. New: `MAIL_PROVIDER_KEY_MARKETING_SECOND`; `MAIL_WEBHOOK_SECRET_<PROVIDER>` in place of the single `MAIL_WEBHOOK_SECRET` |
 

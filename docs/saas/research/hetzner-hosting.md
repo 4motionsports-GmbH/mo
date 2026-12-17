@@ -2,6 +2,8 @@
 
 Collected on 15 December 2026.
 
+> **Superseded in part (17 December 2026):** the topology and the monthly totals of section 5 are replaced by [`40-infrastructure.md`](../40-infrastructure.md) 4.17, which adds a monitoring node, volumes and TLS on the nodes (production about €172 / €343 / €775 instead of €137 / €315 / €700, plus staging and CI). The vendor facts below still stand as dated.
+
 **How.** Web-search extracts only. Every page fetch failed in this session (DNS resolution is blocked by the session's network policy; `docs.hetzner.com`, `www.hetzner.com`, `docs.hetzner.cloud` and the third-party sites would have to be allowed). Each fact therefore rests on a search-engine extract of the cited page, not on a full read. "Official" means the vendor's or project's own page; "tracker" means a third-party price or status site. Prices are EUR net (excl. VAT) per month unless stated. Numbers in brackets refer to the source list at the end, which carries URL and date.
 
 A second reading on the same day re-checked the version and API facts against the projects' own Git repositories and package registries [46]. It could not reach any Hetzner page either, so prices, limits and legal texts are marked "not confirmed" where they appear. What changed is listed under "Second reading" at the end.

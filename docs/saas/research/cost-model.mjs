@@ -76,8 +76,11 @@ console.log('conversation analysis', round(analysis, 5), '| catalog document', r
 console.log('monthly report', round(report, 3), '| rehearsal of 10 conversations', round(rehearsal, 2));
 console.log('first import, 20,000 purchase profiles', round(20_000 * profilePurchase, 2), '| 100,000', round(100_000 * profilePurchase, 2));
 
-// Infrastructure per shop and month (hetzner-hosting.md, reference topologies), EUR
-const INFRA = { pilots: 137 / 2, at50: 315 / 50, at500: 700 / 500 };
+// Infrastructure per shop and month, EUR: production topologies S, M, L of 40-infrastructure.md 4.17
+// (17 Dec 2026; the research brief's 137 / 315 / 700 had no monitoring node). Staging and CI are fixed cost.
+const PRODUCTION = { pilots: 172, at50: 343, at500: 775 };
+const STAGING_CI = { pilots: 82, at50: 82, at500: 116 };
+const INFRA = { pilots: PRODUCTION.pilots / 2, at50: PRODUCTION.at50 / 50, at500: PRODUCTION.at500 / 500 };
 const MAIL_SEND = 0.0015; // EUR per sent mail: EUR 15 for 10,000 mails at the marketing provider (eu-email-delivery.md, 16 Dec 2026)
 const SHOPIFY_FEE = 0.029; // processing fee on every charge; revenue share is 0 % up to USD 1M lifetime
 
@@ -114,5 +117,6 @@ const topUpPrice = 40 / 250; // EUR per extra conversation
 for (const c of [0.04, 0.09, 0.13]) console.log(`conversation top-up at EUR ${topUpPrice}: margin at cost ${c} = ${round((1 - (c + topUpPrice * SHOPIFY_FEE) / topUpPrice) * 100, 0)} %`);
 
 // Fixed cost before the first paying shop (per month)
-console.log('--- fixed platform cost, EUR per month: pilots', 137, '| 50 shops', 315, '| 500 shops', 700);
-console.log('break-even shops on the Start plan at 50-shop topology:', Math.ceil(315 / (149 - (costOfGoods(PLANS[0], 0.06, 0.6, 0) ))));
+const FIXED = (k) => PRODUCTION[k] + STAGING_CI[k];
+console.log('--- fixed platform cost incl. staging and CI, EUR per month: pilots', FIXED('pilots'), '| 50 shops', FIXED('at50'), '| 500 shops', FIXED('at500'));
+console.log('break-even shops on the Start plan at 50-shop topology:', Math.ceil(FIXED('at50') / (149 - (costOfGoods(PLANS[0], 0.06, 0.6, 0) ))));
