@@ -334,5 +334,3 @@ Closed incidents from the Done list of [`../ROLLOUT_TODO.md`](../ROLLOUT_TODO.md
 | --- | --- |
 | *as is*, *parametrise:*, *idea*, *client* | The four classes of section 2 |
 | Porting a test | Rewriting a PoC test's cases against the owner chapter's rule on the fixture shops, never copying the file |
-
-<!-- status: complete -->

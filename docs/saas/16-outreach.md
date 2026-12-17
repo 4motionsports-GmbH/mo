@@ -613,5 +613,3 @@ The offer block's wording belongs to chapter 17.
 - To verify at build time: Klaviyo's API (endpoints, limits, data location); no research brief covers it.
 - To verify at build time: the stop-word language test on 200 drafts per language; a small-model classifier replaces it if it errs above 1 %.
 - To verify at build time: whether the key `F` reaches the app inside Shopify's frame (spike of chapter 19).
-
-<!-- status: complete -->

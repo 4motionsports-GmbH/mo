@@ -457,5 +457,3 @@ Copy, German then English:
 - For [`02-product.md`](./02-product.md): `brain_items.origin` gains `draft`; starter rules sit in the part "Advice modes".
 - For [`11-advisor.md`](./11-advisor.md): add the flag `claim` to the level-1 list and a forbidden-claims check to the stream guard (legal checklist item 8); filter `product_documents.state = 'active'` in search; `get_policy` calls `brain.policyFor`.
 - For [`18-proof.md`](./18-proof.md): `improvement_suggestions`, the before-and-after tests and their verdicts. For [`19-admin-app.md`](./19-admin-app.md): the permission for exclusions (assumed `brain.versions.publish`) and the place of sources on `/brain`.
-
-<!-- status: complete -->

@@ -269,6 +269,7 @@ The work packages follow in build order.
 
 **Build:**
 - `pnpm docs:spec-check`: duplicate requirement ids, missing phase tags, broken relative links and anchors, `OPEN (owner)` lines without a default, tests naming unknown ids (DOC-024).
+- `pnpm docs:spec-check` also fails on an id used again after its `removed` or `not used` line and on a number missing inside the chapter's sequence or a subsection's block without such a line (DOC-024, 01 §11).
 - `docs/trace.json`, generated from test titles that name requirement ids and from manual records in `docs/qa/`, with a report of traced ids per phase (QA-005).
 - `docs/engineering/onboarding.md` and a weekly CI job that runs its commands on a fresh clone (DOC-029).
 - A first `pnpm docs:check` and the documentation checklist of 31 §4.17 in the pull-request template; the merge waits for both checks and the ticked list (DOC-047).
@@ -2196,6 +2197,7 @@ The work packages follow in build order.
 - Contract documents as immutable folders `packages/modules/trust/legal/<doc>/v<N>/` in German and English with `meta.json` (DOC-032); `material` unless recorded `editorial`, with CI refusing a material version effective under 30 days after its announcement (DOC-033); every version at a stable URL with a comparison (DOC-034).
 - Announcements of a new agreement version or sub-processor 30 days ahead with a way to object; chain changes within 3 working days (TRU-063, SEC-015).
 - The objection on `/app/trust/agreement` (`object`, `withdraw_objection`) until an announced agreement version or sub-processor change takes effect, with its audit rows and the operator alert `trust.agreement_objected`, offering the charge-free end through the switching path of 41 §4.17 (TRU-071).
+- The attestation kind `terms`: `accept` takes the current terms and the current agreement in one act, writing both attestations, `trust.terms.accepted` and `trust.agreement.accepted`; a `material` terms version applies at `effective_on` after its notice, counts as accepted and is shown for acceptance at the next visit (TRU-062, 31 §4.13).
 - `packages/db/inventory.ts` mapping every personal table to a data class, CI failing on a gap (SEC-007, completing what WP-0.13 prepared).
 - The legal centre generating per shop and language the agreement with Annexes 1 to 4, the processor record of Art. 30(2), the privacy-policy block, the sub-processor list and the pre-filled impact assessment (TRU-064, SEC-002, SEC-003, SEC-037).
 
@@ -2203,6 +2205,7 @@ The work packages follow in build order.
 - A customer or order import for a shop without an accepted agreement waits and starts after acceptance.
 - CI refuses a `material` agreement version that takes effect 20 days after its announcement.
 - An objection to an announced sub-processor change is recorded with its audit row and raises `trust.agreement_objected`; after `effective_on` the control is gone and the new version counts as accepted.
+- One acceptance writes the `terms` and `processing_agreement` attestations with both audit events; a terms version announced 30 days earlier counts as accepted at its `effective_on` and is offered for acceptance on the next visit.
 - Annex 1 changes when a table with a personal column is added, without a hand edit.
 - Every legal-centre document renders for fixture shops A and B in both languages.
 
@@ -2540,7 +2543,7 @@ The work packages follow in build order.
 | Size | L (about two days) |
 | Depends on | WP-1.24, WP-1.31, WP-1.49 |
 | Chapters | [`20`](./20-onboarding.md) §4.1–4.3, §4.12; [`03`](./03-data-model.md) (`onboarding_states`, `onboarding_steps`); [`02`](./02-product.md) §5 |
-| Requirements | ONB-001..ONB-006, ONB-010, ONB-011, ONB-012, PRD-025 |
+| Requirements | ONB-001..ONB-006, ONB-010, ONB-011, ONB-012, PRD-025, ONB-069 |
 | Needs from the owner | — |
 
 **Build:**
@@ -2550,6 +2553,7 @@ The work packages follow in build order.
 - „Gemeinsam einrichten“ on every screen creating a `support_requests` row with channel `setup`, shop, step and last `request_id` (ONB-005).
 - The wizard at the first request after install with „Wir verbinden Ihren Shop …“ until `shop.install` finished (ONB-010).
 - The country gate: `country_not_served` only and no import for an unserved country, re-run on `shop/update` and on a policy activation (ONB-011, ONB-012, PRD-025).
+- A save on a step that another member changed meanwhile answers `409 step_changed` against `onboarding_steps.version` (ONB-069).
 
 **Done when:**
 - Journey E1 continues into the wizard's first screen.
@@ -2603,7 +2607,7 @@ The work packages follow in build order.
 | Size | L (about two days) |
 | Depends on | WP-1.26, WP-1.32, WP-1.47 |
 | Chapters | [`41`](./41-privacy-security.md) §4.11; [`31`](./31-docs.md) §4.15, §7; [`03`](./03-data-model.md) (`security_incidents`, `incident_notices`, `status_incidents`); [`04`](./04-api.md) §8 |
-| Requirements | SEC-032..SEC-036, DOC-036..DOC-039 |
+| Requirements | SEC-032..SEC-036, DOC-036..DOC-039, OPS-095 |
 | Needs from the owner | The company seat and supervisory authority (O36 d); post-incident reports published (O41 a; default yes); the `security@` mailbox (O36 b) |
 
 **Build:**
@@ -2612,11 +2616,13 @@ The work packages follow in build order.
 - `incident_notices` and the `incident_notice` mail and in-app notice to owners and admins within 24 hours of confirming a shop as affected, with the Art. 33(3) content known so far, updated at least every 72 hours (SEC-034, SEC-035).
 - `status_incidents` and status posts from the templates of 31 §7: first post within 30 minutes of acknowledgement, next-update times, closing post; no shop, person or personal data named (DOC-036, DOC-037).
 - Reach by level: `critical` in app and by mail, `major` in app (DOC-038); post-incident reports in both languages within 5 business days, linked from the status page (DOC-039).
+- The notice mailbox `notices@{{domain}}` as abuse and notice contact of the Hetzner, mail-provider and AI-provider accounts, read every 5 minutes by `platform.notices.check`; each new message raises `platform.abuse_notice` (critical) until an operator resolves it after opening the `security_incidents` row with source `provider_notice`; runbook `provider-notice` (OPS-095).
 
 **Done when:**
 - A synthetic incident on staging runs through register, scope command, notice and status posts, as 41 §4.19 requires.
 - The scope command returns the affected fixture shops for a key id and window.
 - A notice template that would name a shop fails its test.
+- A test message to the notice mailbox pages the on-call phone within 10 minutes, and the alert stays open until an operator resolves it.
 
 ### WP-1.63 — Retention engine and the trust journal
 | | |
@@ -2754,9 +2760,9 @@ The work packages follow in build order.
 | | |
 | --- | --- |
 | Size | L (about two days) |
-| Depends on | WP-1.63 |
-| Chapters | [`15`](./15-trust.md) §4.14; [`10`](./10-shopify-app.md) §4.12; [`31`](./31-docs.md) §4.6; [`04`](./04-api.md) §4, §12 |
-| Requirements | TRU-058..TRU-061, PRD-043, PRD-044, PRD-045, AUT-041, SEC-009, DOC-021 |
+| Depends on | WP-1.63, WP-1.27 |
+| Chapters | [`15`](./15-trust.md) §4.14; [`10`](./10-shopify-app.md) §4.12; [`31`](./31-docs.md) §4.6; [`04`](./04-api.md) §4, §12; [`41`](./41-privacy-security.md) §4.17; [`22`](./22-billing.md) §4.9 |
+| Requirements | TRU-058..TRU-061, PRD-043, PRD-044, PRD-045, AUT-041, SEC-009, DOC-021, SEC-052 |
 | Needs from the owner | O32: purge 28 days after uninstall (default) |
 
 **Build:**
@@ -2767,6 +2773,7 @@ The work packages follow in build order.
 - Before the shop's `outbound_messages` rows go, the purge writes their provider message ids to `platform/mail-forget/<shop_id>/<provider>.json` and calls `mail.forgetShop` on every provider that carried the shop's mail; `done` deletes the file, `manual` raises one `trust.erasure_failing` per provider (15 §4.14, TRU-060).
 - After the purge every link answers `shop_gone` with status 410 (TRU-061).
 - `packages/contracts/export/` as the export schema, written as `schema.json` and rendered as `/developers/data-export` (DOC-021).
+- The Data Act switch of 41 §4.17 (SEC-052): the intents `announce_switch` and `withdraw_switch` on `/app/trust/data` (owner only, with re-authentication), `shops.switching_notice_at`, `shops.switching_transition_ends_at` and status `switching`, the template `switching_notice`, the event `trust.switch.changed`, the audit events `trust.switch.announced` and `trust.switch.withdrawn`; at the transition end `billing.subscription.cancel` without charge (22 §4.9) and the read-only retrieval period (jobs not marked † end `skipped`, the widget in `handover_only`); the daily job `trust.switching.remind`.
 
 **Done when:**
 - Journey E7 passes: the export is complete, and afterwards links answer 410 `shop_gone`.
@@ -2774,6 +2781,7 @@ The work packages follow in build order.
 - The export of shop A contains no row of shop B and no pack text (test over the archive).
 - The `/developers/data-export` page is generated from the schema, and CI fails when they differ.
 - `shop_gone` passes the link-page check of WP-1.42.
+- On the fake: an announced switch keeps every function until the transition end; then the subscription is cancelled without a charge, a send or import is refused while the export still works, and a withdrawal before the end returns the shop to `active`.
 
 ### WP-1.70 — Stream guard and deterministic checks
 | | |
@@ -2911,6 +2919,7 @@ The work packages follow in build order.
 **Build:**
 - The AI-literacy acknowledgement before the wizard's first attestation (ONB-015).
 - Acceptance of the processing agreement by an owner or an admin with the authority confirmation; „Später“ keeping every data-storing step waiting (ONB-016).
+- One acceptance on screen 1.3, „Bedingungen und Vertrag annehmen“, for the terms and the agreement, with links to the current versions of `/agb` and `/avv`; the go-live check reports `agreement_missing` while either is not accepted (ONB-016, TRU-062).
 - The required field „Vertragspartner (Firma wie im Impressum)“ on screen 1.3, prefilled from the company of Shopify's billing address or the store name, writing `legal.imprint.company` and kept in the attestation's `text_snapshot` (20 §4.4).
 - The detections of 20 §4.4 from `onboarding.policies.read` and `onboarding.storefront.scan`, each with its source and a correction control, corrections winning over later detections (ONB-018); the scan as at most one public GET (10 s, 2 MB, 3 redirects), keeping only detected values and never blocking (ONB-019).
 - The pack suggestion of `brain.suggestPack` with its share of matching products, or another released pack, or `general` (ONB-020).
@@ -3566,7 +3575,7 @@ The work packages follow in build order.
 | Size | L (about two days) |
 | Depends on | WP-2.05, WP-1.12 |
 | Chapters | [`21`](./21-auth.md) §4.3, §4.5, §4.10; [`19`](./19-admin-app.md) §4.1, §7.2 (`/account`); [`04`](./04-api.md) §7 |
-| Requirements | AUT-014, AUT-016..AUT-020, ADM-003 |
+| Requirements | AUT-014, AUT-016..AUT-020, ADM-003, AUT-070 |
 | Needs from the owner | — |
 
 **Build:**
@@ -3575,11 +3584,13 @@ The work packages follow in build order.
 - A `sensitive` permission needing a strong proof no older than 12 hours, else `403 stepup_required` (AUT-018).
 - A user who lost every factor reset only by an owner or admin of one of their shops (AUT-019); a security notice and an audit entry for every credential change (AUT-020).
 - The standalone shell rendering navigation and account menu from `packages/ui/nav.ts` (ADM-003); `/account` with passkeys, second factor and sessions; the flag `auth.standalone_console`; journey E9.
+- The address change on `/account` (`change_email` after step-up; the single-use 24-hour link `email_change` to the new address, consumed by the `POST` of `/auth/email-change/<token>`; the security notice to the old address; `auth.account.email_changed`; the same answer whether or not the address is in use), the same for operators on `/operators`, and `leave_shop` for invited accounts, refused to the last active owner with `409 last_owner` (AUT-070, 21 §4.3, §4.5).
 
 **Done when:**
 - Journey E9 passes: the link is single-use and the session is bound to the device.
 - A removed member's next request is refused.
 - A `sensitive` act 13 hours after the last strong proof answers `403 stepup_required`.
+- An address change takes effect only after the link's `POST`, and the old address receives the security notice; the last active owner's `leave_shop` answers `409 last_owner`.
 
 ### WP-2.09 — Customer and order import and the sync handlers
 | | |
@@ -3794,7 +3805,7 @@ The work packages follow in build order.
 | Size | L (about two days) |
 | Depends on | WP-2.16, WP-2.03 |
 | Chapters | [`17`](./17-messaging.md) §4.1, §4.2, §4.11; [`42`](./42-quality.md) §4.5 |
-| Requirements | MSG-003, MSG-050, MSG-051, MSG-052 |
+| Requirements | MSG-003, MSG-050, MSG-051, MSG-052, SHP-059 |
 | Needs from the owner | AhaSend's written EU confirmation (O28) before its adapter is switched on |
 
 **Build:**
@@ -3802,11 +3813,13 @@ The work packages follow in build order.
 - The warm-up stages of 17 §4.11 per new sending domain, recipients with a purchase or opt-in in the last 90 days first in stages 1 and 2; a message above the day's cap held, never dropped (MSG-050).
 - The pause rules counting events per shop over rolling 30 days in `mail.reputation.evaluate`, never pausing the transactional stream (MSG-051).
 - A pause lifted only by a person holding `mail.sending.manage` or an operator, resuming at half the last cap, audited (MSG-052); stage and pauses on `/settings/sending`.
+- The operator's pause (`impose_sending_pause`: reason `operator` with the case reference, lifted only by an `operator_admin`, MSG-052) and the shop suspension (`suspend_shop`, `reinstate_shop`; status `suspended` running only the jobs 04 §12.1 names, the widget on `handover_only`, the owners told by the notification `platform.restriction` with its banner; SHP-059, 10 §5).
 
 **Done when:**
 - Both marketing adapters pass the same contract suite against their fakes in CI and against the sandboxes nightly.
 - On the fixture clock a new domain's 21st mail of day one is held and leaves on day two.
 - Two complaints at 0.1 % of delivered pause marketing, while a transactional mail of the same shop still leaves.
+- A suspended fixture shop skips its reconcile and answers the bootstrap with `handover_only` while a data request is answered and an export is built; a member cannot lift an operator's pause.
 
 ### WP-2.20 — Redirect links, click counting and mail tokens
 | | |
@@ -5257,25 +5270,25 @@ The table counts, per requirement prefix, the ids each phase holds in section 3 
 | Prefix | Chapter | P0 | P1 | P2 | P3 | P4 | Ids | Packages of phases 0 and 1 (number) | Packages of phases 2 to 4 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PRD | 02 | 0 | 33 | 6 | 5 | 1 | 45 | 18 | WP-2.25, WP-2.28, WP-3.09, WP-3.12, WP-3.13, WP-3.21, WP-4.04 |
-| SHP | 10 | 32 | 24 | 2 | 0 | 0 | 58 | 13 | WP-2.06, WP-2.15 |
+| SHP | 10 | 32 | 24 | 3 | 0 | 0 | 59 | 13 | WP-2.06, WP-2.15, WP-2.19 |
 | ADV | 11 | 9 | 67 | 3 | 1 | 0 | 80 | 17 | WP-2.24, WP-3.09 |
 | WGT | 12 | 0 | 60 | 1 | 2 | 0 | 63 | 10 | WP-2.18, WP-3.11, WP-3.30 |
 | BRN | 13 | 1 | 52 | 1 | 16 | 0 | 70 | 9 | WP-2.34, WP-3.02, WP-3.10, WP-3.11, WP-3.12, WP-3.29, WP-3.32 |
 | CUS | 14 | 0 | 16 | 41 | 6 | 0 | 63 | 5 | WP-2.06, WP-2.09, WP-2.12, WP-2.13, WP-2.14, WP-2.17, WP-2.22, WP-2.23, WP-2.24, WP-2.27, WP-2.33, WP-3.08, WP-3.25 |
-| TRU | 15 | 0 | 57 | 10 | 2 | 0 | 69 | 12 | WP-2.02, WP-2.09, WP-2.13, WP-2.15, WP-2.21, WP-3.21, WP-3.26 |
+| TRU | 15 | 0 | 59 | 10 | 2 | 0 | 71 | 12 | WP-2.02, WP-2.09, WP-2.13, WP-2.15, WP-2.21, WP-3.21, WP-3.26 |
 | OUT | 16 | 0 | 0 | 53 | 11 | 4 | 68 | 0 | WP-2.21, WP-2.25, WP-2.28, WP-2.29, WP-2.31, WP-2.33, WP-2.34, WP-2.35, WP-2.36, WP-2.37, WP-2.39, WP-2.41, WP-2.42, WP-2.43, WP-3.05, WP-3.21, WP-3.22, WP-3.23, WP-3.33, WP-4.01 |
 | MSG | 17 | 0 | 32 | 21 | 1 | 1 | 55 | 6 | WP-2.07, WP-2.10, WP-2.11, WP-2.16, WP-2.19, WP-2.20, WP-3.24, WP-4.02 |
 | PRF | 18 | 0 | 26 | 15 | 5 | 0 | 46 | 5 | WP-2.04, WP-2.20, WP-2.32, WP-2.37, WP-2.43, WP-2.44, WP-3.12, WP-3.13, WP-3.14 |
 | ADM | 19 | 0 | 46 | 3 | 3 | 0 | 52 | 11 | WP-2.08, WP-2.27, WP-2.37, WP-3.23, WP-3.28 |
-| ONB | 20 | 0 | 48 | 10 | 2 | 0 | 60 | 9 | WP-2.26, WP-2.40, WP-3.20 |
-| AUT | 21 | 34 | 23 | 10 | 1 | 0 | 68 | 19 | WP-2.05, WP-2.08, WP-3.15 |
+| ONB | 20 | 0 | 49 | 10 | 2 | 0 | 61 | 9 | WP-2.26, WP-2.40, WP-3.20 |
+| AUT | 21 | 35 | 23 | 11 | 1 | 0 | 70 | 19 | WP-2.05, WP-2.08, WP-3.15 |
 | BIL | 22 | 0 | 36 | 4 | 8 | 0 | 48 | 5 | WP-2.25, WP-2.28, WP-2.33, WP-2.39, WP-3.01, WP-3.18 |
 | WEB | 30 | 0 | 45 | 0 | 3 | 0 | 48 | 7 | WP-3.35, WP-3.39 |
 | DOC | 31 | 5 | 41 | 0 | 1 | 0 | 47 | 15 | WP-3.30 |
-| OPS | 40 | 37 | 12 | 1 | 1 | 0 | 51 | 19 | WP-2.10, WP-3.16 |
-| SEC | 41 | 14 | 34 | 0 | 2 | 1 | 51 | 32 | WP-3.33, WP-3.37, WP-4.10 |
+| OPS | 40 | 37 | 13 | 1 | 1 | 0 | 52 | 20 | WP-2.10, WP-3.16 |
+| SEC | 41 | 14 | 35 | 0 | 2 | 1 | 52 | 32 | WP-3.33, WP-3.37, WP-4.10 |
 | QA | 42 | 28 | 27 | 0 | 1 | 0 | 56 | 28 | WP-3.30 |
-| All | | 160 | 679 | 181 | 71 | 7 | 1098 | | |
+| All | | 161 | 684 | 183 | 71 | 7 | 1106 | | |
 
 The table and the check below come from this script, saved as `cov.sh` and run on 17 December 2026 in `docs/saas` over the chapters and both part files. It takes each id and its tag from the requirement lines of the chapters, reads every package's Requirements row and every phase 4 stub's Requirements entry, and expands ranges.
 
@@ -5315,11 +5328,11 @@ END {
 
 **Result of the check.**
 
-- Phases 2 to 4: every one of their 259 ids (181 of phase 2, 71 of phase 3, 7 of phase 4) is named in exactly one package; none is in no package.
+- Phases 2 to 4: every one of their 261 ids (183 of phase 2, 71 of phase 3, 7 of phase 4) is named in exactly one package; none is in no package.
 - No id is named twice, every named id exists in a chapter, and every entry of a Requirements row reads as an id or a range.
 - Named outside their tagged phase: 21 P1 ids in phase 0, as part 1 records; no id is named in a phase later than its tag.
-- The chapters changed after part 1 was written. CUS-063 (P2) and BRN-070 (P3) are new and named in WP-2.27 (prepared by WP-2.17) and WP-3.29 (prepared by WP-3.10); SEC-040 moved from P2 to P1 and ADV-073 from P0 to P1; TRU-069, MSG-055 and OPS-094 (P1) and AUT-067 and AUT-068 (P0) are new. Part 1 names them as PG33 and PG34 settle: AUT-067 in WP-0.29, AUT-068 in WP-0.15, MSG-055 and SEC-040 in WP-1.10, TRU-069 in WP-1.42 and OPS-094 in WP-1.57; ADV-073 stays in WP-1.83.
-- In all, the chapters hold 1,098 ids: 160 of phase 0, 679 of phase 1, 181 of phase 2, 71 of phase 3 and 7 of phase 4.
+- The chapters changed after part 1 was written. CUS-063 (P2) and BRN-070 (P3) are new and named in WP-2.27 (prepared by WP-2.17) and WP-3.29 (prepared by WP-3.10); SEC-040 moved from P2 to P1 and ADV-073 from P0 to P1; TRU-069, MSG-055 and OPS-094 (P1) and AUT-067 and AUT-068 (P0) are new. Part 1 names them as PG33 and PG34 settle: AUT-067 in WP-0.29, AUT-068 in WP-0.15, MSG-055 and SEC-040 in WP-1.10, TRU-069 in WP-1.42 and OPS-094 in WP-1.57; ADV-073 stays in WP-1.83. The last review fixes added AUT-069 (P0, WP-0.36), TRU-070 (P1, WP-1.63), TRU-071 (P1, WP-1.43), OPS-095 (P1, WP-1.62), SEC-052 (P1, WP-1.69), SHP-059 (P2, WP-2.19) and AUT-070 (P2, WP-2.08), and restored ONB-069 (P1, WP-1.59).
+- In all, the chapters hold 1,106 ids: 161 of phase 0, 684 of phase 1, 183 of phase 2, 71 of phase 3 and 7 of phase 4.
 
 ## 9. Risks to the schedule
 
@@ -5389,7 +5402,7 @@ Each gap (numbered PG to keep it apart from the gates G1 to G3) is closed in its
 
 ### Phases 2 to 4
 
-Numbering continues from part 1 (PG27 on), and each gap is closed the same way: in its owner chapter, by the package named, before that package's code is written (section 1, rule 4). The first table settles the three gaps part 1 left to this part. The column Status is filled as in part 1, checked against the chapters on 17 December 2026; "decided, being applied" marks a decision whose chapter text is not yet in place.
+Numbering continues from part 1 (PG27 on), and each gap is closed the same way: in its owner chapter, by the package named, before that package's code is written (section 1, rule 4). The first table settles the three gaps part 1 left to this part. The column Status is filled as in part 1, checked against the chapters on 17 December 2026.
 
 **Gaps of part 1 settled here**
 
@@ -5404,8 +5417,8 @@ Numbering continues from part 1 (PG27 on), and each gap is closed the same way: 
 | # | Gap | Packages | How this plan handles it | Status |
 | --- | --- | --- | --- | --- |
 | PG27 | [`02`](./02-product.md) §7 puts the Shopify side of erasure in phase 2, and [`10`](./10-shopify-app.md) §1 lists outbox kinds for tags and erasure in phase 2, while TRU-051 and 10 §4.2 and §4.9 put erasure at Shopify and its scope `write_customer_data_erasure` in phase 3; 10 §4.9 also tags `customer.tags` P2, against CUS-060 (P3) and 02 §7 (tags written to Shopify in phase 3) | WP-2.06, WP-3.26, WP-3.25 | The plan follows the requirement tags: the erasure scope, erasure at Shopify and tag writing are phase 3. 02 §7 and 10 §1 and §4.9 are aligned before WP-3.26 | closed: 02 §7; 10 §1, §4.2, §4.9; 03 `shopify_outbox.kind` (`customer.tags` P3) |
-| PG28 | `platform.dedicated_database` is an Enterprise entitlement tagged P3 ([`04`](./04-api.md) §16, [`22`](./22-billing.md)), while [`40`](./40-infrastructure.md) §1 places the dedicated database in phase 4, and no table or file maps a shop to its connection ([`03`](./03-data-model.md) §19, K5) | WP-4.11 | Built in phase 4 with size L. 04 §16 and 22 move the key to P4 (or 40 moves the database to phase 3), and 03 names the mapping before WP-4.11 | decided, being applied: P4 (22 §4.2 has it; 04 §16 and 03 §19 K5 not yet) |
-| PG29 | 04 §12 tags the hourly job `trust.doi.expire` P2, while TRU-015 (P1) needs it to return an expired `pending` consent to `not_subscribed` | WP-1.52 | WP-1.52 builds the job with TRU-015; 04 §12 retags it P1 first | decided, being applied: P1 (04 §12.3 not yet) |
+| PG28 | `platform.dedicated_database` is an Enterprise entitlement tagged P3 ([`04`](./04-api.md) §16, [`22`](./22-billing.md)), while [`40`](./40-infrastructure.md) §1 places the dedicated database in phase 4, and no table or file maps a shop to its connection ([`03`](./03-data-model.md) §19, K5) | WP-4.11 | Built in phase 4 with size L. 04 §16 and 22 move the key to P4 (or 40 moves the database to phase 3), and 03 names the mapping before WP-4.11 | closed: P4 in 22 §4.2, 04 §16 and 40 §1; 03 §19 K5 (mapping defined with the phase 4 package) |
+| PG29 | 04 §12 tags the hourly job `trust.doi.expire` P2, while TRU-015 (P1) needs it to return an expired `pending` consent to `not_subscribed` | WP-1.52 | WP-1.52 builds the job with TRU-015; 04 §12 retags it P1 first | closed: 04 §12.3 (`trust.doi.expire` P1) |
 
 **Requirements whose phase does not match what they need**
 
@@ -5422,7 +5435,7 @@ Numbering continues from part 1 (PG27 on), and each gap is closed the same way: 
 | # | Gap | Packages | How this plan handles it | Status |
 | --- | --- | --- | --- | --- |
 | PG35 | The mutation score of 80 % for G2 and G3 names neither scope nor tool; StrykerJS's licence is still to be verified (42 §10) | WP-2.45 | WP-2.45 applies it to the `packages/core` modules of trust, outreach, proof and billing, with StrykerJS once its licence is checked; 42 §4.17 states the scope first | closed: 42 §4.17 |
-| PG36 | G2 adds "writer sets", but `eval_sets.kind` allows only `dialogue`, `retrieval` and `injection` (03; [`11`](./11-advisor.md) §4.14) | WP-2.33, WP-2.45 | 11 §4.14 and 03 add the kind `writer` and its assertions before WP-2.33 | decided, being applied: `writer` (11 §4.14 has it; 03 `eval_sets.kind` not yet) |
+| PG36 | G2 adds "writer sets", but `eval_sets.kind` allows only `dialogue`, `retrieval` and `injection` (03; [`11`](./11-advisor.md) §4.14) | WP-2.33, WP-2.45 | 11 §4.14 and 03 add the kind `writer` and its assertions before WP-2.33 | closed: 11 §4.14; 03 `eval_sets.kind` (`writer` P2) |
 | PG37 | Letters take the address from the latest completed order ([`17`](./17-messaging.md) §4.13), but the mirror never stores a street, postal code or city (CUS-003) and the level 2 address field keeps only the country code (O34 a) | WP-4.03 | Blocked until the owner decides where a postal address may come from, and 14 and 41 allow it; the letter vendor stays open (17 §10) | owner question: where a postal address may come from; letters blocked until decided |
 | PG38 | SEC-042 (P4) marks generated images, but no chapter specifies a feature that generates images | WP-4.10 | Built only together with such a feature; the default of L18 (images always labelled) stands | closed: 41 §4.13 |
 | PG39 | Capabilities that chapters place in phases 2 and 3 without a requirement id of their own: the widget's consent card, the phase 2 export sets, the phase 2 site and help pages, the plays `consumable_due`, `high_value_quiet` and `back_in_stock` (beyond the generic play requirements), extra shops with the shop switcher, `catalog.translations`, the `editorial` design, the customer-account extension with proof level 3 and `get_order_status`, evidence from the merchant's e-mail tool, further countries with soft opt-in, outgoing webhooks, Flow triggers, size M, the phase 3 help centre and developer guides | WP-2.18, WP-2.46, WP-2.38, WP-3.04, WP-3.19, WP-3.02, WP-3.06, WP-3.27, WP-3.26, WP-3.09, WP-3.31, WP-3.34, WP-3.36, WP-3.38 | Built in these packages and checked by their "Done when"; an id the owner chapter adds later moves into the same package (section 1, rule 9) | settled in the plan: the packages listed |

@@ -109,6 +109,7 @@ Every personal column is classified, every outbound host is a registered sub-pro
 - **SEC-049** [P1] A launch gate must not open before every line of its checklist in section 4.19 is ticked with evidence in the pull request that opens it.
 - **SEC-050** [P1] Until a question of section 10 is answered, the build must use its stated default and must not anticipate a more permissive answer.
 - **SEC-051** [P1] A lawyer's platform-wide answer must be a `legal_clearances` row; `proof.pooling` must refuse to turn on without a `cleared` row for `pooling.anonymisation`.
+- **SEC-052** [P1] A shop must be able to switch provider as 4.17 states, without support: the owner announces a switch with a transition end at most 30 days ahead and may withdraw it before that day; until then every function runs on the current plan; from the transition end the subscription is cancelled without charge and the shop is read-only, with free and unlimited exports, for at least 30 days.
 
 ## 4. Behaviour in detail
 
@@ -271,7 +272,7 @@ Staff and website visitors write to `privacy@{{domain}}`; the same deadlines app
 
 ### 4.11 Incidents and breaches
 
-Signals: alerts ([`40`](./40-infrastructure.md)), isolation or redaction failures, `platform.region_violation`, reports to `security@{{domain}}`, provider notices, merchant or shopper reports.
+Signals: alerts ([`40`](./40-infrastructure.md)), isolation or redaction failures, `platform.region_violation`, reports to `security@{{domain}}`, provider notices (the notice mailbox of [`40`](./40-infrastructure.md) OPS-095), merchant or shopper reports.
 
 1. Open the row within 1 hour (SEC-032); contain by revoking or rotating the affected keys and tokens ([`21`](./21-auth.md)).
 2. Within 12 hours run `pnpm ops:incident-scope`. It reads `audit_log`, `platform_audit_log`, access logs, the host and database access logs of OPS-094, `ai_calls` and `message_events`, and stores per shop the persons, data classes, first and last time.
@@ -346,6 +347,8 @@ The switch, on `/app/trust/data` ([`19-admin-app.md`](./19-admin-app.md) 7.4):
 4. **Withdrawal.** Before the transition end the owner may choose „Wechsel zurücknehmen“ / "Withdraw the switch" (intent `withdraw_switch`; owner only, with re-authentication): the shop returns to `active`, both columns are cleared, the audit event `trust.switch.withdrawn` is written and `trust.switch.changed` (`change: withdrawn`) is emitted.
 5. **Reminder.** The daily job `trust.switching.remind` mails the owners `switching_notice` as a reminder 7 days before the 30th day of the retrieval period.
 6. **End.** The state ends only by withdrawal or by uninstall; the uninstall starts the offboarding and purge of [`15-trust.md`](./15-trust.md) 4.14.
+
+A `suspended` shop ([`10-shopify-app.md`](./10-shopify-app.md) section 5) may announce and withdraw a switch: steps 1 and 4 set and clear the columns and leave the status `suspended`, and the cancellation of step 3 runs at the transition end all the same.
 
 ### 4.18 Security programme
 
@@ -460,11 +463,10 @@ Questions for the lawyer (O6), with the default used until answered (SEC-050):
 - **L20** Liability for advisor statements (brief Q13)? Default: the merchant answers for its Brain, we for the system.
 - **L21** One consent with the purpose `personalisation` covers mail content, the advisor's memory in later visits and the evaluation of clicked and bought recommendations, each named in its text ([`15-trust.md`](./15-trust.md) 4.4). Does one checkbox suffice, or do memory and person-level measurement need consents of their own? Default: one checkbox that names every use.
 - **L22** May an owner who objects to a new agreement version or sub-processor end the contract free of charge before the change applies, and does the new version otherwise apply at `effective_on` without a new acceptance? Default: yes to both ([`15-trust.md`](./15-trust.md) TRU-071, through the switching path of 4.17).
+- **L23** Does a `material` version of the terms bind an existing merchant at `effective_on` after the 30-day notice without a new acceptance, while the app asks for an explicit acceptance at the next visit? Default: yes ([`31-docs.md`](./31-docs.md) 4.13; [`15-trust.md`](./15-trust.md) TRU-062).
 
 OPEN (owner): the seat of `{{company}}`, which fixes our authority (O5); the support-mailbox provider; the penetration tester (O18). Default: the first EU option that signs an agreement.
 
 To verify at build time: Hetzner's certificates and Inference API terms; Mistral's zero retention per endpoint (chat completions, embeddings, moderation and, for P3, OCR), training default and chain; AhaSend's EU-only promise; a standard AI mail header; the EN 301 549 version; Shopify's level wording.
 
 Conflicts: Hetzner's 14-day notice against our 30 days (SEC-015); the 28-day purge (O32) against the Data Act's 30-day retrieval minimum (4.17, L14).
-
-<!-- status: complete -->

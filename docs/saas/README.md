@@ -11,9 +11,12 @@ Campaigns), shows honestly what that earned (Proof) and is lawful by constructio
 optimised for European merchants: hosted on Hetzner in Germany, AI inference by a European provider,
 no transfer of personal data outside the EU by the platform, German and English from the first day.
 
-Status: **version 1.0 of the specification, 15 December 2026.** Product name, domains and legal entity
-are not chosen yet; the files use the tokens `{{product_name}}`, `{{domain}}`, `{{link_domain}}` and
-`{{company}}`.
+Status: **version 1.0 of the specification, 17 December 2026**, complete and reviewed: eight reviews
+(privacy, EU hosting, Shopify, security, onboarding and website, buildability, completeness,
+consistency) and their fixes are in. What still waits for the owner is in
+[`00-decisions.md`](./00-decisions.md) section 3, each item with the default the build uses until then.
+Product name, domains and legal entity are not chosen yet; the files use the tokens
+`{{product_name}}`, `{{domain}}`, `{{link_domain}}` and `{{company}}`.
 
 ## How to read it
 

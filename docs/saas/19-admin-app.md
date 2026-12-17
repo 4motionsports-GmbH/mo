@@ -235,6 +235,7 @@ A subscriber in `packages/platform/notifications` turns domain events and shop-s
 | `onboarding.progress`, `onboarding.owner_action` | A set-up step done or waiting; a step that needs the owner; the mails of [`20-onboarding.md`](./20-onboarding.md) 4.12 | info, warning | As 20 4.12: the installing member, the members who opened the wizard, O for `onboarding.owner_action`, O A for `onboarding.live` | no; yes for `onboarding.owner_action` (legal) | P1 |
 | `security.incident` | An incident notice for the shop (`incident_notices`); an in-app banner stays until a member chooses „Gelesen“ / "Acknowledge" | critical | O A | yes | P1 |
 | `platform.incident` | A `major` or `critical` status post (`platform.status_incident.posted`, [`31-docs.md`](./31-docs.md) 4.15); a banner with the next update time stays until the incident is resolved | warning (`major`), critical (`critical`) | O A, only for `critical` | for `critical` | P1 |
+| `platform.restriction` | An operator paused the shop's marketing (`mail.sending_pause.imposed`, [`17-messaging.md`](./17-messaging.md) 4.11) or suspended the shop (`platform.shop.suspended`, [`10-shopify-app.md`](./10-shopify-app.md) section 5); a banner stays until the pause is lifted or the shop reinstated: „Wir haben den Marketing-Versand Ihres Shops pausiert: {reason}. Fragen beantworten wir unter {supportEmail}.“ / "We have paused your shop's marketing mail: {reason}. We answer questions at {supportEmail}." or „Wir haben den Dienst für Ihren Shop ausgesetzt: {reason}. Export und Datenanfragen bleiben verfügbar. Fragen beantworten wir unter {supportEmail}.“ / "We have suspended the service for your shop: {reason}. Export and data requests remain available. We answer questions at {supportEmail}." (`{reason}`: the reason of the act's audit row) | critical | O | yes | P2 |
 | alert code of a module | A health check of section 7.3 fails | by check | O A | no | P1 |
 | `advisor.handover` | `advisor.handover.requested` | info | O A E | no | P1 |
 | `support.view` | A support view started | — | O | no | P1 |
@@ -357,7 +358,7 @@ Routes are below `/app`. "W" marks a workspace.
 | Settings · Einstellungen | `/settings`, section 7.4 | all | P1 | Index of the settings pages |
 | Health · Systemstatus | `/health` | all | P1 | Checks with state and remedy · re-run |
 | Plan and usage · Tarif & Verbrauch | `/plan` | billing | P1 | Plan, allowances, top-ups, AI cost · change plan, approve a top-up |
-| My account · Mein Konto | `/account` | auth | P2 | Standalone only: passkeys, second factor, sessions · add, remove, sign out everywhere |
+| My account · Mein Konto | `/account` | auth | P2 | Standalone only: the address, passkeys, second factor, sessions · add, remove, sign out everywhere, change the address, leave the shop ([`21-auth.md`](./21-auth.md) AUT-070, 4.5) |
 
 ### 7.3 Screen groups
 
@@ -385,7 +386,7 @@ Routes are below `/app`. "W" marks a workspace.
 | Notifications · Benachrichtigungen | `/settings/notifications` | Own mail types, digest time, colour scheme, shortcuts | P1 |
 | Sending · Versand | `/settings/sending` | Sending domain, sender identities, link host, quiet hours, frequency cap | P2 |
 | Integrations · Integrationen | `/settings/integrations` | Route to the e-mail tool, API keys, webhooks | P3 |
-| Agreement · Auftragsverarbeitung | `/trust/agreement` | Agreement version, acceptance, PDF, sub-processors; an announced change with the objection ([`15-trust.md`](./15-trust.md) TRU-071); the pooling clause with the standing holdout ([`18-proof.md`](./18-proof.md) 6, O38 c) | P1 |
+| Agreement · Auftragsverarbeitung | `/trust/agreement` | Agreement version, acceptance, PDF, sub-processors; the accepted terms version ([`15-trust.md`](./15-trust.md) TRU-062); an announced change with the objection ([`15-trust.md`](./15-trust.md) TRU-071); the pooling clause with the standing holdout ([`18-proof.md`](./18-proof.md) 6, O38 c) | P1 |
 | Legal texts · Rechtstexte | `/trust/texts` | Consent texts per country and language, versions, confirmations | P1 |
 | AI notice · KI-Hinweis | `/trust/ai` | What shoppers are told about the AI; read-only | P1 |
 | Data requests · Datenanfragen | `/trust/requests` | Requests with deadline · export, erase | P1 |
@@ -402,7 +403,7 @@ Hostname `ops.{{domain}}`, reachable only inside the operator VPN through `mon-1
 | Screen | Route | Shows · actions |
 | --- | --- | --- |
 | Tenants | `/tenants` | Shops with plan, state, install date, last activity, failing checks · search, open |
-| Shop | `/tenants/:shopId` | Installation, plan and usage, health checks, sync runs, flags, recent errors by code, members by role · start a support view, set a flag, pause the advisor, re-run a job, lift a sending pause (MSG-052); the operator acts of [`22-billing.md`](./22-billing.md) 6 (offer, goodwill, shop link, usage spike) |
+| Shop | `/tenants/:shopId` | Installation, plan and usage, health checks, sync runs, flags, recent errors by code, members by role · start a support view, set a flag, pause the advisor, re-run a job, impose or lift a sending pause (MSG-052), suspend or reinstate the shop (`operator_admin`, [`10-shopify-app.md`](./10-shopify-app.md) SHP-059); the operator acts of [`22-billing.md`](./22-billing.md) 6 (offer, goodwill, shop link, usage spike) |
 | Health | `/health` | Per role: instances, queue depth and oldest job, webhook lag, AI latency and error rate, mail events; links to Grafana · re-admit an AI route skipped after a refused key or quota ([`11-advisor.md`](./11-advisor.md) 4.12); close a mail provider's `manual` deletion with its written confirmation ([`15-trust.md`](./15-trust.md) 4.14) |
 | Budgets | `/budgets` | `ai_budgets`: spend against cap per shop and for the platform · raise, lower, pause |
 | Flags | `/flags` | Registry with defaults and per-shop overrides · set, clear |
@@ -415,7 +416,7 @@ Hostname `ops.{{domain}}`, reachable only inside the operator VPN through `mon-1
 | Releases | `/releases` | Panel releases and advisor candidates by ring, their beacon rates, holds and the last deploys · promote, hold promotion, withdraw, clear a rollback hold (`operator_admin`, ADM-046; [`42-quality.md`](./42-quality.md) 4.13) |
 | Versions | `/versions` | Shopify API version and end date; runtime, Shopify packages, model ids with retirement dates; `platform_deadlines` · add or close a deadline. An `open` deadline due within 90 days raises `platform.deadline_near` (warning, operator, runbook `version-watch`; ADM-050) |
 | Audit | `/audit` | Platform audit log and support views · filter, export |
-| Operators | `/operators` | Operator accounts · create, disable (`operator_admin` only) |
+| Operators | `/operators` | Operator accounts · create, disable, change the address (`operator_admin` only; AUT-070) |
 | Packs | `/packs` | Pack versions per `pack_key` with status and release kind · release as `normal` or `safety` (`operator_admin`, [`13-brain.md`](./13-brain.md) 4.12) |
 | Policies | `/policies` | Jurisdiction policy versions per country with status · create a draft, review it (a second `operator_admin`, [`15-trust.md`](./15-trust.md) 4.7) |
 | Clearances | `/clearances` | `legal_clearances` by key and version · record a clearance (`operator_admin`, [`41-privacy-security.md`](./41-privacy-security.md) SEC-051) |
@@ -498,5 +499,3 @@ Product terms and their German words are in the glossary of chapter 02. Navigati
 - To verify at build time: whether the host reports a colour scheme; whether `<s-app-nav>` shows badges and limits its entries.
 - To verify at build time: App Bridge's calls for toast and save bar; the stable date of Polaris 2.1; whether a plan change needs the embedded app.
 - To verify at build time: the admin look Built for Shopify requires by 1 May 2027; how the Shopify mobile app renders screens and workspaces.
-
-<!-- status: complete -->

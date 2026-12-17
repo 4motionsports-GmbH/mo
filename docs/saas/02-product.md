@@ -403,8 +403,8 @@ Advisor, Brain and Customers are the entry product; Desk, Campaigns and Proof ar
 | | Legal centre, attestations, audit log, AI disclosure | ● | ● | ● | ● |
 | Platform | Onboarding | with us | with us | self-service | ● |
 | | Agency view across shops | – | – | only if O17 | – |
-| Later, undecided | Per-recipient AI images †; per-recipient product bundles †; gift vouchers †; AI mail designer †; mail block editor †; staff view at the point of sale; WhatsApp channel; a second shop platform (not before 30 paying shops) | – | – | – | undecided |
-| Not in the product | Helpdesk or ticket system; newsletter editor and bulk newsletters †; SMS; pop-ups; loyalty; reviews; revenue-share pricing; sending without human approval in the first year; prices computed per person; model training on merchant data; merchants outside the served countries | – | – | – | – |
+| Later, undecided | Per-recipient AI images †; per-recipient product bundles †; gift vouchers †; AI mail designer †; mail block editor †; products likely next and similar customers on the customer page †; a per-customer override of the mail language †; staff view at the point of sale; WhatsApp channel; a second shop platform (not before 30 paying shops) | – | – | – | undecided |
+| Not in the product | Helpdesk or ticket system; newsletter editor and bulk newsletters †; live countdown images in mails † (a deadline is a date, [`17-messaging.md`](./17-messaging.md)); copying a draft to send it outside the product †; SMS; pop-ups; loyalty; reviews; revenue-share pricing; sending without human approval in the first year; prices computed per person; model training on merchant data; merchants outside the served countries | – | – | – | – |
 
 ## 8. Privacy, security and failure behaviour
 
@@ -437,5 +437,3 @@ Advisor, Brain and Customers are the entry product; Desk, Campaigns and Proof ar
 - To verify at build time: the Shopify fields for tax-inclusive prices, unit price, customer locale and shop-currency order amounts. The Shopify brief confirms only contextual prices per market.
 - To verify at build time: the EU model's quality in fr, nl, it, es and pl; Swiss law before Switzerland is served.
 - To verify with the lawyer ([`41-privacy-security.md`](./41-privacy-security.md)): the price note of tax-exclusive shops; a service play without marketing consent. For pooled data: the anonymisation standard and our role (question 14 of the legal brief).
-
-<!-- status: complete -->

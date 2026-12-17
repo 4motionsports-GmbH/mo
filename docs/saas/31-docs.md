@@ -69,7 +69,7 @@ Merchants learn the product from the app's words and from pages that must never 
 ### 3.4 Engineering documentation
 
 - **DOC-023** [P0] The specification must live in `docs/` of the repository, and a pull request that changes behaviour must change the owner chapter in the same pull request ([`AGENTS.md`](./AGENTS.md)).
-- **DOC-024** [P0] `pnpm docs:spec-check` must fail on duplicate requirement ids, missing phase tags, broken relative links or anchors, `OPEN (owner)` lines without a default, and tests naming unknown ids.
+- **DOC-024** [P0] `pnpm docs:spec-check` must fail on duplicate requirement ids, an id used again after its `removed` or `not used` line, a number missing inside the chapter's sequence or a subsection's block without such a line ([`01-foundation.md`](./01-foundation.md) section 11), missing phase tags, broken relative links or anchors, `OPEN (owner)` lines without a default, and tests naming unknown ids.
 - **DOC-025** [P0] A pull request that adds a service or a networked library, or replaces a stack row of [`01-foundation.md`](./01-foundation.md), must contain an ADR in the template of section 4.10 (SEC-011).
 - **DOC-026** [P1] Every runbook must follow the template of section 4.10 in `docs/runbooks/` with a generated index, and CI must fail when an alert code names a missing runbook (OPS-093).
 - **DOC-027** [P1] A merged pull request that changes something a merchant, a developer or the platform team can notice must add a change entry under `docs/changes/`.
@@ -340,7 +340,7 @@ A change entry `docs/changes/<pr>-<slug>.md` carries `audiences` (`internal`, `m
 `meta.json` holds `version`, `kind`, `announced_on`, `effective_on`, `lawyer_review`, a summary of at most 150 words per language and a `sha256` per language.
 
 1. CI fails when a published text differs from its version's hash.
-2. `editorial` (spelling, layout, a link) needs the lawyer's record; everything else is `material`. Default: the 30-day notice of TRU-063 also covers the terms, because one rule is easier to keep.
+2. `editorial` (spelling, layout, a link) needs the lawyer's record; everything else is `material`. Default: the 30-day notice of TRU-063 also covers the terms, because one rule is easier to keep. A `material` terms version applies at `effective_on` after that notice and counts as accepted for TRU-062; an owner's or admin's next visit shows it for acceptance through the notification `trust.attestation` ([`19-admin-app.md`](./19-admin-app.md) 4.7) and `accept` on `/app/trust/agreement` (default, to verify with the lawyer: L23 of [`41-privacy-security.md`](./41-privacy-security.md)).
 3. On `announced_on`, `trust.deadlines.check` sends the notice with the summary and the way to object: for the agreement and the sub-processor list, a link to the objection on `/app/trust/agreement` ([`15-trust.md`](./15-trust.md) TRU-071).
 4. Every version stays at `<page path>/v<N>` with a comparison to its predecessor, linked from the current page; [`30-site.md`](./30-site.md) owns the paths and the register's Atom feed (WEB-025).
 5. A wrong version is superseded, never removed.
@@ -488,5 +488,3 @@ The help panel is [`19-admin-app.md`](./19-admin-app.md) 4.9's. Ops `/support` l
 - [`40-infrastructure.md`](./40-infrastructure.md) section 7: add the component „E-Mail-Versand“ / "E-mail sending" [P2].
 - [`19-admin-app.md`](./19-admin-app.md): ops `/support`, type `platform.incident`, the `support-requests` route, accessibility results, `help.ts` per 4.2, `.help_anchor` keys.
 - [`12-widget.md`](./12-widget.md): `public-api.ts`, a storage-key registry, `a11y-report.json`. [`17-messaging.md`](./17-messaging.md): two templates. [`22-billing.md`](./22-billing.md): the trial's support level. [`41-privacy-security.md`](./41-privacy-security.md): register entries for mailbox and scheduler; a version number in the Annex 2 file. [`30-site.md`](./30-site.md): archive pages `<page path>/v<N>`. [`15-trust.md`](./15-trust.md): the export schema in `packages/contracts/export/`. [`16-outreach.md`](./16-outreach.md): Flow has no actions. [`42-quality.md`](./42-quality.md): tag format, `docShot`. [`04-api.md`](./04-api.md): OpenAPI file and headers. [`01-foundation.md`](./01-foundation.md): the two tables, jobs and events; `status_incidents` on the platform allow-list.
-
-<!-- status: complete -->

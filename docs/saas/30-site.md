@@ -359,7 +359,7 @@ Every version of a contract document (terms, processing agreement, measures, sub
 | --- | --- | --- | --- |
 | Imprint | § 5 DDG: company, legal form, address, representatives, e-mail and a second fast contact, register and number, VAT id (field list to verify) | `company.json` | Once, before P1 |
 | Privacy policy (website and accounts) | Controller `{{company}}`, `privacy@{{domain}}`; delivery without request logs; cookieless counting; requests (fields, purpose, basis, retention, mail senders); security reports; staff accounts, memberships, sign-in and sessions ([`21-auth.md`](./21-auth.md): data, basis Art. 6(1)(b), retention, `audit_log` 24 months, IP-hash rotation); billing state via Shopify; support requests and the support mailbox provider ([`31-docs.md`](./31-docs.md)); AI-literacy acknowledgements (TRU-067); notification and incident mails; security logs and incident handling; recipients from the register; rights, among them the objection to processing under Art. 6(1)(f); supervisory authority (O36 d) | Site document | Yes |
-| Terms (B2B) | Scope, plans by reference to the pricing page, billing through Shopify, availability, liability, Data Act switching, law, binding language; drafted by the lawyer | Contract document | Yes |
+| Terms (B2B) | Scope, plans by reference to the pricing page, billing through Shopify, availability, acceptable use and the right to pause sending or suspend the service for a breach, with notice and reason ([`17-messaging.md`](./17-messaging.md) 4.11, [`10-shopify-app.md`](./10-shopify-app.md) section 5), liability, Data Act switching, law, binding language; drafted by the lawyer | Contract document | Yes |
 | Data processing agreement | The generic version [`15`](./15-trust.md) renders; concluded in the app (TRU-062) | Contract document | Yes |
 | Measures · sub-processors | [`41`](./41-privacy-security.md) 4.7 from the Annex 2 file · active and planned entries, announced changes with both dates, version history, Atom feed | Measures file · register | With the agreement |
 | Security policy | Scope, contact, acknowledgement within 3 working days, publication after the fix and within 90 days, safe harbour, no bounty ([`41`](./41-privacy-security.md) 4.18) | Site document | Yes, safe harbour |
@@ -554,5 +554,3 @@ Changes other chapters must make:
 Foundation conflicts: the English help centre sits at `/help`, outside the `/en/` prefix (DOC-001), solved by a redirect; a static site cannot read database flags, solved by mirrors and an alert.
 
 To verify at build time: the listing URL and limited visibility; Shopify's badge rules; listing limits and plan display; UTM parameters in listing analytics; Umami's reduced payload with GeoIP off; ALTCHA's accessibility and size; VAT wording on Shopify's bill; the § 5 DDG field list; comparative-advertising rules.
-
-<!-- status: complete -->

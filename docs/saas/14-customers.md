@@ -457,5 +457,3 @@ The detail's badges are stage, value tier, consent and „{n}× beraten“ / "ad
 - To verify at build time: whether the customer reference on orders needs `read_customers` or a protected-data level.
 - To verify at build time: how Shopify reports a customer merge (topic, deletion of the merged customer).
 - To verify at build time: customer metafields in the app namespace and their visibility to Flow and segments.
-
-<!-- status: complete -->

@@ -552,5 +552,3 @@ Changes other chapters must make:
 - [`12`](./12-widget.md) `flags.proactive` from `billing.serviceState`; [`13`](./13-brain.md) rehearsal counting; [`14`](./14-customers.md) profile scope (BIL-045); [`15`](./15-trust.md) erasure and purge of section 5; [`17`](./17-messaging.md) warm-up through `billing.getAllowance`; [`20`](./20-onboarding.md) offer acceptance at go-live; [`01`](./01-foundation.md) registry: `trial_grants` and section 6's jobs and events.
 
 To verify at build time: that a new public app may choose the Billing API; `appSubscriptionCreate` fields (replacement behaviour, discount duration, `trialDays` on a replacement); the usage line item id and an idempotency key on `appUsageRecordCreate`; status values including `FROZEN`; EUR acceptance per shop (`shopBillingPreferences`); that Shopify ends the subscription at uninstall; usage charges, refunds and proration on annual and cancelled subscriptions; the return URL for embedded apps; the link to Shopify's billing page; VAT and invoices on app charges; webhook topic names; payout currency; any regulatory fee on app revenue.
-
-<!-- status: complete -->

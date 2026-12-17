@@ -102,7 +102,7 @@ Vendor and mailbox-provider facts come from [`research/eu-email-delivery.md`](./
 - **MSG-049** [P1] A message accepted more than 24 hours ago without a final event must be looked up at the provider, because webhooks are a hint.
 - **MSG-050** [P2] A new sending domain must follow the warm-up caps of section 4.11; a message above the cap must be held, never dropped.
 - **MSG-051** [P2] Pause rules must count events per shop over rolling 30 days and must never pause the transactional stream.
-- **MSG-052** [P2] A pause must be lifted only by a person with `mail.sending.manage` or an operator, resume at half the last cap, and be audited.
+- **MSG-052** [P2] A pause must be lifted only by a person with `mail.sending.manage` or an operator, resume at half the last cap, and be audited; an `operator_admin` must be able to pause a shop's marketing stream with a typed reason (reason `operator`), and only an `operator_admin` may lift such a pause.
 - **MSG-053** [P2] Mail addressed to a sending domain must be forwarded to the identity's reply address and not stored.
 - **MSG-054** [P4] An inbound reply must be matched to its outbound message by `In-Reply-To` or `References` only, never by sender address alone.
 - **MSG-055** [P1] Every shopper mail template must have a text part equivalent to its HTML, `lang` on the root, a heading structure, alt text on every image, a contrast of at least 4.5:1 and buttons of at least 44 × 44 px, and its template tests must run axe on the rendered HTML.
@@ -323,7 +323,7 @@ Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use th
 | `staff_notice` | `platform.notification.send` (19) | Members by type | standard; critical for legal and billing | staff | chapter 19 | P1 |
 | `data_request_notice` | `trust.dsr.process` (15) | The requester | critical, secret | service | — | P1 |
 | `export_ready` | `trust.export.build`, `shop.offboard` (15, 21) | Owners | critical, secret | staff | 3 a day | P1 |
-| `signin_link`, `invitation` | Chapter 21 | The account address | critical, secret, tolerant | staff | chapter 21 | P2 |
+| `signin_link`, `invitation`, `email_change` | Chapter 21 | The account address; for `email_change` the new address (AUT-070) | critical, secret, tolerant | staff | chapter 21 | P2 |
 | `reply_address_confirm` | An identity is saved | The reply address | standard, secret | external | 3 a day | P2 |
 | `dns_handoff` | The wizard | The address typed | standard | external | 5 a day per shop | P2 |
 | `test_mail` | Wizard or preview | The requesting member | standard | as the template tested | 20 a day per shop | P1 |
@@ -340,7 +340,7 @@ Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use th
 - `doi_confirm` has a plain layout: shop name as text, the consent text of chapter 15, one button, the footer. When the provider accepts it, the send step reports the acceptance to Trust in the same transaction, so the `doi_requests` row turns `sent` and the consent `pending` (TRU-010); a refusal, failure, `uncertain` or `cancelled` outcome reports `failed`. Its `outbound_messages` row belongs to the retention class `consent_evidence` of chapter 15, not to the class of other mails.
 - `conversation_summary` holds the transcript and the products recommended in it; no offer, no further product.
 - Default: no mail confirms an unsubscribe, because a further mail to someone who just left is unwelcome.
-- Mails without a shop (`signin_link`; `staff_notice` to an operator; `incident_person_notice` to a staff user or operator) are recorded in `platform_messages`; an `invitation` has a shop and stays in `outbound_messages`.
+- Mails without a shop (`signin_link`, `email_change`; `staff_notice` to an operator; `incident_person_notice` to a staff user or operator) are recorded in `platform_messages`; an `invitation` has a shop and stays in `outbound_messages`.
 - `support_forward` carries the redacted text of the request (DOC-042) and the subject `[S-<number>] <category> · <shop domain>`; `incident_notice` uses the subject „Störung bei {component} – aktueller Stand“ / "Disruption affecting {component} – current state" ([`31`](./31-docs.md) 7).
 - `site_request_ack` and `site_request_team`, and an `incident_person_notice` to a website requester, are sent under the internal shop (`shops.is_internal`); the team mail carries only the request's reference, its kind and a link to `/requests` in the ops console, never the sender's details.
 
@@ -412,7 +412,7 @@ Shops send from the provider's shared, warm IP addresses. Mailbox groups come fr
 
 Default: the freeze and the pause of a provider account are its open operator alerts (`mail.provider_step_up_frozen`, `mail.provider_paused`, under the internal shop); step-ups and marketing sends of the shops on that provider check them, and an operator lifts them by resolving the alert.
 
-`mail.reputation.evaluate` runs hourly per shop and after every complaint or policy rejection. The hard-bounce rate is 1 %, not the research brief's 2 %, to match the Certified Senders Alliance's ceiling. A second pause within 30 days is lifted only by an operator. A lift (MSG-052; ops console intent `lift_sending_pause`) is audited as `mail.sending_pause.lifted`.
+`mail.reputation.evaluate` runs hourly per shop and after every complaint or policy rejection. The hard-bounce rate is 1 %, not the research brief's 2 %, to match the Certified Senders Alliance's ceiling. A second pause within 30 days is lifted only by an operator. A lift (MSG-052; ops console intent `lift_sending_pause`) is audited as `mail.sending_pause.lifted`. An `operator_admin` pauses a shop's marketing stream for a breach of the terms ([`30-site.md`](./30-site.md) 4.7) with the console intent `impose_sending_pause` and a typed reason: the pause has reason `operator` and the case reference in `evidence`, it is audited as `mail.sending_pause.imposed`, the owners get the notification `platform.restriction` ([`19-admin-app.md`](./19-admin-app.md) 4.7), and only an `operator_admin` lifts it (MSG-052).
 
 ### 4.12 Queues and limits
 
@@ -442,8 +442,8 @@ pii class in brackets where it is not `none`. Exact shapes: [`03-data-model.md`]
 | `mail_templates` — a shop's version of a template | `shop_id`, `id`, `template_key`, `version`, `design_key`, `overrides` (jsonb: text slots per locale), `status` (`draft`, `active`, `archived`), `created_by` | Unique `(shop_id, template_key, version)`; one `active` per key; a save names the expected version, else `409 version_conflict`; never deleted. Without a row the platform default in code applies |
 | `brand_tokens` | `shop_id`, `tokens` (jsonb, groups `widget` and `mail`), `sources` (jsonb per token), `probed_at`, `probe_requested_at`, `version`, `updated_by` | One row per shop |
 | `mail_images` (new) — images mails reference | `shop_id`, `id`, `key`, `class`, `storage_path`, `width`, `height`, `bytes`, `last_referenced_at` | Unique `(shop_id, key)`; object under `shops/<shop_id>/mail/`; removed by `mail.image.sweep` |
-| `sending_pauses` (new) — pauses and halved caps | `shop_id`, `id`, `scope` (`shop`, `mailbox_group`), `mailbox_group`, `reason` (pause: `complaints`, `hard_bounces`, `policy_rejection`, `dns_failing`; halved cap: `single_complaint`, `unsubscribes`, `deferrals`), `evidence` (jsonb: counts only), `cap_before`, `started_at`, `ends_at` (a halved cap: 7 days on), `lifted_at`, `lifted_by`, `lifted_by_kind` (`member`, `operator`, `system`) | Kept 24 months |
-| `platform_messages` (new, platform table) — mails without a shop | `id`, `user_id`, `template_key` (`signin_link`, `staff_notice`, `incident_person_notice`), `recipient` [contact; plain, staff contact], `email_hash`, and the delivery columns below | On the allow-list because the recipient is an account or operator, not a shop's person; deleted after 30 days |
+| `sending_pauses` (new) — pauses and halved caps | `shop_id`, `id`, `scope` (`shop`, `mailbox_group`), `mailbox_group`, `reason` (pause: `complaints`, `hard_bounces`, `policy_rejection`, `dns_failing`, `operator`; halved cap: `single_complaint`, `unsubscribes`, `deferrals`), `evidence` (jsonb: counts only; the case reference for `operator`), `cap_before`, `started_at`, `ends_at` (a halved cap: 7 days on), `lifted_at`, `lifted_by`, `lifted_by_kind` (`member`, `operator`, `system`) | Kept 24 months |
+| `platform_messages` (new, platform table) — mails without a shop | `id`, `user_id`, `template_key` (`signin_link`, `email_change`, `staff_notice`, `incident_person_notice`), `recipient` [contact; plain, staff contact], `email_hash`, and the delivery columns below | On the allow-list because the recipient is an account or operator, not a shop's person; deleted after 30 days |
 | `parked_zones` (new, platform table) [P2] — parked delegation zones (section 8) | `domain`, `created_at`, `last_checked_at` | Primary key `domain`; on the allow-list because the row outlives the purge; deleted by `mail.domain.delegation_check` once the parent no longer delegates |
 
 Columns this chapter needs on tables of chapter 16:
@@ -566,5 +566,3 @@ To verify at build time:
 9. Whether Shopify exposes brand settings (logo, colours) without a theme scope.
 10. That MJML's output passes the lints; real-client checks in Outlook for Windows, Gmail, Apple Mail, GMX, WEB.DE and T-Online, light and dark, before a design ships.
 11. Whether each provider signs with selector names the platform chooses; if not, the wizard shows the provider's names and a provider switch needs new records.
-
-<!-- status: complete -->

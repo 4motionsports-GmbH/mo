@@ -509,7 +509,7 @@ Injection defence does not rest on the classifier:
 | Structured output invalid twice | `ai_output_invalid`; the job retries with backoff, then dead-letters |
 | Database unreachable | Every `/v1/widget/*` route answers `503 service_unavailable` and the proxy bootstrap `200 { "enabled": false }`; the widget hides (foundation, principle 7) |
 
-`advisor.serviceMode(shopId, visitorId?)` answers the bootstrap of [`12-widget.md`](./12-widget.md) without a model call. It returns `handover_only` while `advisor.state` is `paused`, the shop is read-only after a Data Act transition end ([`41-privacy-security.md`](./41-privacy-security.md) 4.17), every `advisor` route is skipped (ADV-068), or a new conversation would be refused (`billing.serviceState` answers `refuse`, or the budget is `hard`) and the visitor has no open one. Otherwise it returns `advice`.
+`advisor.serviceMode(shopId, visitorId?)` answers the bootstrap of [`12-widget.md`](./12-widget.md) without a model call. It returns `handover_only` while `advisor.state` is `paused`, the shop is read-only after a Data Act transition end ([`41-privacy-security.md`](./41-privacy-security.md) 4.17) or `suspended` ([`10-shopify-app.md`](./10-shopify-app.md) section 5), every `advisor` route is skipped (ADV-068), or a new conversation would be refused (`billing.serviceState` answers `refuse`, or the budget is `hard`) and the visitor has no open one. Otherwise it returns `advice`.
 
 ### 4.13 After the turn and after the conversation
 
@@ -692,5 +692,3 @@ Code writes three texts into an answer, keyed `advisor.fixed.<name>`. German is 
 - Before P0 ends: `hcloud inference model list` shows BGE-M3; if not, `mistral-embed` is measured on 12 as the second embedding route.
 - To verify at build time: that `unaccent` folds "ß" to "ss"; the cart link format Shopify accepts and whether it keeps the attribution token.
 - To verify with the lawyer: the exact 30-day window of § 11 PAngV behind ADV-038 (the legal brief says "the last 30 days"); the wording of the `self_harm` text.
-
-<!-- status: complete -->

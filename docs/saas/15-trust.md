@@ -136,7 +136,7 @@ Legal facts come from [`research/eu-legal-requirements.md`](./research/eu-legal-
 
 ### 3.13 Agreement, legal centre, audit and AI
 
-- **TRU-062** [P1] Importing or storing customer, order or conversation data must wait until an owner, or an admin who ticks that they may sign for the merchant, has accepted the current processing agreement; each agreement version comes with a plain-language summary shown beside it (O37).
+- **TRU-062** [P1] Importing or storing customer, order or conversation data and going live must wait until an owner, or an admin who ticks that they may sign for the merchant, has accepted the current terms and the current processing agreement, a version that took effect after its notice counting as accepted ([`31-docs.md`](./31-docs.md) 4.13, TRU-071); each agreement version comes with a plain-language summary shown beside it (O37).
 - **TRU-063** [P1] A new agreement version or sub-processor must be announced to every owner 30 days before it applies, with a way to object.
 - **TRU-064** [P1] The legal centre must generate every document of section 4.16 per shop and language from the shop's configuration.
 - **TRU-065** [P1] Every trust action of a member or operator must write an audit entry through `platform.audit`.
@@ -340,6 +340,7 @@ The purge deletes per purge plan (`<module>.purgeShopData`), the objects under `
 | Kind | Who | Covers | Phase |
 | --- | --- | --- | --- |
 | `processing_agreement` | owner, or admin with the authority confirmation | Agreement version, pooling clause | P1 |
+| `terms` | owner, or admin with the authority confirmation | Terms version and language (`/agb`, `/en/terms`; [`31-docs.md`](./31-docs.md) 4.13) | P1 |
 | `consent_text` | owner, admin | One text version | P1 |
 | `privacy_notice` | owner, admin | Privacy-policy block added to the shop's policy; the block's first sentence is the fixed marker `privacy_block.marker` (section 7), the same in every block version of a language, by which the checks of [`20-onboarding.md`](./20-onboarding.md) 4.8 find it | P1 |
 | `ai_literacy` | each staff user | Material version | P1 |
@@ -347,7 +348,7 @@ The purge deletes per purge plan (`<module>.purgeShopData`), the objects under `
 | `email_tool_klaviyo` · `soft_opt_in` | owner | 16 · per country | P3 |
 | `autopilot_policy` | owner | 16 | P4 |
 
-A new text version, a passed `valid_until` or a revocation ends the coverage; `trust.deadlines.check` warns 14 days ahead. For a new version of a contract document it also sends the 30-day notice of TRU-063 from the version's `meta.json` (`announced_on`, `summary`; [`31-docs.md`](./31-docs.md) 4.13). Until `effective_on` the agreement page takes an objection to a new agreement version or sub-processor change (TRU-071): it is recorded on the shop's current `processing_agreements` row, raises `trust.agreement_objected` for the operators, and the page then offers „Anbieterwechsel ankündigen“ / "Announce a switch" of [`41-privacy-security.md`](./41-privacy-security.md) 4.17 with a transition end no later than the day before `effective_on`. A lawyer's answer that changes platform behaviour becomes a policy version with `lawyer_ref`, not an attestation.
+A new text version, a passed `valid_until` or a revocation ends the coverage; `trust.deadlines.check` warns 14 days ahead. For a new version of a contract document it also sends the 30-day notice of TRU-063 from the version's `meta.json` (`announced_on`, `summary`; [`31-docs.md`](./31-docs.md) 4.13). Until `effective_on` the agreement page takes an objection to a new agreement version or sub-processor change (TRU-071): it is recorded on the shop's current `processing_agreements` row, raises `trust.agreement_objected` for the operators, and the page then offers „Anbieterwechsel ankündigen“ / "Announce a switch" of [`41-privacy-security.md`](./41-privacy-security.md) 4.17 with a transition end no later than the day before `effective_on`. One acceptance, on screen 1.3 of [`20-onboarding.md`](./20-onboarding.md) or with `accept` on the agreement page, takes the current terms and the current agreement: it writes the `terms` and `processing_agreement` attestations and the `processing_agreements` row in one transaction, audited as `trust.terms.accepted` and `trust.agreement.accepted`; a newer terms version alone is accepted the same way. A lawyer's answer that changes platform behaviour becomes a policy version with `lawyer_ref`, not an attestation.
 
 ### 4.16 AI disclosure and legal-centre documents
 
@@ -409,7 +410,7 @@ Runtime roles get INSERT and SELECT on `consent_events` and `attestations`, and 
 
 **Settings:** `legal.imprint` (company, legal form, address, representatives, register, VAT id, contact), `legal.imprint_url`, `legal.privacy_url` [P1]; `trust.requests.mode` (`automatic`) [P1]; `trust.consent_card.interval_days` (90; 0 disables) [P2]; `trust.shopify_erasure` (`false`) [P3].
 
-**Audit events** through `platform.audit`, one per member or operator action, readable by owners and admins at `/trust/audit` (AUT-065): `trust.consent.recorded`, `trust.suppression.lifted`, `trust.text.attested`, `trust.attestation.revoked`, `trust.agreement.accepted`, `trust.agreement.objected`, `trust.agreement.objection_withdrawn`, `trust.request.closed`, `trust.person.erased`, `trust.retention.changed`, `trust.export.downloaded`. `trust.policy.changed`, `trust.journal.replayed` and `trust.provider_deletion.confirmed` (4.14) concern no single shop and go to `platform_audit_log`; a one-shop restore [P3] writes the shop's row ([`04-api.md`](./04-api.md) section 19).
+**Audit events** through `platform.audit`, one per member or operator action, readable by owners and admins at `/trust/audit` (AUT-065): `trust.consent.recorded`, `trust.suppression.lifted`, `trust.text.attested`, `trust.attestation.revoked`, `trust.agreement.accepted`, `trust.terms.accepted`, `trust.agreement.objected`, `trust.agreement.objection_withdrawn`, `trust.request.closed`, `trust.person.erased`, `trust.retention.changed`, `trust.export.downloaded`. `trust.policy.changed`, `trust.journal.replayed` and `trust.provider_deletion.confirmed` (4.14) concern no single shop and go to `platform_audit_log`; a one-shop restore [P3] writes the shop's row ([`04-api.md`](./04-api.md) section 19).
 
 **Feature flags and entitlement keys:** none. A legal permission is never a flag (TRU-020), and nothing here is gated by a plan (BIL-010).
 
@@ -478,5 +479,3 @@ Shopper pages follow `brand.address_form`; the lines show „Sie“.
 - **OPEN (owner):** the operator task that a provider's `manual` answer opens (TRU-049, 4.11 step 3) has no table of its own, and the address is gone once the erasure has committed. Default: a `manual` answer raises `trust.erasure_failing` with the `dsr_requests` id and the provider, and the operator settles it with the provider under the runbook `data-request-overdue`; no address is kept for the task, so a provider that cannot erase by API needs this decision before its adapter is admitted. The purge and the monthly retention batch use the same alert with the provider's message ids, closed only with the provider's written confirmation (4.12, 4.14); the operator closes the alert with `confirm_provider_deletion` on the console's `/health` ([`19-admin-app.md`](./19-admin-app.md) 7.5).
 - **Conflict with [`21-auth.md`](./21-auth.md):** "after a leak every row is re-hashed" cannot apply to suppressions, tombstones and the journal, which hold only hashes. Default here: the old `EMAIL_HASH` key stays usable for verifying them (4.6).
 - **To verify at build time:** whether writing `PENDING` to Shopify starts Shopify's own confirmation mail (never written here); whether `shop/redact` still arrives after a reinstall within 48 hours; what `sourceLocation` contains; how the RTR „ECG-Liste“ can be checked; each mail provider's forget function; the backup horizon of chapter 40.
-
-<!-- status: complete -->

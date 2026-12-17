@@ -442,6 +442,7 @@ The ops console screen `/releases` (requested from [`19`](./19-admin-app.md)) sh
 6. A prompt change that lets one injection case through cannot merge (QA-031).
 7. A database connection in `infra/` without `sslmode=verify-full` fails `pnpm test:infra` (QA-028).
 8. A release with a migration and no staging restore-drill record cannot deploy to production (QA-030).
+9. Two sessions save the same campaign; the second save gets `409 conflict` with the current row ([`04-api.md`](./04-api.md) section 6).
 
 ## 10. Open points
 
@@ -449,5 +450,3 @@ The ops console screen `/releases` (requested from [`19`](./19-admin-app.md)) sh
 - OPEN (owner): deploy windows, holiday freeze and SLO targets. Default: sections 4.12 and 4.18, because one founder carries every page.
 - To verify at build time: k6 server-sent events; licences and release ages of Lighthouse, StrykerJS, the secret scanner and vmalert's rule tests; a Playwright passkey authenticator; automated Shopify admin sign-in on staging; the `THROTTLED` shape; theme licences; vendor sandboxes; fiction phone ranges; staging mail recipients; `polaris-2.js` outside the admin.
 - Requests: 12 and 11, `release.ring` drives `widget.panel_ring` and `advisor.candidate`; 41, labels `ring` and `release` (SEC-026); 19, `/releases`; 40, the load environment, release calendar, metrics access and the version in `platform.deploy`; 31, incident levels from severities. AGENTS.md calls `pnpm check` everything CI runs; here, as in 01 section 12, browser and evaluation stages run outside it.
-
-<!-- status: complete -->

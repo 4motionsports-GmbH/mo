@@ -424,5 +424,3 @@ Screens, routes, permissions and notifications are chapter 19's. This chapter fi
   - That cart links keep `attributes[_adv_link]`, and that underscore keys stay hidden from shoppers.
   - The pixel's event names, how it detects a session start, its access to `adv.x`, and the order id at checkout.
   - Whether `discounted_total_minor` includes order-level discounts.
-
-<!-- status: complete -->

@@ -601,5 +601,3 @@ To verify at build time:
 6. The storefront origin of an unpublished theme preview, for test mode there (also chapter 21).
 7. The EN 301 549 version named in the conformance statement.
 8. That the panel with all P1 cards fits 45 KB.
-
-<!-- status: complete -->

@@ -46,7 +46,8 @@ A shop owner who has never heard of us must reach a live advisor alone, in their
 ### 3.3 Reading the shop (step 1)
 
 - **ONB-015** [P1] Step 1 must collect the member's AI-literacy acknowledgement before the wizard's first attestation (TRU-067).
-- **ONB-016** [P1] Step 1 must let an owner or admin accept the current processing agreement with an authority confirmation; „Später“ must keep every step that stores customer, order or conversation data waiting (TRU-062).
+- **ONB-016** [P1] Step 1 must let an owner or admin accept the current terms and the current processing agreement in one act with an authority confirmation; „Später“ must keep every step that stores customer, order or conversation data waiting (TRU-062).
+- **ONB-017** not used.
 - **ONB-018** [P1] Every detection of section 4.4 must show its source and a correction control, and a member's correction must win over later detections.
 - **ONB-019** [P1] The storefront scan must make at most one public GET of the primary domain (10 s, 2 MB, 3 redirects), keep only the detected values and never block a step.
 - **ONB-020** [P1] The member must confirm the pack of `brain.suggestPack`, shown with its share of matching products, or choose another released pack or `general` (PRD-013).
@@ -111,6 +112,7 @@ A shop owner who has never heard of us must reach a live advisor alone, in their
 
 - **ONB-067** [P1] Home must show the open wizard's checklist until it is complete; the outreach checklist may be hidden for 30 days.
 - **ONB-068** [P1] Onboarding mails except `onboarding.owner_action` must be switchable per member (PRD-005), with at most one per member per day and two reminders per stalled step.
+- **ONB-069** [P1] A save on a step that another member changed meanwhile must answer `409 step_changed`.
 
 ### 3.12 Concierge mode
 
@@ -128,6 +130,7 @@ A shop owner who has never heard of us must reach a live advisor alone, in their
 ### 3.14 Re-install and uninstall
 
 - **ONB-080** [P1] A reinstall before the purge must keep finished content steps and repeat shop test, plan and go-live with `advisor.state` at `test`; after the purge the wizard must start anew without a second trial.
+- **ONB-081** not used.
 - **ONB-082** [P1] `/settings/general` must explain what an uninstall does and offer the shop export before it.
 
 ## 4. Behaviour in detail
@@ -182,7 +185,7 @@ The wizard proposes the first open step; the step rail opens any other.
 
 ### 4.4 Reading the shop (step 1)
 
-Screens: 1.1 welcome with import progress, kept as a bar on later screens; 1.2 AI literacy; 1.3 agreement; 1.4 detections; 1.5 pack. Screen 1.3 shows the agreement's plain summary ([`15-trust.md`](./15-trust.md)), the sub-processor list, the PDF and the box „Ich bin berechtigt, für {company} Verträge abzuschließen“. Its required field „Vertragspartner (Firma wie im Impressum)“ (7.2), prefilled from the company of Shopify's billing address, else the store name, gives `{company}` and writes `legal.imprint.company`; screen 6.1 shows it again, and the attestation keeps it in `text_snapshot`. Default: `pooling_clause = false`, because pooling is a second decision, taken later on `/trust/agreement` ([`18-proof.md`](./18-proof.md)).
+Screens: 1.1 welcome with import progress, kept as a bar on later screens; 1.2 AI literacy; 1.3 agreement; 1.4 detections; 1.5 pack. Screen 1.3 shows the agreement's plain summary ([`15-trust.md`](./15-trust.md)), the sub-processor list, the PDF, links to the current versions of the terms (`/agb`) and of the agreement (`/avv`; [`31-docs.md`](./31-docs.md) 4.13) and the box „Ich bin berechtigt, für {company} Verträge abzuschließen“; one acceptance, „Bedingungen und Vertrag annehmen“ / "Accept terms and agreement", takes both documents (TRU-062). Its required field „Vertragspartner (Firma wie im Impressum)“ (7.2), prefilled from the company of Shopify's billing address, else the store name, gives `{company}` and writes `legal.imprint.company`; screen 6.1 shows it again, and the attestation keeps it in `text_snapshot`. Default: `pooling_clause = false`, because pooling is a second decision, taken later on `/trust/agreement` ([`18-proof.md`](./18-proof.md)).
 
 | Detection | Source | Used for | When not found |
 | --- | --- | --- | --- |
@@ -266,7 +269,7 @@ From go-live, `onboarding.policies.read` re-reads `legal.privacy_url` weekly for
 | --- | --- | --- |
 | `brain_not_ready` | `brain.goLiveStatus` not ready, ADV-053 included | 13 |
 | `plan_missing` | `entitled(ctx, 'advisor.live')` false | 22 |
-| `agreement_missing` | No accepted current agreement | 15 |
+| `agreement_missing` | No accepted current terms or processing agreement (TRU-062) | 15 |
 | `imprint_incomplete` | A required field of `legal.imprint`, or `legal.imprint_url`, empty | 15 |
 | `privacy_notice_missing` | No `privacy_notice` for the current block version | 15 |
 | `consent_text_missing` | `capture_service` unattested for a language of `advisor.locales` | 15 |
@@ -393,7 +396,7 @@ Keys are `onboarding.<screen>.<element>`; copy of 13, 14, 15, 17 and 22 is reuse
 | Country | {{product_name}} ist für Ihr Land ({country}) noch nicht verfügbar. Derzeit beraten wir Shops mit Sitz in: {countries}. · Benachrichtigen, wenn verfügbar | {{product_name}} is not yet available for your country ({country}). We currently serve shops based in: {countries}. · Notify me when available |
 | Reading | Wir lesen Ihren Shop: {done} von {total} Produkten. Sie können die Seite verlassen. | Reading your shop: {done} of {total} products. You can leave this page. |
 | AI literacy | So arbeitet Ihr KI-Berater · Verstanden | How your AI advisor works · Understood |
-| Agreement | {{company}} verarbeitet in Ihrem Auftrag personenbezogene Daten Ihrer Besucher und Kunden. Das regelt dieser Auftragsverarbeitungsvertrag (AVV) nach Art. 28 DSGVO. Wo die Daten verarbeitet werden, steht in unserer EU-Erklärung (`compliance.eu_statement`, [`41`](./41-privacy-security.md) 4.4). · Vertragspartner (Firma wie im Impressum) · Ich bin berechtigt, für {company} Verträge abzuschließen. · Vertrag annehmen · Später: bis dahin lesen wir nur Ihren Katalog. | {{company}} processes personal data of your visitors and customers on your behalf. This data processing agreement under Art. 28 GDPR governs that. Where the data is processed is set out in our EU statement. · Contracting party (company as in your legal notice) · I am authorised to sign contracts for {company}. · Accept agreement · Later: until then we only read your catalog. |
+| Agreement | {{company}} verarbeitet in Ihrem Auftrag personenbezogene Daten Ihrer Besucher und Kunden. Das regelt dieser Auftragsverarbeitungsvertrag (AVV) nach Art. 28 DSGVO. Wo die Daten verarbeitet werden, steht in unserer EU-Erklärung (`compliance.eu_statement`, [`41`](./41-privacy-security.md) 4.4). · Vertragspartner (Firma wie im Impressum) · Ich bin berechtigt, für {company} Verträge abzuschließen. · Bedingungen (AGB), Version {termsVersion} · AVV, Version {agreementVersion} · Bedingungen und Vertrag annehmen · Später: bis dahin lesen wir nur Ihren Katalog. | {{company}} processes personal data of your visitors and customers on your behalf. This data processing agreement under Art. 28 GDPR governs that. Where the data is processed is set out in our EU statement. · Contracting party (company as in your legal notice) · I am authorised to sign contracts for {company}. · Terms, version {termsVersion} · Agreement, version {agreementVersion} · Accept terms and agreement · Later: until then we only read your catalog. |
 | Detections | Das haben wir gefunden · Stimmt so · Ändern | What we found · That's right · Change |
 | Pack | Ihr Sortiment passt zu „{pack}“ ({share} % der Produkte). · Anderes Branchenpaket · Allgemein | Your range fits "{pack}" ({share} % of products). · Another pack · General |
 | X-ray | Sehen Sie, wie oft Ihre Kunden erneut bei Ihnen kaufen. Shopify fragt Sie gleich, ob wir Kunden und Bestellungen lesen dürfen. · Kundenanalyse starten | See how often your customers buy from you again. Shopify will ask whether we may read customers and orders. · Start Customer X-ray |
@@ -424,7 +427,7 @@ Keys are `onboarding.<screen>.<element>`; copy of 13, 14, 15, 17 and 22 is reuse
 | --- | --- | --- | --- |
 | `brain_not_ready` | Ihr Beratungswissen ist noch nicht bereit für den Livegang. · Zur Probeberatung | Your Brain is not ready to go live yet. · Go to rehearsal | Step 5 |
 | `plan_missing` | Wählen Sie einen Tarif, damit Ihr Berater live gehen kann. · Tarif wählen | Choose a plan so your advisor can go live. · Choose plan | Screen 8.1 |
-| `agreement_missing` | Der Auftragsverarbeitungsvertrag ist noch nicht angenommen. · Vertrag ansehen | The data processing agreement has not been accepted yet. · View agreement | Screen 1.3 |
+| `agreement_missing` | Die Bedingungen und der Auftragsverarbeitungsvertrag sind noch nicht angenommen. · Bedingungen und Vertrag ansehen | The terms and the data processing agreement have not been accepted yet. · View terms and agreement | Screen 1.3 |
 | `imprint_incomplete` | Im Impressum fehlen noch Angaben: {fields}. · Impressum ergänzen | Your legal notice still lacks: {fields}. · Complete legal notice | Screen 6.1 |
 | `privacy_notice_missing` | Der Abschnitt für Ihre Datenschutzerklärung ist noch nicht bestätigt. · Abschnitt einfügen | The section for your privacy policy has not been confirmed yet. · Add section | Screen 6.2 |
 | `consent_text_missing` | Der Hinweistext für {language} ist noch nicht bestätigt. · Text bestätigen | The notice text for {language} has not been confirmed yet. · Confirm text | Step 6 |
@@ -479,7 +482,7 @@ The five sentences are the catalog keys `onboarding.integration.s1` to `s5` (`de
 
 ## 10. Open points
 
-- OPEN (owner): who may accept the processing agreement — [`19-admin-app.md`](./19-admin-app.md) says owner or admin, [`15-trust.md`](./15-trust.md) (TRU-062) owner. Default: owner or admin with the authority confirmation; otherwise screen 1.3 becomes an owner hand-off.
+- OPEN (owner): who may accept the terms and the processing agreement — [`19-admin-app.md`](./19-admin-app.md) says owner or admin, [`15-trust.md`](./15-trust.md) (TRU-062) owner. Default: owner or admin with the authority confirmation; otherwise screen 1.3 becomes an owner hand-off.
 - OPEN (owner): Free's 10 rehearsal conversations a month allow one gate run, and a later correction makes it stale. Default: goodwill units in concierge mode; for P3, 30 in a shop's first period ([`22-billing.md`](./22-billing.md)).
 - OPEN (owner, with the lawyer): a human first name as persona name. Default: allowed, with „KI-Berater“ always beside it (TRU-066).
 - OPEN (owner): `copy_brain` for pilots and the targets of 4.14. Default: as written.
@@ -498,5 +501,3 @@ Changes other chapters must make:
 - [`19`](./19-admin-app.md): `/setup`, `/setup/outreach`, the ops screen „Einrichtung“, the notification types, the Home checklist, excluded templates on `/settings/advisor`.
 - [`22`](./22-billing.md): revenue bands in `plans.json`; goodwill rehearsal units.
 - [`01`](./01-foundation.md): the new tables, jobs and events, `onboarding_metrics` on the allow-list; [`30`](./30-site.md): the install button and 7.3.
-
-<!-- status: complete -->

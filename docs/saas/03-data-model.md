@@ -133,12 +133,12 @@ One Shopify store: identity, Shopify-derived settings and lifecycle state. Owner
 | `shopify_plan` | text | yes | — | none | Shopify's plan name as reported |
 | `is_development` | boolean | no | `false` | none | Development store; read by billing ([`22-billing.md`](./22-billing.md)) |
 | `is_internal` | boolean | no | `false` | none | A platform shop: AI work without a merchant, platform alerts and notices, website requests, mails without a shop (01 §9) |
-| `status` | text | no | `'installing'` | none | CHECK `installing` (first upsert, before `shop.install` ran), `active`, `country_not_served`, `switching` (Data Act switch: `active` until `switching_transition_ends_at`, then read-only and free, 41 §4.17), `offboarding` (uninstalled, before the purge), `purged`. The job wrapper checks it before every step (10 §4.12). `installing` and `switching`: section 18 |
+| `status` | text | no | `'installing'` | none | CHECK `installing` (first upsert, before `shop.install` ran), `active`, `country_not_served`, `switching` (Data Act switch: `active` until `switching_transition_ends_at`, then read-only and free, 41 §4.17), `suspended` [P2] (an `operator_admin` stopped the shop for a breach of the terms, 10 §5), `offboarding` (uninstalled, before the purge), `purged`. The job wrapper checks it before every step (10 §4.12). `installing` and `switching`: section 18 |
 | `slug` | text | yes | — | none | Set once by `shop.install`: the myshopify subdomain, lower case, reduced to `[a-z0-9-]`, at most 30 characters including a number appended on collision; the reserved slugs of 10 §5 are refused. Names the link host `<slug>.{{link_domain}}`; null after the purge |
 | `token_epoch` | integer | no | `0` | none | Raised by 1 to kill every bootstrap token of the shop within 30 seconds (21 §4.6) |
 | `storefront_origins` | text[] | no | `'{}'` | none | `https://` origins of the shop's storefront domains (myshopify, primary and further domains Shopify reports), refreshed by `shop.install` and `shop/update`; the widget API refuses any other `Origin` (AUT-059) |
 | `holdout_salt` | bytea | no | — | none | 32 random bytes written at the first upsert, never changed; buckets of `holdout_assignments` (16 §4.13) |
-| `switching_notice_at` | timestamptz | yes | — | none | Time of the owner's switching notice under the Data Act (`announce_switch`); with it `status` is `switching` until a withdrawal or the uninstall (41 §4.17). Section 18 |
+| `switching_notice_at` | timestamptz | yes | — | none | Time of the owner's switching notice under the Data Act (`announce_switch`); with it `status` is `switching` (a `suspended` shop stays `suspended`, 10 §5) until a withdrawal or the uninstall (41 §4.17). Section 18 |
 | `switching_transition_ends_at` | timestamptz | yes | — | none | End of the transition the owner chose with the notice, at most 30 days after it; set and cleared with `switching_notice_at` (41 §4.17) |
 | `purge_due_at` | timestamptz | yes | — | none | The purge order: set to uninstall + 28 days by `shop/redact` or, after 72 hours without it, by 10 (SHP-054); cleared by a reinstall. Section 18 |
 | `domain_hash` | bytea | yes | — | none | Written by the purge: SHA-256 of the lower-case `myshopify_domain` (a public business name, so no key is needed) |
@@ -490,13 +490,13 @@ A per-shop override of a feature flag, or a flag that exists only per shop. Owne
 Keys and indexes: primary key (`shop_id`, `key`); indexes (`key`), for the ring screens of the ops console (read through `db.asPlatform`).
 
 ### `attestations`
-A staff member's recorded confirmation of a legal text version (agreement, consent text, privacy notice, AI literacy and the others of 15 §4.15). Owner: [`15-trust.md`](./15-trust.md) 4.15. Tenant table. Retention class: `fixed`: until purge (15 §4.12). On erasure of a person: not reached by `trust.erasePerson`; whether a staff member's erasure replaces `attested_name` is open (15, 21). Phase: [P1].
+A staff member's recorded confirmation of a legal text version (agreement, terms, consent text, privacy notice, AI literacy and the others of 15 §4.15). Owner: [`15-trust.md`](./15-trust.md) 4.15. Tenant table. Retention class: `fixed`: until purge (15 §4.12). On erasure of a person: not reached by `trust.erasePerson`; whether a staff member's erasure replaces `attested_name` is open (15, 21). Phase: [P1].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `shop_id` | uuid | no | — | none | Tenant key |
 | `id` | uuid | no | `uuidv7()` | none | |
-| `kind` | text | no | — | none | CHECK `processing_agreement`, `consent_text`, `privacy_notice`, `ai_literacy` [P1]; `evidence_import`, `outreach_master`, `dpia` [P2]; `email_tool_klaviyo`, `soft_opt_in` [P3]; `autopilot_policy` [P4] |
+| `kind` | text | no | — | none | CHECK `processing_agreement`, `terms`, `consent_text`, `privacy_notice`, `ai_literacy` [P1]; `evidence_import`, `outreach_master`, `dpia` [P2]; `email_tool_klaviyo`, `soft_opt_in` [P3]; `autopilot_policy` [P4]. A `terms` row records the accepted terms version in `text_version` (TRU-062) |
 | `subject_type` | text | yes | — | none | Table of the covered row, e.g. `processing_agreements`, `consent_texts`; null when the text version is the whole subject |
 | `subject_id` | uuid | yes | — | none | |
 | `country` | char(2) | yes | — | none | For per-country kinds (`soft_opt_in`) |
@@ -517,7 +517,7 @@ A staff member's recorded confirmation of a legal text version (agreement, conse
 | `created_at` | timestamptz | no | `now()` | none | |
 | `updated_at` | timestamptz | no | `now()` | none | Changes only with a revocation |
 
-Keys and indexes: primary key (`shop_id`, `id`); foreign keys ((`shop_id`, `membership_id`) -> `memberships` (`shop_id`, `id`), on delete restrict; (`shop_id`, `revoked_by`) -> `memberships` (`shop_id`, `id`), on delete restrict); indexes (`shop_id`, `kind`, `attested_at`), (`shop_id`, `subject_type`, `subject_id`), (`shop_id`, `membership_id`), (`valid_until`) where not null; checks: `kind = 'processing_agreement' and role = 'admin'` implies `authority_confirmed`; `revoked_at` and `revoked_by` both null or both set. Run-time roles hold INSERT and SELECT, and UPDATE only on `revoked_at`, `revoked_by`, `revoke_reason` and `updated_at` (section 17).
+Keys and indexes: primary key (`shop_id`, `id`); foreign keys ((`shop_id`, `membership_id`) -> `memberships` (`shop_id`, `id`), on delete restrict; (`shop_id`, `revoked_by`) -> `memberships` (`shop_id`, `id`), on delete restrict); indexes (`shop_id`, `kind`, `attested_at`), (`shop_id`, `subject_type`, `subject_id`), (`shop_id`, `membership_id`), (`valid_until`) where not null; checks: `kind in ('processing_agreement', 'terms') and role = 'admin'` implies `authority_confirmed`; `revoked_at` and `revoked_by` both null or both set. Run-time roles hold INSERT and SELECT, and UPDATE only on `revoked_at`, `revoked_by`, `revoke_reason` and `updated_at` (section 17).
 
 ### `brand_tokens`
 The shop's brand values for the widget and for mails, each with its source. Owner: [`17-messaging.md`](./17-messaging.md) (widget tokens: [`12-widget.md`](./12-widget.md)). Tenant table. Retention class: `fixed`: until purge. On erasure of a person: not personal. Phase: [P1].
@@ -834,7 +834,7 @@ An attention item for a shop's members, from a domain event or a shop-scoped ale
 | --- | --- | --- | --- | --- | --- |
 | `shop_id` | uuid | no | — | none | Tenant key |
 | `id` | uuid | no | `uuidv7()` | none | |
-| `type` | text | no | — | none | A type of 19 §4.7 (`billing.allowance`, `billing.plan`, `trust.attestation`, `trust.request`, `onboarding.progress`, `onboarding.owner_action`, `security.incident`, `platform.incident`, `advisor.handover`, `support.view`, `digest.weekly`, `digest.desk`, `proof.report`, `proof.test`, `customers.xray`, `mail.domain`) or an alert code of audience `shop` |
+| `type` | text | no | — | none | A type of 19 §4.7 (`billing.allowance`, `billing.plan`, `trust.attestation`, `trust.request`, `onboarding.progress`, `onboarding.owner_action`, `security.incident`, `platform.incident`, `platform.restriction` [P2], `advisor.handover`, `support.view`, `digest.weekly`, `digest.desk`, `proof.report`, `proof.test`, `customers.xray`, `mail.domain`) or an alert code of audience `shop` |
 | `severity` | text | yes | — | none | CHECK `info`, `warning`, `critical`; null for a type without an in-app item |
 | `subject_ref` | text | yes | — | identifier | `<table>:<id>` of the subject, e.g. `dsr_requests:<id>` (section 18) |
 | `dedupe_key` | text | no | — | none | A recurrence reopens the row |
@@ -3317,7 +3317,7 @@ An image a mail references, re-encoded without metadata and served at `/m/<key>`
 Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `key`); index (`class`, `last_referenced_at`) for `mail.image.sweep` (platform job).
 
 ### `sending_pauses`
-A pause of a shop's marketing stream or of one mailbox group, or a halved cap, with the counts that caused it (17 §4.11). Owner: [`17-messaging.md`](./17-messaging.md). Tenant table. Retention class: `fixed: 24 months`. On erasure of a person: not personal (counts only). Phase: [P2].
+A pause of a shop's marketing stream or of one mailbox group, or a halved cap, with the counts that caused it or, for an operator's pause, the case reference (17 §4.11). Owner: [`17-messaging.md`](./17-messaging.md). Tenant table. Retention class: `fixed: 24 months`. On erasure of a person: not personal (counts only). Phase: [P2].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -3325,18 +3325,18 @@ A pause of a shop's marketing stream or of one mailbox group, or a halved cap, w
 | `id` | uuid | no | `uuidv7()` | none | |
 | `scope` | text | no | — | none | CHECK `shop`, `mailbox_group` |
 | `mailbox_group` | text | yes | — | none | CHECK the groups of `outbound_messages.mailbox_group`; set exactly for scope `mailbox_group` |
-| `reason` | text | no | — | none | Pause: `complaints`, `hard_bounces`, `policy_rejection`, `dns_failing`; halved cap for 7 days: `single_complaint`, `unsubscribes`, `deferrals`. Section 18 |
-| `evidence` | jsonb | no | — | none | Counts only: `{ "window_days", "sent", "delivered", "complaints", "hard_bounces", "unsubscribes", "deferral_rate"?, "policy_rejections"? }` |
+| `reason` | text | no | — | none | Pause: `complaints`, `hard_bounces`, `policy_rejection`, `dns_failing`, `operator` (`impose_sending_pause`, MSG-052); halved cap for 7 days: `single_complaint`, `unsubscribes`, `deferrals`. Section 18 |
+| `evidence` | jsonb | no | — | none | Counts only: `{ "window_days", "sent", "delivered", "complaints", "hard_bounces", "unsubscribes", "deferral_rate"?, "policy_rejections"? }`; for reason `operator` `{ "reference" }` instead: a `security_incidents` id or the provider's case reference |
 | `cap_before` | integer | yes | — | none | Cap in force before; a lift resumes at half of it (MSG-052) |
 | `started_at` | timestamptz | no | `now()` | none | |
 | `ends_at` | timestamptz | yes | — | none | Set for a halved cap (7 days). Section 18 |
 | `lifted_at` | timestamptz | yes | — | none | |
 | `lifted_by` | text | yes | — | identifier | Pair with `lifted_by_kind` (section 1): `memberships.id` of a member with `mail.sending.manage`, or an operator's `auth.users.id`; null for an automatic lift |
-| `lifted_by_kind` | text | yes | — | none | CHECK `member`, `operator`, `system`; a second pause within 30 days is lifted only by `operator`. Section 18 |
+| `lifted_by_kind` | text | yes | — | none | CHECK `member`, `operator`, `system`; a second pause within 30 days is lifted only by `operator`, a pause with reason `operator` only by an `operator_admin` (MSG-052). Section 18 |
 | `created_at` | timestamptz | no | `now()` | none | |
 | `updated_at` | timestamptz | no | `now()` | none | |
 
-Keys and indexes: primary key (`shop_id`, `id`); index (`shop_id`, `lifted_at`) where `lifted_at` is null; checks: `scope = 'mailbox_group'` exactly when `mailbox_group` is not null; `lifted_at` not null implies `lifted_by_kind` not null.
+Keys and indexes: primary key (`shop_id`, `id`); index (`shop_id`, `lifted_at`) where `lifted_at` is null; checks: `scope = 'mailbox_group'` exactly when `mailbox_group` is not null; `lifted_at` not null implies `lifted_by_kind` not null; `reason = 'operator'` implies `scope = 'shop'`.
 
 ### `platform_messages`
 A mail without a shop: a sign-in link or an operator notice to an account or operator address (17 §4.8). Owner: [`17-messaging.md`](./17-messaging.md). Platform table (the recipient is an account or operator, not a shop's person; allow-list, section 17 R39). Retention class: `fixed: 30 days` after `created_at` (`platform.retention.run`). On erasure of a person: not personal for a shop (staff accounts follow [`21-auth.md`](./21-auth.md)). Phase: [P1].
@@ -3345,14 +3345,14 @@ A mail without a shop: a sign-in link or an operator notice to an account or ope
 | --- | --- | --- | --- | --- | --- |
 | `id` | uuid | no | `uuidv7()` | none | Idempotency key `msg_<id>` |
 | `user_id` | uuid | yes | — | identifier | `auth.users.id`; null for an address without account |
-| `template_key` | text | no | — | none | CHECK `signin_link`, `staff_notice`, `incident_person_notice`. Section 18 |
+| `template_key` | text | no | — | none | CHECK `signin_link`, `email_change` [P2], `staff_notice`, `incident_person_notice`. Section 18 |
 | `delivery_class` | text | no | — | none | CHECK `critical`, `standard`, `digest` |
 | `recipient` | text | no | — | contact | Plain (staff contact, 41 §4.2) |
 | `email_hash` | bytea | no | — | identifier | |
 | `document` | jsonb | no | — | content | Mail document as in `outbound_messages` |
 | `content_hash` | bytea | no | — | none | |
 | `subject` | text | yes | — | content | |
-| `html` | text | yes | — | content | Never stored for a secret template (`signin_link`) |
+| `html` | text | yes | — | content | Never stored for a secret template (`signin_link`, `email_change`) |
 | `text` | text | yes | — | content | As `html` |
 | `bytes` | integer | yes | — | none | |
 | `status` | text | no | `'queued'` | behaviour | CHECK as `outbound_messages.status` |
@@ -3745,8 +3745,8 @@ What the chapters named or needed but did not define, defined minimally from the
 | `links.kind`, shared counters | CHECK `product`, `cart`, `collection`, `advisor`, `shop`, `inline`; one shared row per (`scope_key`, `target_url`), kept until purge | 17 §4.9, MSG-031 |
 | `discount_codes` | Unique `offer_token_hash`; `percent` 1–50 | 16 §4.11 |
 | `integration_connections.state`, `integration_outbox.kind`, `.customer_id`, `.target` | `connected`, `failing`, `disconnected`; `profile`, `event`; person column for erasure and OUT-062; target shapes | 16 §4.15 |
-| `sending_pauses.reason`, `.ends_at`, `.lifted_by_kind` | Pause reasons `complaints`, `hard_bounces`, `policy_rejection`, `dns_failing`; halved-cap reasons `single_complaint`, `unsubscribes`, `deferrals` with `ends_at` 7 days on; lifter kind `member`, `operator`, `system` | 17 §4.11, MSG-052 |
-| `platform_messages.template_key` | CHECK `signin_link`, `staff_notice`, `incident_person_notice` (to a staff user or operator); `invitation` has a shop and stays in `outbound_messages` | 17 §4.8 |
+| `sending_pauses.reason`, `.ends_at`, `.lifted_by_kind` | Pause reasons `complaints`, `hard_bounces`, `policy_rejection`, `dns_failing`, `operator`; halved-cap reasons `single_complaint`, `unsubscribes`, `deferrals` with `ends_at` 7 days on; lifter kind `member`, `operator`, `system` | 17 §4.11, MSG-052 |
+| `platform_messages.template_key` | CHECK `signin_link`, `email_change`, `staff_notice`, `incident_person_notice` (to a staff user or operator); `invitation` has a shop and stays in `outbound_messages` | 17 §4.8 |
 | `inbound_messages` [P4] | Columns of section 15 | 17 §4.13, MSG-054 |
 | JSON shapes of `sending_domains` | `records`, `provider_refs`, `auth_result` | 17 §4.4, MSG-011 |
 | Purge of `organizations` | The purge of the last shop sets `name` to null; the row stays (as section 3) | 01 §6, 15 §4.14 |
