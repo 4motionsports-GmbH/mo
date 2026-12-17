@@ -478,12 +478,13 @@ Injection defence does not rest on the classifier:
 
 | Budget | Default hard limit | Soft | At soft | At hard |
 | --- | --- | --- | --- | --- |
-| `storefront`, day | Cost of 15 % of the included conversations of the period (`billing.budgetBasis`, the trial cap during a trial) at €0.13; at least €5 | 60 % | Alert `ai.budget_soft` to the owner and to operators | ADV-069; alert `ai.budget_hard` |
-| `backoffice`, day | €10 | 60 % | Alert to operators | Jobs wait as `blocked` until the next day |
-| `evaluation`, month | €50; the internal shop's: €300 on staging, €100 in production (O42) | 80 % | Alert to operators | Evaluation jobs refuse |
+| `storefront`, day | Cost of 15 % of the included conversations of the period (`billing.budgetBasis`, the trial cap during a trial) at €0.13; at least €5 | 60 % | Alert `ai.budget_soft`; a notification to owners and admins | ADV-069; alert `ai.budget_hard` |
+| `backoffice`, day | €10 | 60 % | Alert `ai.budget_soft` | Jobs wait as `blocked` until the next day; alert `ai.budget_hard` |
+| `evaluation`, month | €50; the internal shop's: €300 on staging, €100 in production (O42) | 80 % | Alert `ai.budget_soft` | Evaluation jobs refuse; alert `ai.budget_hard` |
 | `test`, day | €5 | — | — | Test chats get `advisor_unavailable` |
 
-- Operators raise, lower or pause a budget in the ops console ([`19-admin-app.md`](./19-admin-app.md)); each change is audited.
+- `ai.budget_soft` and `ai.budget_hard` are one code pair of audience `shop` with `subject_id` = the budget key ([`04-api.md`](./04-api.md) section 18): only `storefront` writes a notification to owners and admins; every key shows to operators in the ops console, without mail or page.
+- Operators raise, lower or pause a budget in the ops console ([`19-admin-app.md`](./19-admin-app.md)); each change is audited as `ai.budget.changed`.
 - Vendor-wide limits (workspace spend limit, rate limits, the second route's limit per key) are rows in `capacity_limits`, each with a named owner. `ai.spend_rate` fires when a workspace's last hour, projected over the month, exceeds 80 % of its limit; `ai.cost_per_conversation` when a shop's 7-day median exceeds €0.13.
 
 ### 4.12 Failure behaviour
@@ -493,11 +494,11 @@ Injection defence does not rest on the classifier:
 | Provider slow | The `status` event shows progress; then the limits of ADV-016 |
 | Timeout, 5xx or rate limit before visible text | Next route; `ai_calls.route_index` shows it |
 | Refusal or empty answer | One retry on the next route; then the `refusal` text with a handover offer; flag `refused` |
-| Quota or key refused | ADV-009; the route is skipped until an operator clears it |
+| Quota or key refused | ADV-009; the route is skipped until an operator clears it with `clear_route` on the ops screen `/health` (audited as `ai.route.cleared`) |
 | All routes down | ADV-067; the widget keeps the transcript and offers the contact form |
 | Moderation down | The turn runs; `ai_calls` records the miss |
 | Structured output invalid twice | `ai_output_invalid`; the job retries with backoff, then dead-letters |
-| Database unreachable | `edge` answers `503`; the widget hides (foundation, principle 7) |
+| Database unreachable | Every `/v1/widget/*` route answers `503 service_unavailable` and the proxy bootstrap `200 { "enabled": false }`; the widget hides (foundation, principle 7) |
 
 `advisor.serviceMode(shopId, visitorId?)` answers the bootstrap of [`12-widget.md`](./12-widget.md) without a model call. It returns `handover_only` while `advisor.state` is `paused`, every `advisor` route is skipped (ADV-068), or a new conversation would be refused (`billing.serviceState` answers `refuse`, or the budget is `hard`) and the visitor has no open one. Otherwise it returns `advice`.
 
@@ -617,7 +618,7 @@ Exact shapes are fixed in [`03-data-model.md`](./03-data-model.md). All are tena
 - **Jobs:** `advisor.conversation.analyze` (registry). New: `advisor.conversation.finish` (delayed, one per conversation) · `advisor.eval.run`.
 - **Events:** `advisor.conversation.started` · `advisor.conversation.finished` · `advisor.handover.requested` (registry). New: `advisor.conversation.analyzed`. Consumed: `proof.order.attributed` (sets the conversation's outcome `purchased`; status `test` is ignored).
 - **Proof calls.** `build_cart` mints an `advisor_cart` token through `proof.mintToken` with the turn's analytics signal; a turn's `ref` is resolved by `proof.resolveRef` and stored as `conversations.source_message_id` ([`18-proof.md`](./18-proof.md)).
-- **Settings:** `advisor.state` (`off`, `test`, `live`, `paused`; default `off`; the setter calls `onboarding.goLiveCheck` before `live`, and a reinstall turns `live` and `paused` into `test`) · `advisor.capture.max_asks` (0 to 2; default 2) · `advisor.handover.enabled` (default `true`) · `advisor.memory.enabled` (default `false`; P2). Read here: `advisor.locales`, `brand.address_form`, `brand.price_note`.
+- **Settings:** `advisor.state` (`off`, `test`, `live`, `paused`; default `off`; the setter calls `onboarding.goLiveCheck` before `live`, and a reinstall turns `live` and `paused` into `test`) · `advisor.capture.max_asks` (0 to 2; default 2) · `advisor.handover.enabled` (default `true`) · `advisor.handover.address` (a confirmed address, or null for the shop contact address: the recipient of `handover_team` besides the subscribed members, the "handover channel" of `/settings/advisor`) · `advisor.memory.enabled` (default `false`; P2). Read here: `advisor.locales`, `brand.address_form`, `brand.price_note`.
 - **Feature flags:** `advisor.candidate` · `advisor.guided_mode` · `advisor.memory` (P2) · `advisor.order_status` (P3) · `ai.embed_local`.
 - **Entitlement key asked:** `advisor.live`.
 - **Error codes:** `advisor_unavailable` · `turn_in_progress` · `conversation_limit_reached` · `ai_budget_exhausted` · `ai_output_invalid`. Reused: `rate_limited`, `validation_failed`.

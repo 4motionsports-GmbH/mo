@@ -194,6 +194,8 @@ Grant, token, proof levels, limits and errors are owned by [`21-auth.md`](./21-a
 | `test` | `true` for a valid test token |
 | `config` | Section 5.3 |
 | `flags` | At least `proactive` (from `billing.serviceState`: true only while new conversations are `allow`, [`22-billing.md`](./22-billing.md)) and `nudges` |
+| `brand_probe` | `true` only in a test bootstrap while a brand probe is due (section 4.10, [`17-messaging.md`](./17-messaging.md)) |
+| `experiment` [P2] | `{ key, control_share, ends_at }` of a running launcher experiment, or `null` (section 4.9, [`18-proof.md`](./18-proof.md) 4.6) |
 
 - Only the bootstrap goes through the App Proxy; every other call goes to `api_base` directly (SHP-049).
 - The widget bootstraps at the first interaction and every 8 minutes while the panel is open. It also does so when it needs a grant and the last one is older than 90 seconds. A closed panel never polls.
@@ -227,6 +229,8 @@ Request: `POST /v1/widget/turns` with `Authorization`, `Content-Type` and `Idemp
   "context": { "page_type": "product", "product_id": 123, "variant_id": 456 } }
 ```
 
+The body also carries `analytics` (`analyticsProcessingAllowed()` at send, which decides the cart token of [`18-proof.md`](./18-proof.md) 4.1), and `ref` [P2] and `finder` [P3] when present; the full contract is [`04-api.md`](./04-api.md) section 2.
+
 The answer is a server-sent event stream, read with `fetch` and a stream reader. `edge` maps the turn events of [`11-advisor.md`](./11-advisor.md), section 4.3, one to one; member names are snake case on the wire.
 
 | Event | Data | Browser action |
@@ -235,9 +239,9 @@ The answer is a server-sent event stream, read with `fetch` and a stream reader.
 | `status` | `code`: `thinking`, `searching`, `checking` | Show the catalog line for the code in the activity row |
 | `text` | `delta` | Append to the current text part and render |
 | `card` | `tool_call_id`, `kind`, `feature`, `payload` | Close the current text part; render if `feature` was listed, otherwise ignore |
-| `error` | `code`, `retryable` | WGT-030; „Erneut versuchen“ only if `retryable` |
+| `error` | `code`, `retryable` | WGT-030; „Erneut versuchen“ only if `retryable`; `turn.finished` with `reason: "error"` always follows |
 | `turn.finished` | `reason`: `complete`, `stopped`, `limit`, `error`; `ai_generated` | Render the message in full; enable sending; `limit` gives the conversation-limit state |
-| Comment line `:` | — | Keep-alive; 30 seconds without a line count as a broken stream |
+| Comment line `:` | — | Keep-alive, sent at least every 15 seconds; 30 seconds without a line count as a broken stream |
 
 - **Framing.** Split on `\n`, strip `\r`, skip comment lines and lines that do not parse.
 - **Versioning.** Within `protocol: 1` fields and events are only added. A breaking change is `protocol: 2`; an unsupported protocol is answered with `client_outdated`.
@@ -307,7 +311,7 @@ The loader loads the Customer Privacy API with `Shopify.loadFeatures` when a gat
 | `marketingAllowed()`, `saleOfDataAllowed()` | Nothing; e-mail marketing needs the explicit consent of chapter 15 | — |
 | Not gated | Visitor key, `adv.open`, `adv.test`, conversation, forms, service events | Needed for the service the shopper asked for |
 
-Service events: `cart.added`, `cart.add_failed`, `form.declined`. Measurement events: `panel.opened`, `panel.closed`, `entry.used`, `card.clicked`, `link.clicked`, `nudge.shown`, `nudge.clicked`, `nudge.dismissed`. Default payload: every event carries its name and an `event_id` of at most 64 characters, unique per event; `card.clicked` adds the `recommendation_id` of the clicked product, `cart.added` those of the added products, and `form.declined` the `conversation_id`. The PoC sent its usage events without asking any consent signal.
+Service events: `cart.added`, `cart.add_failed`, `form.declined`. Measurement events: `panel.opened`, `panel.closed`, `entry.used`, `card.clicked`, `link.clicked`, `nudge.shown`, `nudge.clicked`, `nudge.dismissed`. Default payload: every event carries its name and an `event_id` of at most 64 characters, unique per event; `card.clicked` adds the `recommendation_id` of the clicked product, `cart.added` those of the added products, and `form.declined` the `conversation_id`. The PoC sent its usage events without asking any consent signal. Events of a page view without a session exchange wait in memory, at most 20, until the first exchange of that page view, and are dropped if none follows (WGT-014).
 
 Test mode (what a test conversation does: chapter 11, section 4.15):
 
@@ -385,11 +389,12 @@ The bootstrap `config`, for the request's locale: `shop_name`, `persona` (`name`
 | --- | --- |
 | `GET <proxy_path>/bootstrap` | Section 4.4 |
 | `POST /v1/widget/session` | Token, `proof_level`, `visitor_key?`, `visitor_rotated` (chapter 21) |
+| `GET /v1/widget/challenge` | The proof-of-work challenge of the capture and hand-over forms, fetched when a form opens and solved in a worker; the solution goes once into the form's `pow` |
 | `POST /v1/widget/turns` · `POST …/turns/{turn_id}/stop` | Section 4.6 (`advisor.runTurn`, `advisor.stopTurn`) |
 | `GET /v1/widget/conversation` | The visitor's open conversation or `null` (`advisor.getConversation`) |
 | `POST /v1/widget/conversation/finish` | Ends it (`advisor.finishConversation`); the next turn starts a new one |
-| `GET /v1/widget/consent-texts?surface=&locale=` | `consent_text_id`, labels, footer, links (chapter 15); `404 consent_text_missing` means the form shows no consent control at all, never a default text |
-| `POST /v1/widget/consent` [P2] | The answer to the consent card of chapter 15 (`consent_text_id`, `granted`); `trust.applyConsent` decides |
+| `GET /v1/widget/consent-texts?surface=&locale=&country=` | `consent_text_id`, labels, footer, links (chapter 15); `404 consent_text_missing` means the form shows no consent control at all, never a default text |
+| `POST /v1/widget/consent` [P2] | The answer to the consent card of chapter 15 (`consent_text_id`, `answer`: `yes` or `no`); `trust.applyConsent` decides |
 | `POST /v1/widget/captures` | Takes address, `purpose` (`contact`, `summary`), `marketing`, `consent_text_id`, `locale`, proof-of-work; returns `marketing.status`: `pending`, `confirmed`, `none` |
 | `POST /v1/widget/handovers` | Takes the form fields and proof-of-work (`advisor.submitHandover`) |
 | `POST /v1/widget/feedback` | Takes `message_id`, `rating` (`1`, `-1`), `comment?` up to 300 characters |
@@ -410,7 +415,7 @@ The widget shows its own catalog text per code, and `error.generic` for a code i
 | Code | Behaviour |
 | --- | --- |
 | `token_expired` (401), `client_outdated` (426) | WGT-024 |
-| `origin_not_allowed`, `proxy_signature_invalid`, `proxy_timestamp_stale`, `shop_not_installed`; `503` on the bootstrap | The widget removes itself |
+| `origin_not_allowed`, `proxy_signature_invalid`, `proxy_timestamp_stale`, `shop_not_installed`, `service_unavailable` (503); `503` on the bootstrap | The widget removes itself |
 | `proof_required` (403) | Login link (section 4.5) |
 | `challenge_required`, `grant_used` (409) | Section 4.4 |
 | `rate_limited` (429) | WGT-031 |

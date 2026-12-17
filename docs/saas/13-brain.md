@@ -313,7 +313,7 @@ A pack version is one JSON file, validated by the Zod schema `packages/core/pack
 1. The platform team writes a pack version with its pilot (O20) as `packs/<pack_key>/<version>.json`. CI runs `pnpm packs:check`.
 2. A deploy loads files into `packs` as `draft`; a released row whose file hash changed fails the deploy.
 3. The pack's evaluation set (scope `pack`) passes a shadow run ([`11-advisor.md`](./11-advisor.md)).
-4. An operator admin releases it in the ops console as `normal` or `safety`. `brain.pack.upgrade` then runs per shop (BRN-052, BRN-053). A starter rule the merchant edited is kept; the new text arrives as a proposal beside it.
+4. An operator admin releases it in the ops console as `normal` or `safety` (screen `/packs`, intent `release`; audited as `brain.pack.released`, [`04-api.md`](./04-api.md) sections 8 and 19). `brain.pack.upgrade` then runs per shop (BRN-052, BRN-053). A starter rule the merchant edited is kept; the new text arrives as a proposal beside it.
 5. A `retired` version can no longer be chosen; its shops get the upgrade proposal.
 
 | Check | Fails when |
@@ -386,7 +386,7 @@ All tables are tenant tables with `shop_id`, `id`, timestamps and the row-level 
 - **`modules/brain`:** `goLiveStatus`, `publish`, `rollback`, `publishAnswer` [P3], `policyFor`, `checkClaims(text, locale, packRef)`, `suggestPack`, `layerInput(versionId)`, `activePack(shopId)`, `flowFor(shopId, key)` [P3], `erasePersonData`, `purgeShopData`.
 - **Intents** on the screens of [`19-admin-app.md`](./19-admin-app.md):
 
-  - `/app/brain`, `/app/brain/edit`: `accept`, `reject`, `accept_section`, `save`, `create`, `delete`, `add_text`, `upload` [P3], `test` (`brain.items.edit`); `publish` (`brain.versions.publish`).
+  - `/app/brain`, `/app/brain/edit`: `accept`, `reject`, `accept_section`, `save`, `create`, `delete`, `add_text`, `upload` [P3] (posts the file to the resource route `POST /app/api/brain/sources`, which answers `202 { source_id, job_id }` and enqueues `brain.source.read`), `test` (`brain.items.edit`); `publish` (`brain.versions.publish`).
   - `/app/brain/interview`: `start`, `answer`, `skip`, `finish` (`brain.items.edit`).
   - `/app/brain/rehearsal`: `start`, `replay` (`brain.rehearsal.run`); `verdict`, `correct`, `confirm_question` (`brain.items.edit`); `sign_off` (`brain.versions.publish`).
   - `/app/brain/versions`: `rollback` (`brain.versions.publish`).
@@ -422,7 +422,7 @@ Copy, German then English:
 
 - Catalog, pages and packs hold no personal data. Merchant texts may name staff and are class `content`.
 - Shop texts reach a model only through `sanitizeForModel`, as data, never as instructions (ADV-065). Interview answers and corrections pass `ai.maskPersonalData` first.
-- Uploads: PDF, PNG or JPEG by content sniffing, size limits of BRN-030, private bucket under `shops/<shop_id>/brain/sources/`. `admin` streams the body to storage with SSE-C without holding it in memory; the ingress allows 25 MB on the upload route only ([`40-infrastructure.md`](./40-infrastructure.md)). A browser never uploads to storage directly, because the SSE-C key must not leave the servers.
+- Uploads: PDF, PNG or JPEG by content sniffing, size limits of BRN-030, private bucket under `shops/<shop_id>/brain/sources/`. `admin` streams the body to storage with SSE-C without holding it in memory; the ingress allows 25 MB on the upload route `POST /app/api/brain/sources` only ([`40-infrastructure.md`](./40-infrastructure.md)). A browser never uploads to storage directly, because the SSE-C key must not leave the servers.
 - Forbidden-claim patterns use RE2, so a pattern cannot hang a check. Published answers are escaped HTML.
 - Failure: Shopify throttled → the mirror keeps serving, chapter 10 backs off. Embedding down → keyword search. Generation blocked → deterministic documents. Draft generation failed → an empty draft listing every gap, `brain.draft_failed`, the interview still works. Pack upgrade failed → retried; the shop keeps its pack version. Metafield write failed → outbox retries; `dead` rows appear on Health.
 

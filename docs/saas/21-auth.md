@@ -46,7 +46,7 @@ One rule set for every caller: staff in the Shopify admin, people with an accoun
 - **AUT-003 [P0]** Every authenticated request must resolve to one `Principal` before module code runs; modules read shop and actor from it only.
 - **AUT-004 [P0]** No password must exist anywhere: no column, no form, no reset flow.
 - **AUT-005 [P0]** A value that a browser holds or the theme extension ships must never be the only protection of a route, because it is public.
-- **AUT-006 [P0]** No credential of ours must travel in a query string; link tokens travel in the path.
+- **AUT-006 [P0]** No credential of ours must travel in a query string; link tokens travel in the path. The one exception is the widget test token (`advisor_test` on the storefront address, `test` on the proxy bootstrap): it grants only a test session, and access logs redact both parameters ([`04-api.md`](./04-api.md) section 1).
 
 ### 3.2 Shopify staff
 
@@ -83,7 +83,7 @@ One rule set for every caller: staff in the Shopify admin, people with an accoun
 ### 3.5 Shoppers
 
 - **AUT-030 [P1]** The widget must get its credential in two steps: a bootstrap grant through the App Proxy, then an exchange at `POST /v1/widget/session`.
-- **AUT-031 [P1]** The proxy route must verify Shopify's signature and a `timestamp` within ±300 seconds before any other work, else `401 proxy_signature_invalid`.
+- **AUT-031 [P1]** The proxy route must verify Shopify's signature and a `timestamp` within ±300 seconds before any other work, else `401 proxy_signature_invalid`; a valid signature with a `timestamp` outside the window answers `401 proxy_timestamp_stale`.
 - **AUT-032 [P1]** The proxy route must write nothing and send `Cache-Control: no-store` and no CORS header; the visitor key must travel only in the body of the session exchange.
 - **AUT-033 [P1]** A visitor must be linked to a customer only by the session exchange, from a single-use grant carrying Shopify's `logged_in_customer_id`, for the visitor whose key the same request presents.
 - **AUT-034 [P1]** An id or address taken from a URL, a form or a client message must never create or move such a link; a typed address raises the proof level to `email_claimed` at most.
@@ -133,7 +133,7 @@ One rule set for every caller: staff in the Shopify admin, people with an accoun
 
 ### 3.11 Audit
 
-- **AUT-062 [P0]** `platform.audit` must be the only writer of both audit tables, write in the transaction of the change it records, and accept ids and codes only.
+- **AUT-062 [P0]** `platform.audit` must be the only writer of both audit tables, write in the transaction of the change it records, and accept ids and codes only, besides the typed reason of an operator act (`reason`).
 - **AUT-063 [P0]** Run-time database roles must hold only `INSERT` and `SELECT` on the audit tables; rows leave through the retention function alone.
 - **AUT-064 [P1]** Audit rows and access logs must answer "which shops and actors used credential type X or key id Y between two times", because both sign-in flaws of the PoC needed that query.
 - **AUT-065 [P1]** A merchant must be able to read the own shop's audit rows; operator actions appear as "Support" with the reason.
@@ -187,7 +187,7 @@ One instance each serves `app.{{domain}}` and `ops.{{domain}}`, with its own coo
 | Parameter | Value |
 | --- | --- |
 | Sign-in link | 15 minutes |
-| Enrolment link after a reset | 24 hours |
+| Enrolment link `/auth/enrol/<token>` after a reset | 24 hours |
 | Passkey | User verification required, discoverable, attestation `none`, at most 10 per user |
 | TOTP | 6 digits, 30 seconds, one step of tolerance, each step accepted once |
 | Recovery codes | 10, shown once, stored hashed, single use |
@@ -197,7 +197,7 @@ One instance each serves `app.{{domain}}` and `ops.{{domain}}`, with its own coo
 ### 4.4 Operators
 
 - `users.kind = 'operator'` with `operator_role`; no membership; no sign-in at `app.{{domain}}`. Enrolment requires passkey and TOTP.
-- `pnpm ops:operator-create <address>` prints a one-time enrolment URL valid 30 minutes; `pnpm ops:operator-reset` is the break-glass command. Later an `operator_admin` creates colleagues in the ops console.
+- `pnpm ops:operator-create <address>` prints a one-time enrolment URL (`/auth/enrol/<token>`) valid 30 minutes; `pnpm ops:operator-reset` is the break-glass command. Later an `operator_admin` creates colleagues in the ops console.
 - Impersonation sets `acting_shop_id`, `acting_reason` (at least 10 characters) and `acting_until = now() + 60 minutes` on the session. Requests run as `{ kind: operator, role: viewer, impersonatorId }`; an `operator_admin` may choose `editor` to repair configuration.
 - Personal data is shown only while `shop_settings['support.access_until']` is in the future. An owner grants 7 days from the help screen and can end it at once.
 
@@ -223,10 +223,10 @@ Role intent (matrix: chapter 19): `owner` everything, including billing, legal a
 ### 4.6 Shoppers
 
 1. The loader calls `GET <path_prefix>/bootstrap` on the shop's origin. Shopify forwards it to `api.{{domain}}/proxy/bootstrap` with `shop`, `timestamp`, `signature` and `logged_in_customer_id`.
-2. `edge` verifies (AUT-031). Shop inactive or widget off: `200 { "enabled": false }`.
-3. Otherwise `{ enabled, grant, expires_in: 120, api_base, flags }`. The grant is a JWT (EdDSA, purpose `PROXY_GRANT`): `aud: "widget.session"`, `shop`, `sc` (Shopify customer id, absent when nobody is logged in), `jti`, `iat`, `exp`.
+2. `edge` verifies (AUT-031). No active installation: `404 shop_not_installed`. An installed shop whose widget may not run (`advisor.state` `off`, `test` without a valid test token, `widget.kill`, country not served, database unreachable): `200 { "enabled": false }`.
+3. Otherwise `{ enabled, grant, expires_in: 120, api_base, flags }`. The grant is a JWT (EdDSA, purpose `PROXY_GRANT`): `aud: "widget.session"`, `shop`, `sc` (Shopify customer id, absent when nobody is logged in), `tt` (the id of the widget test token, only with a valid one), `jti`, `iat`, `exp`.
 4. The widget calls `POST /v1/widget/session` with `{ grant, visitor_key?, challenge? }`.
-5. `edge` verifies grant, origin and limits, and finds the visitor by `sha256(visitor_key)` in the grant's shop. No key or no match: a new visitor and key.
+5. `edge` verifies grant, origin and limits, and finds the visitor by `sha256(visitor_key)` in the grant's shop. No key or no match: a new visitor and key. A grant with `tt` creates an `is_test` visitor carrying that `test_token_id`.
 6. The pure function `decideShopperLink` (`packages/core`) applies the first table below.
 7. Answer: `{ token, expires_in: 600, proof_level, visitor_key?, visitor_rotated }`. The token is a JWT (EdDSA, purpose `BOOTSTRAP`): `aud: "widget.api"`, `sub` (visitor id), `shop`, `pl`, `sc?`, `ep` (token epoch), `tst` (test visitor), `iat`, `exp`.
 8. Every widget API request sends `Authorization: Bearer <token>`. Checks: signature by `kid`; `aud`; `exp` (30 seconds of leeway); shop active and `ep` equal to `shops.token_epoch` (cached 30 seconds); origin; limits. A running stream is not cut at expiry.
@@ -255,7 +255,7 @@ Role intent (matrix: chapter 19): `owner` everything, including billing, legal a
 
 **Webhooks.** After verification (AUT-038) the shop is read from `X-Shopify-Shop-Domain` or the provider's payload. A signed provider timestamp older than 5 minutes is refused.
 
-**Signed links.** Format `v1.<kid>.<payload>.<mac>`. `payload` is the base64url of `shop_id` (16 bytes) ‖ `ref` (16 bytes, the row the owner chapter names) ‖ `exp` (unsigned 32-bit Unix seconds; 0 = none). `mac` is the base64url of HMAC-SHA-256 over `v1.<kid>.<payload>`. Encoder and verifier live in `packages/core/token-formats`.
+**Signed links.** Format `v1.<kid>.<payload>.<mac>`. `payload` is the base64url of `shop_id` (16 bytes) ‖ `ref` (16 bytes, the row the owner chapter names) ‖ `exp` (unsigned 32-bit Unix seconds; 0 = none). `mac` is the base64url of HMAC-SHA-256 over `v1.<kid>.<payload>`. Encoder and verifier live in `packages/core/token-formats`. A token is valid only on a link host of the shop it names.
 
 | Path | Purpose | Expiry | State changes on |
 | --- | --- | --- | --- |
@@ -269,7 +269,7 @@ Role intent (matrix: chapter 19): `owner` everything, including billing, legal a
 
 **Export link.** `shop.offboard` builds the export (chapter 15) and mails the link to the `contact_email` of every `owner` membership; if none exists, to the shop contact address chapter 10 stores. `GET` shows shop name, file size and expiry. `POST` checks token, `exports.status = 'ready'` and `exports.downloads < 3`, then streams the file through `admin`; no pre-signed storage URL is exposed. A dead link offers "send a new link", at most 3 times a day.
 
-**API keys [P3].** Format `shk_<live|test>_<key id, 12 characters>_<secret, 22 characters>`. The key id selects the row through `db.asPlatform('auth.api_key_lookup')`; the secret's SHA-256 is compared in constant time. At most 10 active keys per shop; creating one is `sensitive`.
+**API keys [P3].** Format `shk_<live|test>_<key id, 12 characters>_<secret, 22 characters>`. The key id selects the row through `db.asPlatform('auth.api_key_lookup')`; the secret's SHA-256 is compared in constant time. At most 10 active keys per shop; creating one is `sensitive`. A key holds the scopes chosen at creation, read permission keys of [`19-admin-app.md`](./19-admin-app.md) 4.6 and never one its creator lacks; a `live` key reads only rows with `is_test = false`, a `test` key only rows with `is_test = true` ([`04-api.md`](./04-api.md) section 9).
 
 ### 4.8 The Shopify token service
 
@@ -323,18 +323,21 @@ Counters live in `rate_limit_buckets` (two fixed windows, weighted) behind an in
 | --- | --- | --- | --- |
 | `proxy.bootstrap` | shop + `ip_hash` | 30 per minute, 300 per hour | 429; the loader waits |
 | `widget.session` | shop + `ip_hash` | 20 per minute; 3 new visitors per 10 minutes | 429; `challenge_required` |
-| `widget.session.shop` | shop | 5 times the shop's median hour of new visitors | `challenge_required` for all; alert |
+| `widget.session.shop` | shop | 5 times the shop's median hour of new visitors | `challenge_required` for all; alert `auth.session_flood` |
 | `widget.api` | visitor | 60 requests per minute (turn caps: chapter 11) | 429 |
+| `widget.errors` | `ip_hash` | 30 error beacons per minute | Beacons dropped silently |
+| `pixel.events` | shop + `ip_hash` | 60 per minute | 429; the pixel does not retry |
 | `auth.link.request` | `email_hash`; `ip_hash` | 3 per 15 minutes and 10 per day; 10 per 15 minutes | Same page, no mail |
 | `auth.factor.fail` | user + factor; `ip_hash` | 5 failures per 15 minutes; 10 per 10 minutes | That factor waits 15 minutes; 429 |
 | `auth.invite.create`, `export.resend` | shop | 20 per day; 3 per day | 429; page says so |
-| `link.invalid`, `webhook.invalid` | `ip_hash` | 30 invalid tokens per 10 minutes; 20 invalid signatures per minute | 429 for 10 minutes; alert |
+| `link.invalid`, `webhook.invalid` | `ip_hash` | 30 invalid tokens per 10 minutes; 20 invalid signatures per minute | 429 for 10 minutes; alert `auth.invalid_flood` |
+| `link.data_request` | `email_hash`; `ip_hash` | 3 per day; 10 per hour | The same page, no mail (`/d` without a token, [`15-trust.md`](./15-trust.md) 4.10) |
 | `api.key` [P3] | key; `ip_hash` for invalid keys | 120 per minute; 10 invalid per minute | 429 |
 | `support.request` | shop | 10 per hour | 429; the form says so |
 | `site.challenge` | `ip_hash` | 30 per hour | 429 |
 | `site.request`, `site.request.email` | `ip_hash`; `email_hash` | 5 per hour and 20 per day; 3 per day | 429 `rate_limited`; the form says so ([`30`](./30-site.md)) |
 
-- **Challenge.** `challenge_required` carries a proof-of-work challenge (ALTCHA). The widget solves it without user action and repeats the exchange. A missing or automation user agent always gets one. The sign-in form carries a honeypot field.
+- **Challenge.** `challenge_required` (`409`) carries a proof-of-work challenge (ALTCHA) in `details.challenge`. The widget solves it without user action and repeats the exchange. The capture and hand-over forms fetch their challenge from `GET /v1/widget/challenge` when the form opens and send the solution once ([`04-api.md`](./04-api.md) section 2). A missing or automation user agent always gets one. The sign-in form carries a honeypot field.
 - **No lock-out of the owner.** The owner enters through Shopify, where none of these limits apply. Passkey sign-in does not depend on the e-mail buckets. No counter ever sets `disabled_at` or a membership status.
 
 ### 4.11 Web security
@@ -374,7 +377,7 @@ Exact shapes are fixed in [`03-data-model.md`](./03-data-model.md). Tables in sc
 | `identity_link_codes` | Single-use record of customer grants | `shop_id`, `code_hash`, `kind` (`proxy_grant`), `shopify_customer_id` (identifier), `visitor_id`, `outcome` (`linked`, `renewed`, `handed_over`), `redeemed_at` | Unique `(shop_id, code_hash)`; 30 days; erasure deletes the rows of the person's Shopify id or of one of their visitors |
 | `shop_keys` | Wrapped DEKs | `shop_id`, `id`, `wrapped_dek`, `kek_id`, `retired_at` | Deleted last at purge |
 | `api_keys` [P3] | API keys | `shop_id`, `id`, `key_id`, `secret_hash`, `name`, `scopes`, `created_by`, `last_used_at`, `expires_at`, `revoked_at` | Unique `key_id`; until purge (revoked at uninstall, 4.5) |
-| `audit_log` | Audit trail of a shop | `shop_id`, `id`, `occurred_at`, `actor_kind` (the kinds of 4.1, and `system` for jobs and module code), `actor_id` (`system:<module>` for `system`), `impersonator_id`, `event`, `outcome` (`success`, `denied`, `failure`), `reason_code`, `target_type`, `target_id`, `request_id`, `ip_hash` (identifier), `details` (jsonb) | Indexes `(shop_id, event, occurred_at)`, `(shop_id, actor_id, occurred_at)`; 24 months |
+| `audit_log` | Audit trail of a shop | `shop_id`, `id`, `occurred_at`, `actor_kind` (the kinds of 4.1, and `system` for jobs and module code), `actor_id` (`system:<module>` for `system`), `impersonator_id`, `event`, `outcome` (`success`, `denied`, `failure`), `reason_code`, `target_type`, `target_id`, `request_id`, `ip_hash` (identifier), `details` (jsonb), `reason` (content: the typed reason of an operator act, copied from `acting_reason` in a support view, AUT-065) | Indexes `(shop_id, event, occurred_at)`, `(shop_id, actor_id, occurred_at)`; 24 months |
 | `platform_audit_log` | Audit trail without a single shop | As `audit_log` without `shop_id`; plus `shop_ids uuid[]`, `reason` | 24 months |
 | `rate_limit_buckets` | Counters (unlogged) | `key`, `window_start`, `count`, `expires_at` | 24 hours |
 
@@ -387,17 +390,18 @@ Columns this chapter needs on tables of other chapters: `shops.myshopify_domain`
 | `GET api.{{domain}}/proxy/bootstrap` | Proxy signature | Returns the bootstrap grant |
 | `POST api.{{domain}}/v1/widget/session` | Bootstrap grant | Returns the bootstrap token |
 | `app.{{domain}}/auth/sign-in`, `/auth/link/<token>`, `/auth/invite/<token>` | — | Sign-in, link and invitation pages |
+| `/auth/enrol/<token>` on `app.{{domain}}` and `ops.{{domain}}` | Enrolment link | Opens an enrolment session: after a reset (24 hours) or for a new operator (30 minutes) |
 | `app.{{domain}}/auth/enrol`, `/auth/verify`, `/auth/shops`, `POST /auth/sign-out` | Own session | Enrolment, second step, shop choice, sign-out |
 | `app.{{domain}}/auth/export/<token>` | Link token | Export page and download |
 | `/auth/api/*` on `app.{{domain}}` and `ops.{{domain}}` | Library | Passkey, link and TOTP endpoints of Better Auth |
 
-- **Alert codes.** `auth.limiter_fault` (warning; AUT-055), `auth.token_exchange_rejected` (critical), `auth.refresh_expiring` (warning: a refresh token within 30 days of expiry, as 4.8; default). **Platform audit events** (`platform_audit_log`): `auth.platform_access` (written by `db.asPlatform` with its reason and the shop ids touched); from the operations commands of [`40-infrastructure.md`](./40-infrastructure.md): `platform.deploy`, `platform.failover`, `platform.restore`, `platform.restore_drill`, `platform.break_glass`; from the release process of [`42-quality.md`](./42-quality.md): `platform.release_promoted`, `platform.release_withdrawn`, `platform.release_rolled_back`, `platform.release_hold_cleared`. Host secrets outside the application key set: `S3_SSE_C_KEY_<id>`, the read-only Hetzner tokens, the pgBackRest cipher passphrases and the LUKS recovery passphrases, all in the SOPS files of chapter 40.
+- **Alert codes.** `auth.limiter_fault` (warning; AUT-055), `auth.token_exchange_rejected` (critical), `auth.refresh_expiring` (warning: a refresh token within 30 days of expiry, as 4.8; default), `auth.session_flood` (warning: bucket `widget.session.shop` exceeded), `auth.invalid_flood` (warning: bucket `link.invalid` or `webhook.invalid` exceeded for one `ip_hash`). **Platform audit events** (`platform_audit_log`): `auth.platform_access` (written by `db.asPlatform` with its reason and the shop ids touched); from the operations commands of [`40-infrastructure.md`](./40-infrastructure.md): `platform.deploy`, `platform.failover`, `platform.restore`, `platform.restore_drill`, `platform.break_glass`; from the release process of [`42-quality.md`](./42-quality.md): `platform.release_promoted`, `platform.release_withdrawn`, `platform.release_rolled_back`, `platform.release_hold_cleared`. Host secrets outside the application key set: `S3_SSE_C_KEY_<id>`, the read-only Hetzner tokens, the pgBackRest cipher passphrases and the LUKS recovery passphrases, all in the SOPS files of chapter 40.
 - **Jobs.** `shopify.token.refresh` (daily per shop). New: `platform.auth.cleanup` (hourly: expired sessions, verifications, link codes, invitations, counters, orphan accounts) and `platform.keys.rewrap` (on demand).
-- **Audit events** (values of `audit_log.event`; not outbox events): `auth.staff.first_seen` · `auth.membership.role_changed` · `auth.membership.suspended` · `auth.membership.reactivated` · `auth.membership.removed` · `auth.invitation.created` · `auth.invitation.accepted` · `auth.invitation.revoked` · `auth.signin.succeeded` · `auth.signin.failed` · `auth.factor.added` · `auth.factor.removed` · `auth.account.reset` · `auth.session.revoked` · `auth.stepup.succeeded` · `auth.stepup.failed` · `auth.permission.denied` · `auth.impersonation.started` · `auth.impersonation.ended` · `auth.support_access.granted` · `auth.support_access.ended` · `auth.shopper.linked` · `auth.shopper.link_refused` · `auth.shopper.unlinked` · `auth.shopify_token.exchanged` · `auth.shopify_token.state_changed` · `auth.api_key.created` · `auth.api_key.revoked` · `auth.export_link.issued` · `auth.export_link.downloaded` · `auth.export_link.refused` · `auth.signature.invalid` (one row per source and minute, with a count) · `auth.key.rotated` · `data.personal.read` (every read of one person's stored data by a member, operator or signed-in shopper, at most one per actor, subject and hour; fields of [`41-privacy-security.md`](./41-privacy-security.md) section 5). HTTP access logs carry the fields of SEC-022 and are kept 90 days.
+- **Audit events** (not outbox events). An event that concerns one shop is a value of `audit_log.event`; one that concerns no shop or several goes to `platform_audit_log` ([`04-api.md`](./04-api.md) section 19.1), such as `auth.key.rotated`, `auth.operator.created` and `auth.operator.disabled` (`/operators`), the sign-ins and factors of operators, and a signature failure before the shop is known: `auth.staff.first_seen` · `auth.membership.role_changed` · `auth.membership.suspended` · `auth.membership.reactivated` · `auth.membership.removed` · `auth.invitation.created` · `auth.invitation.accepted` · `auth.invitation.revoked` · `auth.signin.succeeded` · `auth.signin.failed` · `auth.factor.added` · `auth.factor.removed` · `auth.account.reset` · `auth.session.revoked` · `auth.stepup.succeeded` · `auth.stepup.failed` · `auth.permission.denied` · `auth.impersonation.started` · `auth.impersonation.ended` · `auth.support_access.granted` · `auth.support_access.ended` · `auth.shopper.linked` · `auth.shopper.link_refused` · `auth.shopper.unlinked` · `auth.shopify_token.exchanged` · `auth.shopify_token.state_changed` · `auth.api_key.created` · `auth.api_key.revoked` · `auth.export_link.issued` · `auth.export_link.downloaded` · `auth.export_link.refused` · `auth.signature.invalid` (one row per source and minute, with a count) · `auth.key.rotated` · `data.personal.read` (every read of one person's stored data by a member, operator or signed-in shopper, at most one per actor, subject and hour; fields of [`41-privacy-security.md`](./41-privacy-security.md) section 5). HTTP access logs carry the fields of SEC-022 and are kept 90 days.
 - **Access-log fields** on every request: `auth_method`, `kid`, `actor_kind`, `actor_id`, next to the fields of the foundation.
 - **Settings.** `auth.staff_default_role` (`editor` or `viewer`; default `editor`); `support.access_until` (timestamp; default null).
 - **Feature flags.** `auth.standalone_console` (on from Phase 2), `auth.api_keys` (on from Phase 3). Entitlement keys: none; seat limits belong to chapter 22.
-- **Error codes.** `unauthenticated`, `session_token_invalid`, `token_expired`, `forbidden`, `stepup_required`, `shop_inactive`, `membership_suspended`, `proof_required`, `origin_not_allowed`, `csrf_origin_mismatch`, `proxy_signature_invalid`, `webhook_signature_invalid`, `grant_invalid`, `grant_used`, `challenge_required`, `rate_limited`, `link_invalid`, `api_key_invalid`, `shopify_reauth_required`, `shopify_token_busy`.
+- **Error codes.** `unauthenticated`, `session_token_invalid`, `token_expired`, `forbidden`, `stepup_required`, `shop_inactive`, `membership_suspended`, `proof_required`, `origin_not_allowed`, `csrf_origin_mismatch`, `proxy_signature_invalid`, `proxy_timestamp_stale`, `webhook_signature_invalid`, `grant_invalid`, `grant_used`, `challenge_required`, `rate_limited`, `link_invalid`, `api_key_invalid`, `shopify_reauth_required`, `shopify_token_busy`.
 - **Environment**, in addition to the foundation, section 9.5: `KEY_PROXY_GRANT_<id>`, `KEY_OPS_SESSION_<id>`, `KEY_IP_HASH_<id>`, `SHOPIFY_API_SECRET_PREVIOUS`.
 
 ## 7. User interface

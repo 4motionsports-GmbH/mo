@@ -170,7 +170,7 @@ Default: a member may undo their own mistaken opt-out within 24 hours, with a re
 
 ### 4.3 Capture and double opt-in
 
-1. The widget calls `GET /v1/widget/consent-texts?surface=&locale=`. The country is the storefront market, else the shop's country; `de-AT` and `de-CH` use `de`. Without an attested text the answer is `404 consent_text_missing` (TRU-018).
+1. The widget calls `GET /v1/widget/consent-texts?surface=&locale=&country=`. The country is the storefront market, else the shop's country; `de-AT` and `de-CH` use `de`. Without an attested text the answer is `404 consent_text_missing` (TRU-018).
 2. `POST /v1/widget/captures` checks proof-of-work, the served country and `consent_text_id` (TRU-007). Only the literal `marketing: true` counts.
 3. The customer is found or created by `email_hash` ([`14-customers.md`](./14-customers.md)). The purposes `summary` and `contact` are served under the contract and change no consent.
 4. With `marketing: true`: a scope-`all` suppression answers `none` and sends nothing; `subscribed` answers `confirmed`; an open request younger than 30 minutes or a reached cap answers `pending` and sends nothing; so does a `pending` state written from Shopify (`email_consent_source` Shopify) less than 7 days old, because the person already has Shopify's own confirmation mail. Otherwise a `doi_requests` row (`queued`) stores text, surface, locale, time and encrypted IP, `doi_confirm` is queued in the same transaction, and the answer is `pending`.
@@ -197,7 +197,7 @@ Platform defaults are versioned files in `packages/modules/trust/texts/`, one pe
 
 Default: the marketing text names personal recommendations from purchases and conversations, because whether a plain newsletter consent covers profiling is open (lawyer question 3).
 
-`trust.consentCardDue` offers the consent card to a signed-in customer (proof level 2) who is `not_subscribed` and unsuppressed. It skips anyone with a `declined` or opt-out in 12 months or asked within `trust.consent_card.interval_days` (`customers.consent_card_asked_at`, set by Trust whenever the card is offered). „Ja“ still starts a double opt-in, because a shop session proves the account, not the mailbox; „Nein“ writes a `declined` row and changes nothing.
+`trust.consentCardDue` offers the consent card to a signed-in customer (proof level 2) who is `not_subscribed` and unsuppressed. It skips anyone with a `declined` or opt-out in 12 months or asked within `trust.consent_card.interval_days` (`customers.consent_card_asked_at`, set by Trust whenever the card is offered). „Ja“ still starts a double opt-in, because a shop session proves the account, not the mailbox; „Nein“ writes a `declined` row and changes nothing. The widget learns that the card is due from `consent_card_due` in the answer of the session exchange [P2] and sends the answer `yes` or `no` to `POST /v1/widget/consent` ([`04-api.md`](./04-api.md) section 2).
 
 ### 4.5 Gate chain
 
@@ -246,7 +246,7 @@ An automatic lift records `confirmed_doi` or `expired`; a writer that meets an e
 | `languages` | de, en | de, en | de, fr, it, en | country language, en |
 | `request_deadline_days` | 30 | 30 | 30 | 30 |
 
-Soft opt-in stays off until the lawyer confirms the conditions of § 7(3) UWG and § 174(4) TKG 2021; Poland never gets it. Another country goes live through a reviewed policy version plus attested texts in its languages. A new version starts as `draft`, becomes `active` or `inactive` only once a reviewer other than its creator has reviewed it, and turns the version it replaces `superseded`.
+Soft opt-in stays off until the lawyer confirms the conditions of § 7(3) UWG and § 174(4) TKG 2021; Poland never gets it. Another country goes live through a reviewed policy version plus attested texts in its languages. A new version starts as `draft`, becomes `active` or `inactive` only once a reviewer other than its creator has reviewed it, and turns the version it replaces `superseded`. Both acts happen on the ops screen `/policies` (`create_version`, then `review` by another `operator_admin`; [`04-api.md`](./04-api.md) section 8).
 
 ### 4.8 Evidence import [P2]
 
@@ -285,7 +285,7 @@ Unsubscribe: `GET /u/<token>` (ref: its `outbound_messages` row) shows the shop 
 1. Resolve the person: customer row, identities, Shopify id, address hashes, linked visitors.
 2. In one transaction, cancel the person's pending outbox rows and queued messages, then run every erasure-plan entry (`<module>.erasePersonData(tx, person)`, treatment `delete`, `anonymise` or `retain` with reason; the target-state rows an entry queues, such as the empty tag set, are delivered) and delete ledger, requests and customer. The same transaction writes suppression `erasure` and tombstone [P2], neither for trigger `retention` (4.12), and the journal row, and emits `trust.person.erased`.
 3. After commit: delete objects, call `forgetRecipient` per provider, and [P3] queue Shopify's consent off, then `customerRequestDataErasure` (TRU-051).
-4. Close the request. A failure retries with backoff and alerts after 24 hours.
+4. Close the request. A failure retries with backoff and alerts after 24 hours (`trust.erasure_failing`, warning).
 
 Retained: `ai_calls` counts without conversation and without a `subject_id` that names the person or one of their deleted rows, billing usage (`billing.erasePersonData` nulls `usage_events.visitor_id` and keeps the counts), audit entries with ids only, the `dsr_requests` row with the hash, and the person's `exports` rows without `subject_id` and `storage_path` (status `expired`; the files are deleted after commit). A tombstone is deleted 30 days after Shopify confirmed its erasure, else at purge.
 
@@ -388,7 +388,7 @@ Runtime roles get INSERT and SELECT on `consent_events` and `attestations`, and 
 
 | Route | Purpose |
 | --- | --- |
-| `GET /v1/widget/consent-texts?surface=&locale=` | `consent_text_id`, `labels`, `footer`, `links` (`privacy_url`, `imprint_url`); `404 consent_text_missing` |
+| `GET /v1/widget/consent-texts?surface=&locale=&country=` | `consent_text_id`, `version`, `labels`, `footer`, `links` (`privacy_url`, `imprint_url`); `404 consent_text_missing` |
 | `POST /v1/widget/captures` | Route of [`12-widget.md`](./12-widget.md), behaviour of 4.3; `marketing.status`; `409 consent_text_stale`; `403 country_not_served` |
 | `POST /v1/widget/consent` [P2] | Card answer `{ consent_text_id, answer: "yes" \| "no" }` |
 | `GET`, `POST /c/<token>` · `/u/<token>` · `/d/<token>` · `/d` | Link pages of 4.3 and 4.10; one-click `POST` on `/u/` |
@@ -396,11 +396,11 @@ Runtime roles get INSERT and SELECT on `consent_events` and `attestations`, and 
 
 **Jobs:** `trust.dsr.process`, `trust.retention.run` (nightly per shop), `trust.export.build`, `shop.offboard`, `shop.purge`; new: `trust.doi.expire` (hourly), `trust.journal.export` (every minute), `trust.journal.replay` (every 5 minutes, and on demand with a restore point), `trust.deadlines.check` (daily: request deadlines, attestation expiry, text retirement, agreement notices).
 
-**Events:** emits `trust.consent.changed` (`customer_id`, `change`: `state` or `objection`), `trust.person.erased`, `shop.purged`, and the new `trust.request.received` and `trust.attestation.required`, which feed the notifications `trust.request` and `trust.attestation`. Consumes `shop.uninstalled` and `mail.message.complained`. **Alert codes:** `trust.journal_backlog` (critical: unexported journal rows older than 10 minutes), `trust.retention_step_failed` (warning), `trust.request_overdue` (critical: a data request 3 days before its deadline without an answer).
+**Events:** emits `trust.consent.changed` (`customer_id`, `change`: `state` or `objection`), `trust.person.erased`, `shop.purged`, and the new `trust.request.received` and `trust.attestation.required`, which feed the notifications `trust.request` and `trust.attestation`. Consumes `shop.uninstalled` and `mail.message.complained`. **Alert codes:** `trust.journal_backlog` (warning: unexported journal rows older than 5 minutes; critical: older than 10 minutes), `trust.retention_step_failed` (warning), `trust.request_overdue` (critical: a data request 3 days before its deadline without an answer), `trust.erasure_failing` (warning: an erasure still failing 24 hours after it started).
 
 **Settings:** `legal.imprint` (company, legal form, address, representatives, register, VAT id, contact), `legal.imprint_url`, `legal.privacy_url` [P1]; `trust.requests.mode` (`automatic`) [P1]; `trust.consent_card.interval_days` (90; 0 disables) [P2]; `trust.shopify_erasure` (`false`) [P3].
 
-**Audit events** through `platform.audit`, one per member or operator action, readable by owners and admins at `/trust/audit` (AUT-065): `trust.consent.recorded`, `trust.suppression.lifted`, `trust.text.attested`, `trust.attestation.revoked`, `trust.agreement.accepted`, `trust.request.closed`, `trust.person.erased`, `trust.retention.changed`, `trust.export.downloaded`, `trust.policy.changed`, `trust.journal.replayed`.
+**Audit events** through `platform.audit`, one per member or operator action, readable by owners and admins at `/trust/audit` (AUT-065): `trust.consent.recorded`, `trust.suppression.lifted`, `trust.text.attested`, `trust.attestation.revoked`, `trust.agreement.accepted`, `trust.request.closed`, `trust.person.erased`, `trust.retention.changed`, `trust.export.downloaded`. `trust.policy.changed` and `trust.journal.replayed` concern no single shop and go to `platform_audit_log`; a one-shop restore [P3] writes the shop's row ([`04-api.md`](./04-api.md) section 19).
 
 **Feature flags and entitlement keys:** none. A legal permission is never a flag (TRU-020), and nothing here is gated by a plan (BIL-010).
 
@@ -432,9 +432,9 @@ Shopper pages follow `brand.address_form`; the lines show „Sie“.
 ## 8. Privacy, security and failure behaviour
 
 - **Fail closed:** suppression check, gate chain, texts, attestations, policies and the agreement refuse when unsure; imports answer `agreement_required`.
-- **Fail soft:** retention steps, object deletion after erasure, evidence PDFs and journal export retry and alert; a journal backlog older than 5 minutes alerts the operator.
+- **Fail soft:** retention steps, object deletion after erasure, evidence PDFs and journal export retry and alert; a journal backlog older than 5 minutes alerts the operator (`trust.journal_backlog`, warning; critical after 10 minutes).
 - **Database down:** unsubscribes go to the inbound journal (4.13); confirm and data-request pages show the static page.
-- **Abuse:** proof-of-work on captures and the caps of TRU-013. `/d` link requests: at most 3 per address hash a day and 10 per IP hash an hour; no answer reveals whether an address is known.
+- **Abuse:** proof-of-work on captures and the caps of TRU-013. `/d` link requests: at most 3 per address hash a day and 10 per IP hash an hour (bucket `link.data_request`, [`21-auth.md`](./21-auth.md) 4.10); no answer reveals whether an address is known.
 - **Minimisation:** tokens name rows, never addresses; events and journal carry ids and hashes; deleting the shop key at purge makes encrypted columns in backups unreadable.
 - **Operators:** an impersonating operator cannot attest, export or erase (AUT-023).
 
@@ -463,6 +463,7 @@ Shopper pages follow `brand.address_form`; the lines show „Sie“.
 - **OPEN (owner):** page requests run automatically under the standing instruction. `trust.shopify_erasure` is off, because the merchant as controller decides what Shopify erases. Sub-processor changes get 30 days' notice. A confirmed subscriber gets a Shopify customer (`customer.ensure`).
 - **OPEN (owner):** approved AI mails carry only the machine-readable marker (question 7); CH stays inactive until Swiss law is checked (question 15).
 - **OPEN (owner):** whether a staff member's erasure ([`21-auth.md`](./21-auth.md)) replaces `attestations.attested_name`. Default: no; the name stays until purge as evidence of the merchant's legal act, while `memberships.display_name` becomes "Removed user".
+- **OPEN (owner):** the operator task that a provider's `manual` answer opens (TRU-049, 4.11 step 3) has no table and no screen, and the address is gone once the erasure has committed. Default: a `manual` answer raises `trust.erasure_failing` with the `dsr_requests` id and the provider, and the operator settles it with the provider under the runbook `data-request-overdue`; no address is kept for the task, so a provider that cannot erase by API needs this decision before its adapter is admitted.
 - **Conflict with [`21-auth.md`](./21-auth.md):** "after a leak every row is re-hashed" cannot apply to suppressions, tombstones and the journal, which hold only hashes. Default here: the old `EMAIL_HASH` key stays usable for verifying them (4.6).
 - **To verify at build time:** whether writing `PENDING` to Shopify starts Shopify's own confirmation mail (never written here); whether `shop/redact` still arrives after a reinstall within 48 hours; what `sourceLocation` contains; how the RTR „ECG-Liste“ can be checked; each mail provider's forget function; the backup horizon of chapter 40.
 

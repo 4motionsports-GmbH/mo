@@ -309,7 +309,7 @@ The first set: `advisor.purchase_rate`, `advisor.need_unmet_rate`, `advisor.unme
 
 - The Proof panel of a conversation shows its attributed orders (date, tier, path, credited net), recommendations with outcome, AI cost and ratings.
 - Staff rate an answer 1 or −1; −1 asks for a reason: `wrong_fact`, `wrong_product`, `missed_question`, `tone`, `too_long`, `policy`, `other`. Rows go to `conversation_feedback` with `source = 'staff'` and a new column `reason`.
-- [P2] Sent personal mails are rated the same way in `mail_ratings`, without `missed_question`.
+- [P2] Sent personal mails are rated the same way in `mail_ratings`, without `missed_question`, from the customer page (`/customers/:id`, intent `rate`).
 
 ### 4.16 Improvement suggestions [P3]
 
@@ -349,7 +349,7 @@ Tenant tables with `shop_id` and the policy, except `benchmarks`. Each has `id` 
 - **Public interface of `modules/proof`:** `attributeOrder(tx, orderId)`, `mintToken(tx, args)`, `resolveRef(tx, ref)`, `testOrdersSince(shopId, testToken, since)`, `figures(shopId, keys, range)`, `expectedTime(shopId, design, share)`, `conversationPanel(conversationId)`, `erasePersonData`, `purgeShopData`.
 - **Calls into other modules:** `billing.getAllowance`, `billing.chargesForPeriod` (requested from chapter 22), `entitled(ctx, key)`; `trust.mayPersonalise`; `ai.call` with role `analyst` at sites `proof.report` and `proof.suggestions`; the PDF port.
 - **Public routes** on `edge`: `POST /v1/widget/attribution` (section 4.1); `POST /v1/widget/events` (effects of section 4.5); new `POST /v1/pixel/events`, at most 20 events of `session` or `checkout`, shop named by the pixel's settings, limited per shop and IP hash.
-- **Screen actions** (field `intent`, screens of chapter 19): `/proof` `annotate`; `/proof/tests` `plan`, `start`, `stop`; `/proof/reports` `download`; `/conversations/:id` `rate`; `/brain/suggestions` `accept`, `dismiss`; settings `pooling`, `window`, `margin`, `holdout`.
+- **Screen actions** (field `intent`, screens of chapter 19): `/proof` `annotate`; `/proof/tests` `plan`, `start`, `stop`; `/proof/reports` `download`; `/conversations/:id` `rate`; `/customers/:id` `rate` (a sent personal mail, 4.15) [P2]; `/brain/suggestions` `accept`, `dismiss`; the settings `window`, `margin` on `/proof` and `pooling`, `holdout` on `/trust/agreement` with the agreement's pooling clause (O38 c).
 - **Jobs.** Registry: `proof.order.attribute`; `proof.experiment.evaluate` (weekly per time-boxed test, monthly otherwise); `proof.report.generate` (day 3); `proof.metrics.snapshot` (nightly at 02:30 shop time, month rows on day 4); `proof.benchmarks.compute` (day 5, platform). New: `proof.orders.sweep` (nightly), `proof.suggestions.generate` (weekly, P3), `proof.change.measure` (nightly, P3).
 - **Events emitted.** `proof.order.attributed`, `proof.experiment.concluded`; new: `proof.report.ready`. **Consumed.** `customers.order.recorded`, `brain.version.published`, `billing.plan.changed`.
 - **Settings.** `proof.attribution.window_days` (30; 7–60), `proof.gross_margin` (0.30; 0.05–0.90), `proof.pooling_opt_in` (false), `proof.standing_holdout_share` (0; 0, 0.05 or 0.10).

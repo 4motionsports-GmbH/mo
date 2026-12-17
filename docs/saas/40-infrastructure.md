@@ -185,7 +185,7 @@ The `_acme-challenge` record of every wildcard is a CNAME into `acme.{{domain}}`
 6. `www.{{domain}}/a/*` forwards to Umami, the only public path to `mon-1`; Caddy answers a request with `Sec-GPC: 1` or `DNT: 1` there with 204 and forwards nothing ([`30`](./30-site.md)).
 7. Reserved shop slugs for the generator of [`10`](./10-shopify-app.md): `acme`, `api`, `app`, `dns`, `ingress`, `mail`, `mx`, `ops`, `staging`, `status`, `www`.
 8. `{{domain}}` answers 301 to `https://www.{{domain}}` with path and query; every staging host sends `X-Robots-Tag: noindex, nofollow`.
-9. Request bodies: at most 1 MB, except 25 MB on the upload routes of `app.{{domain}}` ([`13-brain.md`](./13-brain.md) BRN-030) and 5 MB on `api.{{domain}}/webhooks/*`; a larger body gets 413 before it reaches a process.
+9. Request bodies: at most 1 MB, except 25 MB on the upload route `POST app.{{domain}}/app/api/brain/sources` ([`13-brain.md`](./13-brain.md) BRN-030) and 5 MB on `api.{{domain}}/webhooks/*`; a larger body gets 413 before it reaches a process.
 
 The ops console is a second service of the same image, `admin-ops` (`ADMIN_SURFACE=ops`), outside kamal-proxy. Caddy publishes it only on the private address, port 8443, with an internal-CA certificate; `mon-1` forwards `ops.{{domain}}` there. The public `admin` (`ADMIN_SURFACE=app`) never mounts ops routes.
 

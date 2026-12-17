@@ -239,7 +239,7 @@ A person runs `pnpm qa:widget` on pilots' themes, because CI holds no production
 
 | Case | Expected |
 | --- | --- |
-| F1 Database stopped | `/readyz` 503; `edge` answers 503 and the widget hides (11 section 4.12); link hosts serve their static page; jobs resume |
+| F1 Database stopped | `/readyz` 503; the widget API answers `503 service_unavailable`, the proxy bootstrap `200 { "enabled": false }`, and the widget hides (11 section 4.12); link hosts serve their static page; jobs resume |
 | F2 Database paused | 40's statement timeouts end requests; pools recover |
 | F3 AI routes fail: 5xx, timeout, cut stream, malformed arguments | 11 section 4.12; no turn charged twice |
 | F4 Quota refused | `ai.provider_refused` within 60 s (ADV-009) |

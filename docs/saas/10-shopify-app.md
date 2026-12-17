@@ -43,7 +43,7 @@ This chapter fixes how the product installs on a shop, authenticates, exchanges 
 ### 3.3 Installation and tokens
 
 - **SHP-010** [P0] Installation must be Shopify's managed installation, with no OAuth callback logic and no field asking for a shop domain.
-- **SHP-011** [P0] Every embedded `/app/*` request must carry an ID token verified by Shopify's server package, else answer `401 shopify_session_invalid`.
+- **SHP-011** [P0] Every embedded `/app/*` request must carry an ID token verified by Shopify's server package, else answer `401 session_token_invalid`.
 - **SHP-012** [P0] The first verified request of a shop whose token state is not `ok` must exchange the ID token for an expiring offline pair and enqueue `shop.install` in the storing transaction.
 - **SHP-013** [P0] Offline tokens must be stored envelope-encrypted; an online token must be used once to read the staff member and then be discarded.
 - **SHP-014** [P0] Token exchange and refresh for one shop must run under one database lease, because Shopify forbids running both at once.
@@ -216,7 +216,7 @@ The app never requests `write_orders`, `read_themes` or `write_themes`.
 
 A reinstall runs the same flow on the existing `shops` row.
 
-**Token service.** `shopify.withAdminClient(shopId, callClass, fn)` supplies a valid access token and applies rate gate, retry rules, version pin and an audit entry for mutations. Refresh ([`21-auth.md`](./21-auth.md) 4.8 owns this behaviour):
+**Token service.** `shopify.withAdminClient(shopId, callClass, fn)` supplies a valid access token and applies rate gate, retry rules, version pin and an audit entry for mutations (`shopify.mutation.sent`, [`04-api.md`](./04-api.md) section 19). Refresh ([`21-auth.md`](./21-auth.md) 4.8 owns this behaviour):
 
 1. Claim the lease with one conditional update: `token_lease_until = now() + 30 s` where it is free or expired.
 2. Won: call the token endpoint (timeout 10 seconds) with the stored refresh token; store the pair and clear the lease in one transaction.
@@ -294,6 +294,7 @@ Each shop runs between 01:00 and 05:00 shop time, at a minute derived from its i
 | `customer.tags` | P2 | The full set of tags with our prefix | Current tags; add and remove the difference |
 | `customer.erasure` | P2 | Erasure requested at Shopify | — |
 | `discount.code` | P2 | The code exists with these limits | The code |
+| `flow.trigger` | P3 | One firing of a Flow trigger, `{ handle, properties }`; `subject_key` is the outbox event id, so two events never collapse into one target state ([`04-api.md`](./04-api.md) section 10) | — (sent once with Shopify's trigger mutation) |
 
 `shopify.outbox.push` runs per shop, enqueued with each row and by a sweep every 5 minutes; it pushes due rows oldest first, one per subject at a time. Personal data is read at push time; if the person was erased meanwhile, the row is `cancelled`, unless the erasure queued it (section 5). Permanent user errors are `NOT_FOUND`, `INVALID` and "has been taken"; a target already reached or an object already gone counts as `done`.
 
@@ -401,7 +402,7 @@ Erasure plan: `trust.erasePerson` deletes inbox rows that carry the person's Sho
 - **Events:** `shop.installed`, `shop.uninstalled`.
 - **Public interface of `packages/shopify`:** `withAdminClient`, `registerResource({ type, scopes, query, map, write, handleMissing })`, `runImport(shopId, kind)`, `enqueueOutbox(tx, kind, subjectKey, target)`, `verifyWebhook`, `verifyProxy`, `getShopHealth(shopId)`.
 - **Alert codes:** `shopify.admin_api_forbidden`, `shopify.api_version_mismatch`, `shopify.token_degraded`, `shopify.token_reauth_required`, `shopify.webhooks_silent`, `shopify.webhooks_platform_silent`, `shopify.webhook_signature_failures`, `shopify.reconcile_late`, `shopify.bulk_idle`, `shopify.outbox_dead`, `shopify.erasure_burst`, `shopify.purge_trigger_missing`.
-- **Error codes:** `shopify_session_invalid`, `webhook_signature_invalid`, `proxy_signature_invalid`, `proxy_timestamp_stale`, `shop_not_installed`, `shopify_token_busy`, `shopify_scope_missing`.
+- **Error codes:** `session_token_invalid` (owned by [`21-auth.md`](./21-auth.md)), `webhook_signature_invalid`, `proxy_signature_invalid`, `proxy_timestamp_stale`, `shop_not_installed`, `shopify_token_busy`, `scope_missing` (409, `details.scopes`).
 - **Feature flag:** `shopify.events_subscriptions` (off, section 10). Settings and entitlement keys: none.
 
 ## 7. User interface

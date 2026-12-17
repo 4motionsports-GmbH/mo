@@ -56,7 +56,7 @@ The empty shell on both hostnames is built in Phase 0.
 - **ADM-015** [P1] A form with unsaved changes must show the shell's save bar and ask before the user leaves.
 - **ADM-016** [P1] Work longer than a request must appear as job progress, polled every 3 seconds, that survives a reload.
 - **ADM-017** [P1] A list and its total must come from one query, so filter and count cannot disagree.
-- **ADM-018** [P1] Links in a mail preview must be inert, so a click never unsubscribes or confirms anyone; the sandbox is AUT-063.
+- **ADM-018** [P1] Links in a mail preview must be inert, so a click never unsubscribes or confirms anyone; the sandbox is AUT-061.
 - **ADM-019** [P1] Records flagged `is_test` must carry a "Test" badge and stay hidden until the user switches test data on.
 
 ### 3.3 URL state
@@ -365,7 +365,7 @@ Routes are below `/app`. "W" marks a workspace.
 | Conversations | Rows: start, turns, language, outcome label, assessment, one-line summary, proof level as a label. Detail: `TranscriptView` (turns with time, product cards as shown, tool steps collapsed) and a side panel (analysis, need profile, outcome, feedback). | No name appears in the list. „Antwort verbessern“ opens the Brain editor with a prefilled item. |
 | Brain | Overview: banner „n unveröffentlichte Änderungen · veröffentlicht: Version n“; items by kind with counts; gaps the draft could not fill; open questions; last rehearsal. Editor: item tree with search, item form, test panel (question, answer, items used), difference to the published version. | "Publish" opens a dialog with the change summary and the deterministic checks; a failing check disables it. |
 | Campaigns | Detail: audience rule with funnel (matched → with consent → after caps and suppression → control group), brief, offer, schedule, results. | "Start" confirms with recipient count and allowance use. Drafts are reviewed in the Desk review with `campaign=<id>`. |
-| Proof | One headline figure, cost, pay-back, the running test's verdict in words („Noch kein Urteil — voraussichtlich in n Wochen“), one trend chart. | Every figure has an InfoTip with its definition. No figure is written by a model. A new test shows the expected time to a verdict before it starts. |
+| Proof | One headline figure, cost, pay-back, the running test's verdict in words („Noch kein Urteil — voraussichtlich in n Wochen“), one trend chart; the attribution window and the gross margin are set here ([`18-proof.md`](./18-proof.md) 6). | Every figure has an InfoTip with its definition. No figure is written by a model. A new test shows the expected time to a verdict before it starts. |
 | Trust | Checklist: obligation, state (done, action needed, not applicable), link. | A missing confirmation is an attention item and disables sending. |
 | Health | One card per check: state (ok, warning, failing, not set up), since, the owner module's message, action. P1: Shopify connection (messages in chapter 10), catalog sync, widget visible on the live theme, AI route. P2: customer import, sending domain, bounce and complaint rate, write-backs to Shopify. | A failing check is an attention item. |
 | Plan and usage | Plan card (price, trial days left, next charge); allowance bars (used, included, projected at period end); top-ups and cap; AI cost of the period; plan comparison; invoices link to Shopify. | Upgrade, downgrade and cancellation work without contacting support, as Shopify's review requires. |
@@ -381,7 +381,7 @@ Routes are below `/app`. "W" marks a workspace.
 | Notifications · Benachrichtigungen | `/settings/notifications` | Own mail types, digest time, colour scheme, shortcuts | P1 |
 | Sending · Versand | `/settings/sending` | Sending domain, sender identities, link host, quiet hours, frequency cap | P2 |
 | Integrations · Integrationen | `/settings/integrations` | Route to the e-mail tool, API keys, webhooks | P3 |
-| Agreement · Auftragsverarbeitung | `/trust/agreement` | Agreement version, acceptance, PDF, sub-processors | P1 |
+| Agreement · Auftragsverarbeitung | `/trust/agreement` | Agreement version, acceptance, PDF, sub-processors; the pooling clause with the standing holdout ([`18-proof.md`](./18-proof.md) 6, O38 c) | P1 |
 | Legal texts · Rechtstexte | `/trust/texts` | Consent texts per country and language, versions, confirmations | P1 |
 | AI notice · KI-Hinweis | `/trust/ai` | What shoppers are told about the AI; read-only | P1 |
 | Data requests · Datenanfragen | `/trust/requests` | Requests with deadline · export, erase | P1 |
