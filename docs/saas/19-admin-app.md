@@ -143,12 +143,12 @@ A deep link carries no shop (AUT-002). A record that is not in the active shop r
 | State | Shows | German | English |
 | --- | --- | --- | --- |
 | `loading` | Skeleton in the final layout; a text line after 10 s | „Das dauert länger als üblich …“ | "This is taking longer than usual …" |
-| `empty` | What appears here and when | „Noch keine Gespräche. Sie erscheinen hier, sobald der Berater in deinem Shop sichtbar ist.“ | "No conversations yet. They appear here once the advisor is visible in your shop." |
+| `empty` | What appears here and when | „Noch keine Gespräche. Sie erscheinen hier, sobald der Berater in Ihrem Shop sichtbar ist.“ | "No conversations yet. They appear here once the advisor is visible in your shop." |
 | `empty`, filtered | A reset button | „Keine Treffer für diese Filter.“ · „Filter zurücksetzen“ | "No results for these filters." · "Reset filters" |
 | `error` | Retry button, `request_id` to copy | „Das hat nicht geklappt.“ · „Erneut versuchen“ · „Fehler-ID“ | "That did not work." · "Try again" · "Error ID" |
 | `not_configured` | One button to the place that fixes it | „Zum Senden fehlt noch die Absender-Domain.“ · „Jetzt einrichten“ | "Sending needs a sender domain first." · "Set up now" |
 | `not_entitled` | Feature, lowest plan, link | „Der Eingang ist ab dem Tarif Start enthalten.“ · „Tarife ansehen“ | "The Desk is included from the Start plan." · "View plans" |
-| `not_permitted` | Who can grant access | „Für diesen Bereich fehlt dir die Berechtigung. Wende dich an {{owner}}.“ | "You do not have permission for this area. Ask {{owner}}." |
+| `not_permitted` | Who can grant access | „Für diesen Bereich fehlt Ihnen die Berechtigung. Wenden Sie sich an {{owner}}.“ | "You do not have permission for this area. Ask {{owner}}." |
 
 States render through `StateBlock` inside the list or panel area. `not_entitled` follows `entitled(shop, key)`, `not_permitted` follows `can()`. A failing panel shows `error` inside itself while the rest of the screen renders. A screen whose module flag is off has no navigation entry and answers `not_found`.
 
@@ -463,7 +463,7 @@ Product terms and their German words are in the glossary of chapter 02. Navigati
 
 ## 10. Open points
 
-- OPEN (owner): gender notation in German role names. Default in use: the colon form ("Inhaber:in"). German copy uses "du" as chapter 02 sets it.
+- OPEN (owner): gender notation in German role names. Default in use: the colon form ("Inhaber:in"). German copy uses "Sie" as chapter 02 sets it.
 - OPEN (owner): the operator console in German and English, as the foundation requires for every string, or English only. Default in use: both.
 - OPEN (owner): nine navigation entries, with Health and Plan outside the navigation. Default in use: as in section 7.1.
 - To verify at build time: which single keys reach the app in Shopify's frame and in `<s-app-window>`, and conflicts with admin shortcuts (spike before P3).
