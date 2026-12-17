@@ -171,7 +171,7 @@ export interface ProviderEvent {
 }
 ```
 
-`send` times out after 30 seconds; no answer by then is `unknown`. The contract suite in `packages/mail/contract` runs every adapter against recorded vendor responses, and nightly against the vendor's sandbox.
+`send` times out after 30 seconds; no answer by then is `unknown`. The contract suite in `packages/mail/contract` runs every adapter against recorded vendor responses, and nightly against the vendor's sandbox as a scheduled pipeline of [`42-quality.md`](./42-quality.md). The `fake` answers by address: a local part starting with `bounce` gives a hard bounce, `soft` a soft bounce, `complaint` an accepted mail followed by a complaint event; nothing addressed to a `.invalid` domain leaves it.
 
 ### 4.3 Names and DNS
 

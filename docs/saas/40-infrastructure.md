@@ -228,7 +228,9 @@ Deploy (`pnpm deploy:<env> <sha>`, one lock per environment):
 2. `pnpm db:migrate` in a one-off container of the new image: dbmate `--strict --migration-lock`, directly as `app_migrator`, `lock_timeout = 5s`. A failure stops the deploy.
 3. `worker`: the old one stops gracefully within 60 seconds; jobs are idempotent.
 4. `edge`, `admin`, `admin-ops`, `site`: kamal-proxy starts the new container, waits for `/readyz`, switches and drains the old for 30 seconds (`edge` 120).
-5. Smoke checks; `platform.deploy` in `platform_audit_log`; on failure `platform.deploy_failed`.
+5. Smoke checks; `platform.deploy` in `platform_audit_log` with version and image digest; on failure `platform.deploy_failed`.
+
+A production deploy also obeys the windows of `infra/deploy/release-calendar.json` and the watch of [`42-quality.md`](./42-quality.md) 4.12, for which the deploy job has read-only access to VictoriaMetrics. `pnpm load:env up|down` creates and destroys an ephemeral `load` environment in the staging project (`fakes-1`, `load-1`), because staging's one server cannot carry load profile M; `infra/plaintext-allowlist.yaml` lists the private endpoints that may skip TLS, each with a reason (QA-028).
 
 The lint in `packages/db` refuses `DROP`, `RENAME`, type narrowing, `NOT NULL` without default and non-concurrent indexes on large tables, unless a header `-- contract-after: <release>` names the release that stopped using the object. Concurrent indexes run with `transaction:false`. Rollback is `kamal rollback <version>` per role (`admin`, `edge`, `worker`); the schema stays.
 
@@ -274,7 +276,7 @@ pgBackRest ≥ 2.59.3, stanza `main`, repositories `prod-pgbackrest-b` and `prod
 
 Time retention keeps what 28 days of recovery need, so the oldest copy is at most 35 days old: the backup horizon. If the archive queue overflows, WAL is dropped to protect the primary's disk, the alert fires, and a new full backup closes the gap.
 
-**Restore drill** (`pnpm ops:restore-drill`, alternating repositories):
+**Restore drill** (`pnpm ops:restore-drill`, alternating repositories; also runnable on staging with a candidate image, which a production deploy with a migration requires, [`42-quality.md`](./42-quality.md)):
 1. OpenTofu creates `drill-1` in B with an encrypted volume, outside every pool and allow-list.
 2. `pgbackrest restore --type=time` to one hour ago.
 3. Checks: `pg_amcheck` on the ten largest tables; row counts against production; newest `outbox_events` row within 65 minutes of the target; `trust.journal.replay --dry-run` from the target.
@@ -351,6 +353,8 @@ Codes read `<module>.<condition>`. The registry `packages/platform/alerts/regist
 | `platform.clock_skew`, `platform.probe_down`, `platform.infra_drift`, `platform.egress_denied`, `platform.deploy_failed` | As named → warning |
 | `platform.capacity_high`, `platform.capacity_unchecked` | Usage at threshold → warning, at 90 % → critical; manual row past `review_before` → warning |
 | `platform.error_spike` | New error group above 50 events in 10 minutes → warning |
+| `platform.release_rolled_back`, `platform.release_watch_failed` | An automatic rollback → critical; metrics unreadable during the watch → warning ([`42`](./42-quality.md) 4.12) |
+| `platform.perf_budget_breach`, `platform.error_budget_spent` | A budget of 42 section 4.15 breached; an SLO's error budget spent → warning |
 | `site.state_mismatch` | `/site-state.json` has differed from the database for 24 hours (checked hourly, WEB-009) → warning |
 | `platform.monitoring_heartbeat_missing` | Heartbeat missing 5 minutes → critical |
 

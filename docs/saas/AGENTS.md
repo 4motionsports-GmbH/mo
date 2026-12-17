@@ -64,7 +64,7 @@ A multi-tenant SaaS for Shopify shops in the EU: an AI sales advisor in the stor
 | --- | --- |
 | `pnpm install` | Install all workspaces |
 | `pnpm dev` | Local stack: PostgreSQL, mail catcher, fake Shopify, fake AI provider, all roles with reload |
-| `pnpm check` | Everything CI runs, in the same order |
+| `pnpm check` | Stages 1 to 5 of CI (static, unit, integration, contract, build), in the same order; the browser, site and evaluation stages run in CI outside it ([`42-quality.md`](./42-quality.md) 4.11) |
 | `pnpm test` / `pnpm test:int` / `pnpm test:e2e` | Unit · integration (real PostgreSQL, two seeded shops) · browser |
 | `pnpm db:migrate` / `pnpm db:types` | Apply migrations · regenerate query types |
 | `pnpm eval` | Run the advisor evaluation sets against the configured model route |

@@ -408,6 +408,7 @@ Hostname `ops.{{domain}}`, reachable only inside the operator VPN through `mon-1
 | Incidents | `/incidents` | `security_incidents`: status, kind, severity, scope per shop · open, record containment, notify affected shops with confirmation ([`41-privacy-security.md`](./41-privacy-security.md) 4.11) |
 | Support | `/support` | `support_requests` by `due_at`: reference, shop, category, level, age, state · open, record the first response, create a request from a member's mail, close with a resolution ([`31-docs.md`](./31-docs.md) 4.16) |
 | Requests | `/requests` | Website demo and contact requests ([`30-site.md`](./30-site.md)): reference, kind, locale, country, status and age, without personal data · open the detail behind a typed reason (ADM-046, audited as `data.personal.read`), set the status, add a note without personal data |
+| Releases | `/releases` | Panel releases and advisor candidates by ring, their beacon rates, holds and the last deploys · promote, hold promotion, withdraw, clear a rollback hold (`operator_admin`, ADM-046; [`42-quality.md`](./42-quality.md) 4.13) |
 | Versions | `/versions` | Shopify API version and end date; runtime, Shopify packages, model ids with retirement dates; `platform_deadlines` · add or close a deadline |
 | Audit | `/audit` | Platform audit log and support views · filter, export |
 | Operators | `/operators` | Operator accounts · create, disable (`operator_admin` only) |

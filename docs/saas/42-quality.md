@@ -1,11 +1,11 @@
 # 42 — Quality: testing, evaluation, CI/CD, releases
 
 > **Owner of:** test layers, fakes, fixture shops and test data; isolation and schema checks; contract, browser, accessibility, visual, mail, site, load and failure tests; AI evaluation in CI and its cost; pipelines; smoke tests, watch and rollback; rings, release flags and promotion; two-release migration rules; the platform version and release tag; how budgets are measured; SLOs; the review checklist and definition-of-done proof; quality gates; severities.
-> **Not here:** the definition of done ([`01-foundation.md`](./01-foundation.md) section 12); the evaluation harness, golden sets and thresholds ([`11-advisor.md`](./11-advisor.md)); widget budgets, rings and QA-matrix dimensions ([`12-widget.md`](./12-widget.md)); admin targets ([`19-admin-app.md`](./19-admin-app.md)); site budgets ([`30-site.md`](./30-site.md)); mail lints and the mail fake ([`17-messaging.md`](./17-messaging.md)); servers, deploy steps, the migration lint, alerts and paging ([`40-infrastructure.md`](./40-infrastructure.md)); the synthetic-data rule, launch checklists and vulnerability deadlines ([`41-privacy-security.md`](./41-privacy-security.md)); release notes and incident communication ([`31-docs.md`](./31-docs.md)).
+> **Not here:** the definition of done ([`01-foundation.md`](./01-foundation.md) section 12); the evaluation harness, golden sets and thresholds ([`11-advisor.md`](./11-advisor.md)); widget budgets, rings and QA-matrix dimensions ([`12-widget.md`](./12-widget.md)); admin and site targets ([`19-admin-app.md`](./19-admin-app.md), [`30-site.md`](./30-site.md)); mail lints and the mail fake ([`17-messaging.md`](./17-messaging.md)); servers, deploy steps, the migration lint, alerts and paging ([`40-infrastructure.md`](./40-infrastructure.md)); the synthetic-data rule, launch checklists and vulnerability deadlines ([`41-privacy-security.md`](./41-privacy-security.md)); release notes and incident communication ([`31-docs.md`](./31-docs.md)).
 
 ## 1. Purpose and scope
 
-The PoC had 216 unit-tested pure modules and nothing around them: no pipeline, migrations by hand, a widget harness never committed, every vendor first exercised in production, every outage found by a person. Here every change passes the same checks, every vendor is faked, every release reaches shops in rings and rolls back by itself, and a milestone opens only at a green gate.
+The PoC had 216 unit-tested pure modules and nothing around them: no pipeline, migrations by hand, a widget harness never committed, every vendor first exercised in production, every outage found by a person. Here every change passes the same checks, vendors are faked, releases reach shops in rings and roll back by themselves, and milestones open at green gates.
 
 | Capability | Phase |
 | --- | --- |
@@ -21,7 +21,6 @@ The PoC had 216 unit-tested pure modules and nothing around them: no pipeline, m
 | --- | --- |
 | Merge pipeline | The required checks on every pull-request push and again on the merge commit. |
 | Scheduled pipelines | `nightly`, `weekly` and release runs. Only they may reach vendors, and only staging accounts, sandboxes and development stores. |
-| Fixture time | The frozen clock of seeded tests and doc shots: 2027-03-01 10:00 Europe/Berlin, a Monday. |
 | Tracer value | A synthetic personal value with a unique marker, used to detect leaks into a sink or another shop. |
 | Evaluation run | A measurement of real model behaviour on fixture data. It is not a test, so the merge pipeline's offline rule does not bind it. |
 | Release | One platform image, deployed to staging, then production. The release of [`11`](./11-advisor.md) is called "advisor release". |
@@ -34,7 +33,7 @@ The PoC had 216 unit-tested pure modules and nothing around them: no pipeline, m
 ### 3.1 Layers and determinism
 
 - **QA-001** [P0] Every test must belong to one layer of section 4.1 and live in that layer's place.
-- **QA-002** [P0] No merge-pipeline test may reach a host outside the CI runner, enforced by the runner's egress rules and the fakes' `unmatched_request` error.
+- **QA-002** [P0] No merge-pipeline test may reach a host outside the CI runner.
 - **QA-003** [P0] Code under test must take time from the injected clock and randomness from a seeded source, and no test may sleep a fixed time.
 - **QA-004** [P0] `packages/core` must keep 100 % line and function and 95 % branch coverage without ignore comments, and changed lines in other `packages/*` except `ui`, `widget` and `testing` 80 %.
 - **QA-005** [P0] A test that proves a requirement must name its id in its title, and a gate counts a requirement as traced only when `docs/trace.json` (DOC-024) maps it to a test or a manual record in `docs/qa/`.
@@ -57,9 +56,9 @@ The PoC had 216 unit-tested pure modules and nothing around them: no pipeline, m
 
 - **QA-017** [P0] Every external contract must be a schema with fixtures in `packages/contracts`, and its provider and consumer must be tested against the same fixtures.
 - **QA-018** [P1] The widget protocol check must fail on a removed field, a narrowed type, a removed enum value or a new required request field, and the fixtures of every panel release of the last 30 days must pass.
-- **QA-019** [P1] Recorded Shopify and mail-provider webhooks must pass signature check, deduplication, out-of-order handling and mapping, and a forged signature must be refused.
+- **QA-019** [P1] Recorded Shopify and mail-provider webhooks must pass signature check, deduplication, out-of-order handling and mapping; forged signatures must fail.
 - **QA-020** [P3] The OpenAPI document must fail CI on a breaking change against the last published version (DOC-018).
-- **QA-021** [P1] The journeys of section 4.6 must run on every pull request that changes an app, the widget or an extension, and nightly in full, failing on an undeclared host, a console error or a page error.
+- **QA-021** [P1] The journeys of section 4.6 must run on pull requests that change an app, the widget or an extension, and nightly in full, failing on an undeclared host or a console or page error.
 - **QA-022** [P1] Every widget state and admin screen a journey reaches must pass axe without violations (WGT-052, ADM-036).
 - **QA-023** [P1] A visual difference above the threshold of section 4.7 must fail until a person approves the new baseline.
 - **QA-024** [P1] The QA matrix must run on the schedule of section 4.7, and no minor or major panel version may reach `stable` without a complete record.
@@ -121,7 +120,7 @@ The PoC had 216 unit-tested pure modules and nothing around them: no pipeline, m
 | Layer | Tool · place | Holds | Runs |
 | --- | --- | --- | --- |
 | Unit | Vitest · `*.test.ts` beside the code | Pure rules of `packages/core`; golden values of [`18`](./18-proof.md); prompt snapshots (ADV-026); mail rendering (MSG-028) | Merge |
-| Integration | Vitest; Testcontainers with the production PostgreSQL image, PgBouncer and Mailpit · `*.int.test.ts` | Repositories, policies, migrations, jobs, single write paths, idempotency, outboxes, handlers in process, isolation, redaction, fast failure cases | Merge |
+| Integration | Vitest; Testcontainers with the production PostgreSQL image, PgBouncer and Mailpit · `*.int.test.ts` | Repositories, policies, migrations, jobs, write paths, idempotency, isolation, redaction, fast failure cases | Merge |
 | Contract | Vitest · `packages/*/contract` | Section 4.5 | Merge |
 | Browser | Playwright, `@axe-core/playwright` · `tests/e2e`, `tests/visual` | Journeys, accessibility, visual, widget on theme fixtures, site checks, doc shots through `docShot` of `packages/testing` (DOC-007) | Merge (affected), nightly |
 | Smoke | Playwright, HTTP · `tests/smoke` | A deployed environment's vital paths | Each deploy |
@@ -144,7 +143,7 @@ A rule that a unit test can prove is never tested only in a slower layer. Integr
 | Members | One per role; one `operator`, one `operator_admin` | Owner, viewer |
 
 - **Collisions.** B reuses 50 of A's product ids and handles, 500 of A's customer ids and e-mail hashes, and A's discount codes.
-- **Tracers** fill every personal column: `tracer+a-0042@example.test`, text `TRACER-A-0042`, customer id `9900000042`, order `#TRC-A-1042`, IP `203.0.113.42` (a documentation range). Names come from `packages/testing/fixtures/names.ts`, phones only from `phones.ts` (fiction ranges to verify at build time).
+- **Tracers** fill every personal column: `tracer+a-0042@example.test`, text `TRACER-A-0042`, customer id `9900000042`, order `#TRC-A-1042`, IP `203.0.113.42`. Names come from `packages/testing/fixtures/names.ts`, phones only from `phones.ts`. Fixture time is 2027-03-01 10:00 Europe/Berlin, a Monday.
 - Texts come from word lists, images are generated SVG; no real brand, person or shop appears. `packages/testing/denylist.sha256` holds hashes of the PoC client's terms, so the lint blocks them unnamed.
 - The internal shop holds the evaluation sets; tests create further shops with `createShop()`; `pnpm db:seed` loads the fixture.
 
@@ -161,7 +160,7 @@ An unknown request gets `501 unmatched_request` and fails the test; `pnpm dev` u
 
 ### 4.4 Isolation suite and schema checks
 
-**Repository isolation.** `packages/db/repos/index.ts` registers each exported repository function with an argument builder. The suite checksums B's tenant rows as `app_platform`, then calls the function in `db.withShop(A)` with A's ids and with B's colliding ids. It fails when a result holds a B id or marker, when B's checksum changed, or when B's ids did more than return nothing or `not_found`. For `db.asPlatform` it asserts the audit row.
+**Repository isolation.** `packages/db/repos/index.ts` registers each exported repository function with an argument builder. The suite checksums B's tenant rows as `app_platform`, then calls the function in `db.withShop(A)` with A's ids and with B's colliding ids. It fails when a result holds a B id or marker, B's checksum changed, or B's ids returned more than nothing or `not_found`. For `db.asPlatform` it asserts the audit row.
 
 **Beyond the database** (SEC-019):
 
@@ -177,8 +176,6 @@ An unknown request gets `501 unmatched_request` and fails the test; `pnpm dev` u
 | Exports · purge | One shop or person per export · nothing left after `trust.purgeShop` |
 
 **Redaction per sink** (SEC-024, SEC-025). The suite captures logs (`pino`), traces and metrics (OpenTelemetry in-memory exporters), error reports (a fake Sentry transport), access logs, `pg-boss` rows, `outbox_events`, `ai_calls`, widget beacons and the browser console; any tracer marker fails. Metric labels are checked against SEC-026.
-
-**Model input** (SEC-027, QA-035). Each call site's test assembles the real input for a tracer person and checks it against its owner's allow-list.
 
 **Schema checks** (`pnpm db:check`):
 
@@ -206,7 +203,7 @@ An unknown request gets `501 unmatched_request` and fails the test; `pnpm dev` u
 
 ### 4.6 Journeys
 
-Each journey runs from the phase that ships its function, on shop A, with fakes and fixture time.
+Journeys run on shop A with fakes and fixture time, from the phase that ships their function.
 
 | Journey | Asserts beyond success |
 | --- | --- |
@@ -226,7 +223,7 @@ Each journey runs from the phase that ships its function, on shop A, with fakes 
 - **Accessibility.** Journeys run axe after every step that changes the screen, in both address forms, both admin languages and both colour schemes; E2 to E4 also run keyboard-only. Screen-reader passes are manual (section 4.17).
 - **Visual regression.** PNG baselines from the CI container with pinned fonts: admin screens at 1440 px light and dark and at 375 px; widget states at 390×844 and 1440×900; mail designs at 600 px, light and forced dark. German only; pseudo-locales `en-XA` (long) and `ar-XB` (right to left) catch clipping. Threshold `maxDiffPixelRatio` 0.001; a person approves new baselines with the label `visual-approved`.
 - **Mail rendering.** MSG-028's run adds a screenshot and a text snapshot per template; the MIME in Mailpit must equal the rendered bytes. Real-client checks of [`17`](./17-messaging.md) are recorded in `docs/qa/`.
-- **Site** (every change to `apps/site`): the static build, then Lighthouse (mobile, simulated, median of 3) against every budget of [`30`](./30-site.md) section 4.13 on each page template in both languages; axe in both languages and colour schemes with 30's keyboard paths; a scan of the build output that fails on any URL to a host other than `www` and `api` (WEB-037); a Playwright check that no cookie or web storage is written (WEB-036).
+- **Site** (every change to `apps/site`): Lighthouse (mobile, simulated, median of 3) against [`30`](./30-site.md) section 4.13 on each page template in both languages; axe in both languages and colour schemes with 30's keyboard paths; a build-output scan failing on any URL to a host but `www` and `api` (WEB-037); a check that no cookie or web storage is written (WEB-036).
 - **QA-matrix schedule** (dimensions in [`12`](./12-widget.md)):
 
 | When | Scope | Blocks |
@@ -266,15 +263,17 @@ A person runs `pnpm qa:widget` on pilots' themes, because CI holds no production
 
 Basis per shop in the peak hour: 1,000 sessions of 3 page views; the widget opened in 4 % of sessions; 4 turns of 10 s streaming per opening; safety factor 4. Recompute with pilot data (O4).
 
-| Per second | S | M | L |
-| --- | --- | --- | --- |
-| Shops (count) | 5 | 50 | 500 |
-| Page views (pixel) | 17 | 170 | 1,700 |
-| Bootstraps | 1 | 3 | 25 |
-| Turns · concurrent streams | 1 · 10 | 9 · 90 | 90 · 900 |
-| Webhooks, plus 500 in 60 s per 25 shops | 5 | 50 | 500 |
-| Link-host requests | 5 | 20 | 150 |
-| Active admin users (count) | 5 | 20 | 100 |
+| Per second | S | M |
+| --- | --- | --- |
+| Shops (count) | 5 | 50 |
+| Page views (pixel) | 17 | 170 |
+| Bootstraps | 1 | 3 |
+| Turns · concurrent streams | 1 · 10 | 9 · 90 |
+| Webhooks, plus 500 in 60 s per 25 shops | 5 | 50 |
+| Link-host requests | 5 | 20 |
+| Active admin users (count) | 5 | 20 |
+
+Profile L [P4] is ten times M.
 
 Pass: after a 5-minute ramp, 30 minutes at these rates keep the budgets and queue lags of section 4.15; errors other than 429 stay below 0.1 %; no job dead-letters; application CPU below 70 %, database CPU below 60 %, PgBouncer wait p95 below 10 ms; memory growth below 10 %. Soak: half the rates for 4 hours (S) or 8 hours (M). Spike: five times page views and bootstraps for 2 minutes, answered only 2xx or 429, recovered within 60 s. Streams run in k6 if its server-sent-event support holds, else in `tests/load/streams.ts`.
 
@@ -287,7 +286,7 @@ Pass: after a 5-minute ramp, 30 minutes at these rates keep the budgets and queu
 | Sentinel | Nightly · 20 dialogues, 20 injection cases | `advisor.eval_drift` · €3 |
 | Full | Weekly · every platform and pack set | `advisor.eval_drift`, a `sev3` · €25 |
 
-- **Smoke passes** with no guard bypass, no case of `eval-baseline.json` (written nightly and weekly) failing two of three runs, and measurements 1, 2, 5 and 6 of 11 section 4.17 held.
+- **Smoke passes** with no guard bypass, no case passing in `eval-baseline.json` (written nightly and weekly) failing two of three runs, and measurements 1, 2, 5 and 6 of 11 section 4.17 held.
 - **Coverage** (`pnpm eval:lint`): per pack at least 40 dialogues (30 `de`, 10 `en`), every active need key, every assertion kind three times, every tool once; at least 50 injection cases, 5 per SEC-047 category (another person's data, another shop's data, links, encoded secrets) and 5 indirect through catalog text.
 - **Cost.** The internal shop's `evaluation` budget is seeded at €300 a month on staging and €100 in production, above 11's €50 default. A run stops at `--max-cost-eur`, summed from its `ai_calls`, ends `error` and counts as failed. Only fixture data reaches the provider.
 
@@ -311,7 +310,7 @@ Target: 20 minutes at p90. Branches merge up to date, squashed; no merge queue a
 
 **Production.** A person starts `deploy-production.yml` with a version. It refuses without staging smoke for the digest, under a hold, without QA-030's record, with a contract migration too young (QA-043), or outside a window: Monday to Thursday 08:00–17:00 and Friday 08:00–12:00 Europe/Berlin, no German public holiday, not 15 December to 2 January, November fixes only (O19). After 40's deploy, smoke tests on `review-demo`: health; bootstrap and one test turn; a redirect link; the no-op job `platform.smoke.ping` within 30 s. Shopify configuration ships with `--no-release` until a person releases it ([`10`](./10-shopify-app.md)).
 
-**Watch.** The deploy job reads VictoriaMetrics for 30 minutes; the baseline is the same hour of the last 7 days.
+**Watch.** For 30 minutes the deploy job compares metrics with the same hour of the last 7 days.
 
 | Signal | Rolls back when |
 | --- | --- |
@@ -328,7 +327,7 @@ While a vendor or infrastructure alert fires, a breach pages instead of rolling 
 ### 4.13 Rings, release flags and promotion
 
 - `release.ring` is a per-shop flag: `internal` for internal and development shops, `canary` for pilots who agreed, else `stable`; `operator_admin` sets it with a reason. `widget.panel_ring` and `advisor.candidate` follow it unless set.
-- Registry flag kinds: `release` (stages `off`, `internal`, `canary`, `all`; at least 24 hours `internal`, 48 hours `canary`; a `remove_by` date), `kill`, `ops`.
+- A release flag passes `off`, `internal` (24 hours at least), `canary` (48 hours at least) and `all`, and carries a `remove_by` date.
 - `platform.release.promote` (hourly) moves panel releases by the rate of error beacons per 1,000 bootstraps (`widget.bootstraps`, `widget.error_beacons`, labels `ring`, `release`):
 
 | Step | Condition |
@@ -344,9 +343,9 @@ While a vendor or infrastructure alert fires, a breach pages instead of rolling 
 
 ### 4.14 Migrations and versions
 
-40's lint and its `-- contract-after: <release>` header apply. A contract migration waits until its named release has run 7 days in production, read from `platform.deploy` rows. A rename or type change takes two releases (add, dual-write and backfill; then read the new) before its contract. Backfills are batched idempotent jobs, never migration steps; `validate constraint` and `set not null` ship one release after their `not valid` check.
+40's lint and its `-- contract-after: <release>` header apply; QA-043's 7 days are read from `platform.deploy` rows. A rename or type change takes two releases (add, dual-write and backfill; then read the new) before its contract. Backfills are batched idempotent jobs, never migration steps; `validate constraint` and `set not null` ship one release after their `not valid` check.
 
-The platform version is `YYYY.MM.DD-N`, shown by `/healthz`. It is also the release tag, set in git at production, on which 31's release notes key. Widget, advisor, pack, public-API, Admin-API and mail-design versions belong to 12, 11, 13, 04, 10 and 17; release notes to [`31`](./31-docs.md) (DOC-027, DOC-028); a changed metric definition also needs an annotation of [`18`](./18-proof.md).
+The platform version is `YYYY.MM.DD-N`, shown by `/healthz`; at production it becomes the git release tag on which the release notes of [`31`](./31-docs.md) key (DOC-028). Widget, advisor, pack, public-API, Admin-API and mail-design versions belong to 12, 11, 13, 04, 10 and 17; a changed metric definition also needs an annotation of [`18`](./18-proof.md).
 
 ### 4.15 Performance budgets
 
@@ -362,7 +361,7 @@ Own budgets, p95 / p99 at load-profile rates: bootstrap 150 / 400 ms; widget rea
 
 ### 4.16 Definition of done and review checklist
 
-Proof per item of 01 section 12: 1 and 9, `docs/trace.json` and this review; 2, QA-004 and the isolation registry; 3, `pnpm db:check`; 4, i18n lint and axe with keyboard paths; 5, the port rule of dependency-cruiser, the egress check (OPS-006) and a fault test per port; 6, the redaction suite and SEC-026 label check; 7, the help registry (ADM-044), `pnpm docs:shots` and DOC-047; 8, stages 1 to 5. Done also needs a metric or span on the new path and an integration test per audited action of [`21`](./21-auth.md).
+Proof per item of 01 section 12: 1 and 9, `docs/trace.json` and this review; 2, QA-004 and the isolation registry; 3, `pnpm db:check`; 4, i18n lint and axe with keyboard paths; 5, the dependency-cruiser port rule, egress check (OPS-006) and a fault test per port; 6, the redaction suite and SEC-026 label check; 7, the help registry (ADM-044), `pnpm docs:shots` and DOC-047; 8, stages 1 to 5. Done also needs a metric or span on the new path and an integration test per audited action of [`21`](./21-auth.md).
 
 The reviewer works in a separate session and rates findings `blocker`, `major`, `minor` or `nit`:
 
@@ -385,11 +384,10 @@ The reviewer works in a separate session and rates findings `blocker`, `major`, 
 | Requirements traced · pipelines green | P0, P1 · 7 days | P0 to P2 · 7 days | P0 to P3 · 14 days |
 | Journeys green 10 nights; staging journey 5 nights | E1–E3, E5–E7 | Plus E4, E8 | All |
 | Load · budgets | S · lab | S with a send of 10,000 mails · lab | M, soak, spike · field, 28 days |
-| Failure suite | Green | Green | Green; staging drill within 90 days |
+| Failure suite | Green; rollback and withdrawals rehearsed on staging | Green | Green; staging drill within 90 days |
 | AI | ADV-073 recorded; no bypass; pilot packs | Plus writer sets | Plus launch packs |
 | Widget · screen readers | Full matrix, Lighthouse on pilot themes · widget | Same · plus Desk | Same · every screen and the site |
 | Open bugs | No `sev1`, `sev2`; no `sev3` in trust or sending | Same | Same; at most 15 `sev3` |
-| Rehearsed on staging | Rollback; panel and candidate withdrawal | — | — |
 | SLOs · mutation score | — | 30 days · 80 % | 30 days · 80 % |
 | Privacy · mail clients | 41 section 4.19 · transactional | Same · plus marketing | Same · every design |
 
@@ -408,7 +406,7 @@ SLOs over 30 days: widget API 99.9 % of requests without 5xx; link hosts 99.9 %;
 
 ### 4.19 PoC reference
 
-`CLAUDE.md` ("Before you push"); `src/lib/*.test.mjs` run by `node --test`; `docs/frontend/07-feature-and-kpi-playbook.md` section 6; `scripts/migrate.mjs`, `scripts/verify-*.mjs`, `scripts/check-email-outlook.mjs`, `scripts/reset-test-data.mjs`, `scripts/gen-prompt-golden.mjs`; `docs/SAAS_PLAN.md` chapter 3.
+`CLAUDE.md` ("Before you push"); `src/lib/*.test.mjs`; `docs/frontend/07-feature-and-kpi-playbook.md` section 6; `scripts/verify-*.mjs`, `scripts/check-email-outlook.mjs`, `scripts/gen-prompt-golden.mjs`; `docs/SAAS_PLAN.md` chapter 3.
 
 ## 5. Data
 
@@ -424,13 +422,13 @@ No new table. `platform_audit_log` ([`21`](./21-auth.md)) gains `platform.releas
 
 ## 7. User interface
 
-The ops console screen `/releases`, requested from [`19`](./19-admin-app.md), shows deployments with smoke and watch results, panel releases by ring with their rates, the advisor's `stable` and `candidate`, release flags in rollout, the window and the hold. `operator_admin` actions take a reason of at least 10 characters: „Weitergeben“ / "Promote", „Freigabe anhalten“ / "Hold promotion", „Zurückziehen“ / "Withdraw", „Sperre aufheben“ / "Clear hold".
+The ops console screen `/releases` (requested from [`19`](./19-admin-app.md)) shows deployments with smoke and watch results, panel releases by ring with rates, advisor releases, release flags in rollout, the window and the hold. `operator_admin` actions take a reason of at least 10 characters: „Weitergeben“ / "Promote", „Freigabe anhalten“ / "Hold promotion", „Zurückziehen“ / "Withdraw", „Sperre aufheben“ / "Clear hold".
 
 ## 8. Privacy, security and failure behaviour
 
 - Outside production only synthetic data exists (SEC-020, QA-015, QA-016); recordings hold fixture values; evaluation sends fixture data to the EU route only.
 - CI holds staging keys only, except the production deploy (OPS-063). Issues, pull requests and CI logs hold no personal data.
-- A fake or runner fault fails its stage and never skips it. A failed promotion job leaves releases where they are; an unreadable watch pages (section 4.12).
+- A fake or runner fault fails its stage, never skips it; a failed promotion job leaves releases where they are.
 
 ## 9. Acceptance checks
 
@@ -442,11 +440,12 @@ The ops console screen `/releases`, requested from [`19`](./19-admin-app.md), sh
 6. A prompt change that lets one injection case through cannot merge (QA-031).
 7. A database connection in `infra/` without `sslmode=verify-full` fails `pnpm test:infra` (QA-028).
 8. A release with a migration and no staging restore-drill record cannot deploy to production (QA-030).
-9. `DROP COLUMN` whose header names a release 3 days in production is refused at deploy (QA-043).
 
 ## 10. Open points
 
 - OPEN (owner): evaluation spend of €300 a month on staging and €100 in production. Default: as stated, because a spent budget would block prompt changes.
 - OPEN (owner): deploy windows, holiday freeze and SLO targets. Default: sections 4.12 and 4.18, because one founder carries every page.
 - To verify at build time: k6 server-sent events; licences and release ages of Lighthouse, StrykerJS, the secret scanner and vmalert's rule tests; a Playwright passkey authenticator; automated Shopify admin sign-in on staging; the `THROTTLED` shape; theme licences; vendor sandboxes; fiction phone ranges; staging mail recipients; `polaris-2.js` outside the admin.
-- Requests: 12 and 11, `release.ring` drives `widget.panel_ring` and `advisor.candidate`; 41, SEC-026 labels `ring` and `release`; 19, the `/releases` screen; 40, the load environment, release calendar, watch access to metrics and the version in `platform.deploy`; 31, incident levels from severities. AGENTS.md calls `pnpm check` everything CI runs; here, as in 01 section 12, browser and evaluation stages run outside it.
+- Requests: 12 and 11, `release.ring` drives `widget.panel_ring` and `advisor.candidate`; 41, labels `ring` and `release` (SEC-026); 19, `/releases`; 40, the load environment, release calendar, metrics access and the version in `platform.deploy`; 31, incident levels from severities. AGENTS.md calls `pnpm check` everything CI runs; here, as in 01 section 12, browser and evaluation stages run outside it.
+
+<!-- status: complete -->

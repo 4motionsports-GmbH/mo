@@ -71,7 +71,7 @@ Every personal column is classified, every outbound host is a registered sub-pro
 
 - **SEC-024** [P0] No log, metric, trace or error report may hold a `contact`, `content` or `sensitive` value, Shopify customer id, order name or IP address; a redaction test covers each sink.
 - **SEC-025** [P0] Error reports must be scrubbed inside the SDK hook for e-mail patterns, Shopify search phrases such as `email:"…"`, bearer tokens and link-token path segments before leaving the process.
-- **SEC-026** [P0] Labels of application metrics must be limited to shop id, role, module, route id, call site, queue and outcome code; host and database exporters may add instance and location ([`40-infrastructure.md`](./40-infrastructure.md)).
+- **SEC-026** [P0] Labels of application metrics must be limited to shop id, role, module, route id, call site, queue, outcome code, release ring and release version; host and database exporters may add instance and location ([`40-infrastructure.md`](./40-infrastructure.md)).
 - **SEC-027** [P1] A model input must contain only the classes section 4.9 allows for its call site, proved by one fixture test per call site.
 - **SEC-028** [P1] No need key, structured field, profile summary or analysis label may name a special category of Art. 9 GDPR; the pack check and the profile check must reject one.
 - **SEC-029** [P1] The widget, the merchant app and every mail must load no third-party script, font, pixel or tracker other than Shopify's own; the website may run only self-hosted, cookieless Umami.
@@ -377,7 +377,7 @@ PoC reference:
 | Table (level) | Columns | Retention |
 | --- | --- | --- |
 | `legal_clearances` (platform) | `id`, `key` (such as `pooling.anonymisation`), `version`, `status` (`open`, `cleared`, `refused`, `withdrawn`), `summary`, `conditions` jsonb, `document_ref`, `recorded_by`, `recorded_at`; unique (`key`, `version`) | Kept |
-| `security_incidents` (platform) | `id`, `opened_at`, `source`, `kind` (`confidentiality`, `integrity`, `availability`), `severity`, `status` (`open`, `contained`, `notified`, `closed`), `summary` (pii:none), `scope` jsonb (pii:identifier), `notifiable`, `decision_reason`, `authority_notified_at`, `closed_at`, `lessons` | 5 years |
+| `security_incidents` (platform) | `id`, `opened_at`, `source`, `kind` (`confidentiality`, `integrity`, `availability`), `severity` (`sev1` to `sev4` of [`42-quality.md`](./42-quality.md) 4.18), `status` (`open`, `contained`, `notified`, `closed`), `summary` (pii:none), `scope` jsonb (pii:identifier), `notifiable`, `decision_reason`, `authority_notified_at`, `closed_at`, `lessons` | 5 years |
 | `incident_notices` (tenant) | `shop_id`, `id`, `incident_id`, `version`, `sent_at`, `channels`, `acknowledged_at`, `acknowledged_by` | 5 years or purge |
 
 `data.personal.read` is an `audit_log` event with `target_type` (`customer`, `conversation`, `customer_list`, `export`), `target_id` and `surface` (`app`, `widget`, `api`, `ops`). Files: the register, `packages/db/inventory.ts`, and `docs/compliance/` (controller record, own assessment, incident runbook).

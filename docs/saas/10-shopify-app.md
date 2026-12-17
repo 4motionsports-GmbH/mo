@@ -338,7 +338,7 @@ Metafields in the app's namespace `$app`, written through the outbox:
 
 - **Preview:** `shopify app dev` with a developer's own, uncommitted configuration and development store. Local work uses the fake Shopify of `packages/testing`.
 - **Staging:** the staging app; the store `staging-e2e` runs the nightly end-to-end suite against real Shopify.
-- **Production:** the production app; `review-demo` (seeded, for reviewers and the screencast); one preview store per pilot with the pilot's catalog and generated customers; after gate 1 the merchants.
+- **Production:** the production app; `review-demo` (seeded, for reviewers, the screencast and the production smoke tests of [`42-quality.md`](./42-quality.md)); one preview store per pilot with the pilot's catalog and generated customers; after gate 1 the merchants.
 
 Stores are created with `shopify store create dev`. A shop on a development plan is flagged `shops.is_development`: excluded from pooled figures ([`18-proof.md`](./18-proof.md)), billed in test mode ([`22-billing.md`](./22-billing.md)). Before gate 1 a public app installs on development stores only.
 

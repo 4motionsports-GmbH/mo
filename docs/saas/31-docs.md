@@ -348,6 +348,8 @@ The widget's release pipeline writes `a11y-report.json`: each check of [`12-widg
 | Level | Meaning | Channels |
 | --- | --- | --- |
 | `minor` | A function slow or failing for some shops; a workaround exists | Status page |
+
+The level follows the severity of [`42-quality.md`](./42-quality.md) 4.18: `sev1` is `critical`, `sev2` `major`, `sev3` `minor`; a `sev4` gets no status post.
 | `major` | A component failing for many shops | Status page, app banner |
 | `critical` | Widget, app or sending down for all shops, or any outage above 4 hours | Status page, banner, mail to owners and admins |
 

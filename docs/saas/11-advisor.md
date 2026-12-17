@@ -478,7 +478,7 @@ Injection defence does not rest on the classifier:
 | --- | --- | --- | --- | --- |
 | `storefront`, day | Cost of 15 % of the included conversations of the period (`billing.budgetBasis`, the trial cap during a trial) at €0.13; at least €5 | 60 % | Alert `ai.budget_soft` to the owner and to operators | ADV-069; alert `ai.budget_hard` |
 | `backoffice`, day | €10 | 60 % | Alert to operators | Jobs wait as `blocked` until the next day |
-| `evaluation`, month | €50 | 80 % | Alert to operators | Evaluation jobs refuse |
+| `evaluation`, month | €50; the internal shop's: €300 on staging, €100 in production (O42) | 80 % | Alert to operators | Evaluation jobs refuse |
 | `test`, day | €5 | — | — | Test chats get `advisor_unavailable` |
 
 - Operators raise, lower or pause a budget in the ops console ([`19-admin-app.md`](./19-admin-app.md)); each change is audited.
@@ -528,7 +528,7 @@ Injection defence does not rest on the classifier:
 
 **Level 2 — golden sets.** An `eval_sets` row has a scope (`platform`, `pack`, `shop`) and a kind (`dialogue`, `retrieval`, `injection`). A dialogue case scripts the shopper's turns on a fixture catalog and lists assertions: tools that must or must not be called, products that must get a card, flags that must stay clear, whether a handover must happen, and up to three rubric items. Code scores the assertions. The `analyst` judges rubric items; a rubric score never overrides a failed assertion.
 
-**Level 3 — shadow run and canary.** A shadow run executes the platform and pack sets and every shop's own sets on the candidate. It passes when no assertion that passes on `stable` fails, every threshold of section 4.17 holds, and cost per conversation rises by at most 20 %. `advisor.candidate` then puts named shops on the release for 7 days. Promotion needs flag rates no worse than `stable` plus 1 point. A shop can be pinned to `stable`.
+**Level 3 — shadow run and canary.** A shadow run executes the platform and pack sets and every shop's own sets on the candidate. It passes when no assertion that passes on `stable` fails, every threshold of section 4.17 holds, and cost per conversation rises by at most 20 %. `advisor.candidate` then puts named shops on the release for 7 days; it follows the per-shop flag `release.ring` unless set, and `platform.release.promote` withdraws a candidate by the criteria of [`42-quality.md`](./42-quality.md) 4.13. Promotion needs flag rates no worse than `stable` plus 1 point. A shop can be pinned to `stable`.
 
 ### 4.15 Test mode
 

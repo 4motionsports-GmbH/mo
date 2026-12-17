@@ -161,7 +161,7 @@ Files: `extensions/theme/blocks/{advisor-embed,ask-product,product-finder,produc
 | Loader settings | `widget_config.rev` | Shopify outbox → metafield | The next settings save |
 
 - The server serves the newest `active` release of the shop's ring whose `min_loader` is not above `lv`. It accepts every panel version of the last 30 days, because a panel lives as long as its tab.
-- Rings: `internal` (development stores, the platform's own shops), `canary` (flag `widget.panel_ring`; pilots that agreed), `stable`. Default promotion: 24 hours `internal`, then 48 hours `canary`.
+- Rings: `internal` (development stores, the platform's own shops), `canary` (pilots that agreed), `stable`. A shop's ring is the flag `widget.panel_ring`, which follows the per-shop flag `release.ring` unless set ([`42-quality.md`](./42-quality.md) 4.13). Default promotion: 24 hours `internal`, then 48 hours `canary`; `platform.release.promote` promotes, stops and withdraws releases by the metrics `widget.bootstraps` and `widget.error_beacons` (labels `ring`, `release`).
 - Promotion stops when a ring's error beacons per 1,000 bootstraps exceed twice the `stable` rate ([`42-quality.md`](./42-quality.md)).
 - Kill switches: `$app.widget_enabled = false` (state `off`, uninstall); bootstrap `enabled: false` for one shop; the platform flag `widget.kill`, read by every bootstrap within 30 seconds; watchdog and error boundary in the browser (WGT-006).
 
