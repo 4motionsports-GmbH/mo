@@ -75,7 +75,7 @@ Vendor and mailbox-provider facts come from [`research/eu-email-delivery.md`](./
 
 - **MSG-029** [P1] A mail must contain no open pixel and no image URL that differs per recipient.
 - **MSG-030** [P2] A redirect must take its target from the `links` row only; a target host outside the shop's allow-list must fail the render with `link_target_not_allowed`.
-- **MSG-031** [P2] A click must be stored per recipient only if the gate result carries `click_measurement = 'person'`; otherwise only a counter shared by all recipients rises.
+- **MSG-031** [P2] A click must be stored per recipient only if the gate result carries `click_measurement = 'person'`; otherwise only a counter shared by all recipients rises. Only at `person` does rendering add `attributes[_adv_link]=<token>` to cart-link targets and `advisor_ref=<token>` to other storefront targets, tokens minted by `proof.mintToken` (source `mail`, [`18-proof.md`](./18-proof.md)); each message records the product ids of its product and offer blocks.
 - **MSG-032** [P1] Legal, unsubscribe, data-request, `mailto:` and `tel:` links and every link of a transactional mail must never pass through the redirect.
 - **MSG-033** [P2] A `HEAD` request and a request matched by the scanner rules must be redirected but not counted.
 - **MSG-034** [P1] Images must be copied to object storage as JPEG or PNG, at most 1,200 px wide, and served for 24 months after the last mail that references them.

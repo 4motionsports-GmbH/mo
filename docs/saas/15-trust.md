@@ -98,7 +98,7 @@ Legal facts come from [`research/eu-legal-requirements.md`](./research/eu-legal-
 
 - **TRU-037** [P2] An unsubscribe or a marketing objection must also end every marketing use of the person's profile, as Art. 21(3) GDPR requires.
 - **TRU-038** [P2] A profiling objection must delete the person's AI and need profiles, stop advisor memory and keep the person out of every play and campaign.
-- **TRU-039** [P2] `trust.mayPersonalise` must answer false after an objection, unsubscribe or erasure, and true only under a consent text with `personalisation`, unless the policy records another basis.
+- **TRU-039** [P2] `trust.mayPersonalise` must answer false after an objection, unsubscribe or erasure, and true only under a consent text with `personalisation`, unless the policy records another basis; it takes a `use` (`advice`, `measure`), and [`18-proof.md`](./18-proof.md) asks `measure` before matching an order to a person or storing a person-level mail click.
 
 ### 3.9 Data requests
 
@@ -300,7 +300,7 @@ Retained: `ai_calls` counts without conversation, billing usage (`billing.eraseP
 | `metering` | `ai_calls`, `ai_budgets` (11) | creation | 24 months | fixed |
 | `dsr` | `dsr_requests`, person-export rows | closing | 36 months | fixed |
 | `raw_payload` | payloads in `webhook_inbox` (10) | processing | 7 days | fixed |
-| `fixed` | tables whose owner chapter states a window, e.g. `audit_log` 24 months | as stated | as stated | fixed |
+| `fixed` | tables whose owner chapter states a window, e.g. `audit_log` 24 months; the measurement tables of [`18-proof.md`](./18-proof.md) section 5 (`attribution_tokens` 67 days after the last anchor, `attributions` and `storefront_daily` 25 months, `experiment_assignments` 30 days after the conclusion) | as stated | as stated | fixed |
 
 Mirror tables follow Shopify and erasure. A `contact` deletion runs `trust.erasePerson` with trigger `retention`, which writes no suppression. Suppressions, attestations, texts and agreements stay until purge. `trust.retention.run` runs nightly per shop, batch by batch, one step per class.
 

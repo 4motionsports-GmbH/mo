@@ -343,7 +343,7 @@ Tenant tables with `shop_id` and the policy, except `benchmarks`. Each has `id` 
 
 ## 6. Interfaces
 
-- **Public interface of `modules/proof`:** `attributeOrder(tx, orderId)`, `mintToken(tx, args)`, `resolveRef(tx, ref)`, `figures(shopId, keys, range)`, `expectedTime(shopId, design, share)`, `conversationPanel(conversationId)`, `erasePersonData`, `purgeShopData`.
+- **Public interface of `modules/proof`:** `attributeOrder(tx, orderId)`, `mintToken(tx, args)`, `resolveRef(tx, ref)`, `testOrdersSince(shopId, testToken, since)`, `figures(shopId, keys, range)`, `expectedTime(shopId, design, share)`, `conversationPanel(conversationId)`, `erasePersonData`, `purgeShopData`.
 - **Calls into other modules:** `billing.getAllowance`, `billing.chargesForPeriod` (requested from chapter 22), `entitled(ctx, key)`; `trust.mayPersonalise`; `ai.call` with role `analyst` at sites `proof.report` and `proof.suggestions`; the PDF port.
 - **Public routes** on `edge`: `POST /v1/widget/attribution` (section 4.1); `POST /v1/widget/events` (effects of section 4.5); new `POST /v1/pixel/events`, at most 20 events of `session` or `checkout`, shop named by the pixel's settings, limited per shop and IP hash.
 - **Screen actions** (field `intent`, screens of chapter 19): `/proof` `annotate`; `/proof/tests` `plan`, `start`, `stop`; `/proof/reports` `download`; `/conversations/:id` `rate`; `/brain/suggestions` `accept`, `dismiss`; settings `pooling`, `window`, `margin`, `holdout`.
@@ -392,7 +392,7 @@ Screens, routes, permissions and notifications are chapter 19's. This chapter fi
 2. A replayed and reordered webhook sequence leaves one identical row; a refund lowers credited net, never the tier (PRF-008 to PRF-013).
 3. A consultation 31 days before the order gives `outside_window`; a chat after the order changes nothing.
 4. An ordered card product gives `assisted`, another product `influenced`, a redeemed offer code `direct` (section 4.3).
-5. A former-currency order is excluded and counted; a test-token order shows „Test“ and counts nowhere.
+5. A former-currency order is excluded and counted; a test-token order shows „Test“, counts nowhere, and `proof.testOrdersSince` finds it.
 6. The golden values of sections 4.7 and 4.8 pass. Five shop-month strata (230/9,500 against 10/500; 400/19,000 against 16/1,000; 50/2,850 against 2/150; 90/4,750 against 3/250; 70/3,800 against 3/200) give a pooled ratio of 1.300 with interval 0.926 to 1.827.
 7. Without the analytics signal no `adv.x` is written; the control arm shows no launcher; a deep link opens the panel and the unit stays in control.
 8. Skipped and expired play runs count in the treatment arm.
@@ -419,3 +419,5 @@ Screens, routes, permissions and notifications are chapter 19's. This chapter fi
   - That cart links keep `attributes[_adv_link]`, and that underscore keys stay hidden from shoppers.
   - The pixel's event names, how it detects a session start, its access to `adv.x`, and the order id at checkout.
   - Whether `discounted_total_minor` includes order-level discounts.
+
+<!-- status: complete -->

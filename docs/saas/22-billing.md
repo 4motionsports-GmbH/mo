@@ -427,6 +427,7 @@ Erasure nulls `usage_events.visitor_id` for the person's visitors and keeps the 
 | `billing.getAllowance(shopId, key)` | `{ included, available, used, limit }` | [`14`](./14-customers.md) profile scope; 16 campaign start; [`17`](./17-messaging.md) warm-up |
 | `billing.seatAvailable(tx, shopId)` | Boolean | [`21`](./21-auth.md) first sight and invitations |
 | `billing.budgetBasis(shopId)` | Included conversations | 11 (ADV-069) |
+| `billing.chargesForPeriod(shopId, from, to)` | The period's net charges in minor units: subscription share, top-ups, usage lines | [`18`](./18-proof.md) pay-back |
 | `billing.getPlanScreen(shopId)`, `lowestPlanWith(key)` | Section 7; plan id | [`19`](./19-admin-app.md) |
 
 - **Routes.** `/app/plan` with intents `choose_plan`, `accept_offer`, `cancel_scheduled_change` (permission `billing.plan.change`), `start_now` (the same, P3), `top_up` and `set_auto_topup` (`billing.topup.approve`, P3). `/app/plan/confirm`: Shopify's return. Ops console: `create_offer`, `withdraw_offer`, `grant_goodwill`, `link_shop` (P3) for `operator_admin`; `resolve_spike` for `operator`.

@@ -288,7 +288,7 @@ Each shop runs between 01:00 and 05:00 shop time, at a minute derived from its i
 | Kind | From | Target state | Read before writing |
 | --- | --- | --- | --- |
 | `metafield.set` | P1 | The value of one app-owned metafield | — (the mutation is an upsert) |
-| `pixel.ensure` | P1 | The web pixel exists with these settings | The current pixel |
+| `pixel.ensure` | P1 | The web pixel exists with these settings (the shop's id and the ingest host of `POST /v1/pixel/events`); its extension declares `[customer_privacy]` with analytics, so Shopify delivers session and checkout events only under the shopper's analytics consent | The current pixel |
 | `customer.consent` | P2 | State, opt-in level, consent time | — |
 | `customer.ensure` | P2 | A Shopify customer exists for this person | Customer by e-mail; link it if found |
 | `customer.tags` | P2 | The full set of tags with our prefix | Current tags; add and remove the difference |

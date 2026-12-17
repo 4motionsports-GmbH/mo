@@ -309,7 +309,7 @@ The product becomes harder to replace because it holds history a competitor cann
 - share of conversations with outcome `purchased`, and share with assessment `need_unmet`;
 - the five most frequent unmet need keys;
 - double-opt-in confirmation rate;
-- order rate of `sent` against `held_out` per play;
+- order rate of every run that reached the draw against `held_out` per play (intention to treat); the rate of `sent` runs alone is a secondary figure ([`18-proof.md`](./18-proof.md));
 - median days to the second order.
 
 **H4.** A Brain item carries `origin` (`pack`, `draft`, `interview`, `rehearsal`, `answer_queue`, `suggestion`, `manual`) and, when it stems from a pack, a `library_key`. Only items with a `library_key` are compared across shops. From P4 a merchant may contribute a rule; after review it enters the next pack version.
@@ -389,7 +389,7 @@ Advisor, Brain and Customers are the entry product; Desk, Campaigns and Proof ar
 | Proof | Attribution ledger with tiers; AI cost shown | ● | ● | ● | ● |
 | | Conversation inspector, feedback, automatic analysis, weekly digest | ● | + mail rating | ● | ● |
 | | Home summary and one analytics page | advisor | + customers, outreach | ● | ● |
-| | Control groups | visitor split | + time-boxed tests, control share per play | ● | ● |
+| | Control groups | – | visitor split, time-boxed tests, control share per play | ● | ● |
 | | Monthly report with pay-back | – | ● | + recommended decisions | ● |
 | | Pooled contributions and benchmarks | per-shop figures | pooled, once cleared | benchmarks | + rule library across shops |
 | Trust | Consent ledger, double opt-in, suppression | capture form | + write-back to Shopify, evidence import | ● | ● |

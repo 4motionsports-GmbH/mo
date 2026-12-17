@@ -44,7 +44,7 @@ The widget is the advisor's face in the storefront. It must work in any Online S
 
 - **WGT-001** [P1] The widget must ship as one theme app extension — the app embed `advisor-embed` (target `body`) plus app blocks — so a merchant never edits theme code.
 - **WGT-002** [P1] The loader must be one deferred script of at most 8 KB compressed in the extension's `assets/`; CI must fail above that.
-- **WGT-003** [P1] Before the first interaction the loader must send no request to a platform host and write nothing to the device, unless `adv.open` is set.
+- **WGT-003** [P1] Before the first interaction the loader must send no request to a platform host and write nothing to the device, unless `adv.open` is set; the one exception is `adv.x` [P2], which the loader writes at page load only while a launcher experiment runs and the analytics signal is given ([`18-proof.md`](./18-proof.md)).
 - **WGT-004** [P1] The panel must load on the first interaction from the immutable, content-hashed URL the bootstrap names, checked by subresource integrity.
 - **WGT-005** [P1] The server must choose the panel version at each bootstrap by the shop's ring, so a withdrawn release stops without an extension deploy.
 - **WGT-006** [P1] The widget must remove itself silently when the bootstrap answers `enabled: false`, `401` or `404`, the platform host fails, or the panel has not mounted within 8 seconds.
@@ -282,13 +282,14 @@ Page context is `{ page_type, product_id?, variant_id?, collection_id?, template
 ### 4.9 Cart action and cart stamp
 
 1. The shopper clicks „In den Warenkorb“ on a product card or „Alle in den Warenkorb“ on a cart card.
-2. The widget posts `items: [{ id, quantity }]` to the storefront's cart-add path, printed by Liquid from the theme's routes. Quantity is 1 unless the payload names another.
+2. The widget first requests the attribution token (`POST /v1/widget/attribution`) and then posts `items: [{ id, quantity, properties }]` to the storefront's cart-add path, printed by Liquid from the theme's routes; `properties` are the returned `line_properties`, or none when the answer is `204`. Quantity is 1 unless the payload names another.
 3. Success: the button reads „Im Warenkorb“; service event `cart.added`; DOM event `shopadvisor:cart_add`; `adapter.refreshCart()`, then `adapter.openCart()`.
 4. Failure: the card shows „Nicht verfügbar“ and the widget sends `cart.add_failed`. It does not retry.
 
 The cart is the shopper's own, in the same tab. The PoC opened a checkout link in a new tab: the chat tab went stale and the link carried no stamp. The `cart_url` of a cart card is built by `core.buildCartLink` (chapter 11). It is the fallback: the widget navigates to it in the same tab when the cart endpoints cannot be reached.
 
-- `POST /v1/widget/attribution` returns `{ cart_attributes: { "<key>": "<token>" }, mode }`. Key, token and the default `mode` belong to [`18-proof.md`](./18-proof.md).
+- `POST /v1/widget/attribution` returns `{ cart_attributes: { "<key>": "<token>" }, line_properties: { "<key>": "<token>" }, mode }`, or `204` when no token may be minted. Key, token and the default `mode` belong to [`18-proof.md`](./18-proof.md).
+- A running launcher experiment arrives in the bootstrap configuration as `experiment: { key, control_share, ends_at }`. In the control arm the loader shows no launcher, nudge or entry block, while deep links (`adv.open`) still open the panel.
 - Moment A, after a widget cart action: in mode `consent_or_requested_cart` always, in mode `consent` only with the analytics signal.
 - Moment B, once per page view when a product card was shown: only with the analytics signal. A card restored from an earlier page does not count; in the PoC it stamped carts on page load.
 - The widget posts `{ attributes }` to the cart-update path. The PoC observed that Shopify merges attributes and drops one set to an empty string.

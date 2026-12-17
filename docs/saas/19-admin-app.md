@@ -211,7 +211,7 @@ Roles, their assignment and who may grant them are owned by [`21-auth.md`](./21-
 | `brain.items.edit`, `brain.rehearsal.run` | Change the draft, answer open questions, run a rehearsal | O A E |
 | `brain.versions.publish` | Publish the draft, return to an earlier version | O A |
 | `outreach.campaigns.edit` | Create and change a campaign draft | O A E |
-| `outreach.campaigns.run`, `proof.tests.manage`, `proof.pooling.decide` | Start, pause, end a campaign or a test; join pooled results | O A |
+| `outreach.campaigns.run`, `proof.tests.manage`, `proof.pooling.decide` | Start, pause, end a campaign or a test; write notes on the Proof timeline; join pooled results | O A |
 | `platform.settings.view` | Read settings pages | O A E |
 | `platform.settings.edit`, `mail.sending.manage` S, `platform.integrations.manage` S | Change settings, sending domain, API keys, webhooks | O A |
 | `platform.team.manage` S | Invite, change a role, remove | O A |
@@ -239,7 +239,7 @@ A subscriber in `packages/platform/notifications` turns domain events and shop-s
 | `support.view` | A support view started | — | O | no | P1 |
 | `digest.weekly` | Monday: the weekly digest of chapter 02, section 4.2 | — | O A E | no | P1 |
 | `digest.desk` | Daily: drafts waiting per play, items expiring today | — | E | no | P2 |
-| `proof.report`, `proof.test` | Monthly report ready · `proof.experiment.concluded` | info | O A | no | P2 |
+| `proof.report`, `proof.test` | Monthly report ready (`proof.report.ready`) · `proof.experiment.concluded` | info | O A | no | P2 |
 
 `outreach.digest.send` builds the digests at `notifications.digest_time` (default `07:30`, shop time zone) on `notifications.digest_weekdays` (default Monday to Friday). An unresolved condition sends one mail, one reminder after 72 hours, then none.
 
@@ -363,7 +363,7 @@ Routes are below `/app`. "W" marks a workspace.
 | Conversations | Rows: start, turns, language, outcome label, assessment, one-line summary, proof level as a label. Detail: `TranscriptView` (turns with time, product cards as shown, tool steps collapsed) and a side panel (analysis, need profile, outcome, feedback). | No name appears in the list. „Antwort verbessern“ opens the Brain editor with a prefilled item. |
 | Brain | Overview: banner „n unveröffentlichte Änderungen · veröffentlicht: Version n“; items by kind with counts; gaps the draft could not fill; open questions; last rehearsal. Editor: item tree with search, item form, test panel (question, answer, items used), difference to the published version. | "Publish" opens a dialog with the change summary and the deterministic checks; a failing check disables it. |
 | Campaigns | Detail: audience rule with funnel (matched → with consent → after caps and suppression → control group), brief, offer, schedule, results. | "Start" confirms with recipient count and allowance use. Drafts are reviewed in the Desk review with `campaign=<id>`. |
-| Proof | One headline figure, cost, pay-back, the running test's verdict in words („Noch kein Ergebnis — voraussichtlich in n Wochen“), one trend chart. | Every figure has an InfoTip with its definition. No figure is written by a model. A new test shows the expected time to a verdict before it starts. |
+| Proof | One headline figure, cost, pay-back, the running test's verdict in words („Noch kein Urteil — voraussichtlich in n Wochen“), one trend chart. | Every figure has an InfoTip with its definition. No figure is written by a model. A new test shows the expected time to a verdict before it starts. |
 | Trust | Checklist: obligation, state (done, action needed, not applicable), link. | A missing confirmation is an attention item and disables sending. |
 | Health | One card per check: state (ok, warning, failing, not set up), since, the owner module's message, action. P1: Shopify connection (messages in chapter 10), catalog sync, widget visible on the live theme, AI route. P2: customer import, sending domain, bounce and complaint rate, write-backs to Shopify. | A failing check is an attention item. |
 | Plan and usage | Plan card (price, trial days left, next charge); allowance bars (used, included, projected at period end); top-ups and cap; AI cost of the period; plan comparison; invoices link to Shopify. | Upgrade, downgrade and cancellation work without contacting support, as Shopify's review requires. |
