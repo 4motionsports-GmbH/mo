@@ -235,7 +235,7 @@ Version 1, shown compact:
 | `advisor.memory` | Start | [`11`](./11-advisor.md) before offering `recall_customer_context` (ADV-060) |
 | `advisor.finders` | Start | Activation of a guided-selling flow (P3) |
 | `widget.branding.removable` | Grow | [`12`](./12-widget.md) bootstrap `config.branding` (WGT-034) |
-| `customers.list` | Start | [`19`](./19-admin-app.md) loaders of `/customers*` except the X-ray; [`14`](./14-customers.md) `customers.profile.generate` |
+| `customers.list` | Start | [`19`](./19-admin-app.md) loaders of `/customers*` except the X-ray and the view `leads` (Shopify requirement 5.1.5, every plan); [`14`](./14-customers.md) `customers.profile.generate` |
 | `desk.enabled` | Start | [`16`](./16-outreach.md) `outreach.signals.detect` step 1, Desk and composer intents; Desk loaders |
 | `desk.play.<play_key>` | Start for `consultation_followup`; Grow for the others | [`16`](./16-outreach.md) precondition `entitlement` of a play and every detection run |
 | `desk.offers` | Grow | [`16`](./16-outreach.md) validation of an offer above 0 % in a play, campaign or composed mail |
@@ -348,7 +348,7 @@ Timing: BIL-035; an upgrade opens new periods. A switch to Free is cancelled at 
 | Extra shops beyond `shops` | Full plan price from their next cycle, after their owner's approval; else Free |
 | Reports, Brain, conversations, customers, consent | Kept; screens the plan lacks show `not_entitled`; the export holds everything |
 
-A switching notice under the Data Act is no plan change: the shop keeps its data read-only and free for at least 30 days while the app stays installed (`shops.status = 'switching'` from `shops.switching_notice_at`, [`10-shopify-app.md`](./10-shopify-app.md) §5), and neither the export nor the switch is charged ([`41-privacy-security.md`](./41-privacy-security.md) 4.17).
+A switching notice under the Data Act is no plan change ([`41-privacy-security.md`](./41-privacy-security.md) 4.17): until the transition end (`shops.switching_transition_ends_at`) the shop runs on its current plan; at the transition end `billing.subscription.cancel` cancels the subscription without a charge, and the shop runs on Free terms without the effects of the table above: read-only, nothing deleted. Neither the export nor the switch is charged.
 
 ### 4.10 Shopify's Billing API
 
@@ -495,7 +495,7 @@ Layout and the `not_entitled` state: [`19-admin-app.md`](./19-admin-app.md). `bi
 - OPEN (owner): on which plans the product mark can be hidden (O25). Default: from Grow (`widget.branding.removable`).
 - OPEN (owner): whether extra shops pool their allowances. Default: not pooled.
 - OPEN (owner, with the lawyer): net price display; whether a remaining annual term is an early-termination charge under the Data Act (legal brief question 10). Default: net prices, `billing.annual` off.
-- OPEN (owner, with the lawyer): how the Data Act switching period (`shops.status = 'switching'`) is made free. Default: at the notice billing cancels the Shopify subscription, so the shop runs on Free terms; nothing is deleted and the export holds everything (section 4.9).
+- Decided (owner): the Data Act switching period (`shops.status = 'switching'`) is free because billing cancels the subscription without charge at the transition end; until then every function runs on the current plan; nothing is deleted and the export holds everything ([`41-privacy-security.md`](./41-privacy-security.md) 4.17, section 4.9).
 
 Changes other chapters must make:
 

@@ -51,9 +51,9 @@ Every personal column is classified, every outbound host is a registered sub-pro
 
 - **SEC-010** [P0] No process may send personal data to a host without an `active` register entry, and CI must fail when an egress host in code or configuration has none.
 - **SEC-011** [P0] A register entry and an architecture decision record must be merged in the pull request that introduces a service, before any data flows to it.
-- **SEC-012** [P1] The daily job `platform.region.assert` must compare the location of every server, volume, bucket, AI route and mail route with the register and raise `platform.region_violation` on a mismatch.
+- **SEC-012** [P1] The daily job `platform.region.assert` must compare the location of every server, volume, bucket, AI route and mail route with the register and raise `platform.region_violation` on a mismatch, and also when a chain member lists a location outside the EU/EFTA that is not a named exception of section 4.4.
 - **SEC-013** [P1] Every public claim about data location must be the statement of section 4.4, with its exceptions and no others.
-- **SEC-014** [P1] An AI route must carry no shopper data before its provider confirms zero retention and disabled training in writing, recorded in the register, because section 4.4 promises both.
+- **SEC-014** [P1] An AI route must carry no shopper data before the register records zero retention and disabled training for that route's endpoint, confirmed by the provider in writing, because section 4.4 promises both; in production `packages/ai` refuses at start-up any route whose endpoint has no such record ([`11-advisor.md`](./11-advisor.md) 4.1). A route to our own servers (`embed-local`) needs none.
 - **SEC-015** [P1] A new direct sub-processor must get TRU-063's 30-day notice and a new register version; a chain change must be announced within 3 working days of the sub-processor's notice.
 - **SEC-016** [P3] A connector that sends personal data to a service outside the register must stay off until an owner attests that service as the merchant's own processor, naming its country.
 
@@ -91,7 +91,7 @@ Every personal column is classified, every outbound host is a registered sub-pro
 - **SEC-037** [P1] The legal centre must offer the pre-filled impact assessment of section 4.12 per shop and language, rendered by [`15-trust.md`](./15-trust.md).
 - **SEC-038** [P1] Our own assessment (section 4.12) must be reviewed before each launch gate and whenever a model role, data class or play kind is added.
 - **SEC-039** [P1] The product must take no solely automated decision with legal or similarly significant effect on a person, and must compute no price for an individual person.
-- **SEC-040** [P2] Every mail drafted by a model, edited or not, must carry the marker of section 4.13 in its header and HTML part, the header signed by DKIM.
+- **SEC-040** [P1] Every transactional mail whose template renders model text, and from P2 every mail drafted by a model, edited or not, must carry the marker of section 4.13 in its header and HTML part, the header signed by DKIM.
 - **SEC-041** [P1] The AI-literacy material of section 4.13 must exist in German and English before the first staff user approves, attests or publishes (TRU-067).
 - **SEC-042** [P4] A generated image must carry signed provenance metadata, an imperceptible watermark and a visible label.
 
@@ -140,7 +140,7 @@ Free text may hold special-category data a shopper volunteers; it stays `content
 
 Legal bases are those the merchant relies on, as assessed (Art. 6(1) GDPR). Access uses the roles O A E V and, for personal data, operators only inside a support view with the owner's grant (AUT-022). Retention classes: [`15-trust.md`](./15-trust.md) 4.12.
 
-| Data class | Source | Purpose · basis | Tables | Access | Retention | Leaves the EU |
+| Data class | Source | Purpose · basis | Tables | Access | Retention | Leaves the EU/EFTA |
 | --- | --- | --- | --- | --- | --- | --- |
 | Visit and conversation | Widget, from the first interaction | Requested advice · (f) (L1) | `visitors`, `conversations`, `messages`, `need_profiles`, `recommendations`, `conversation_analyses`, `conversation_feedback` | O A E V | `conversation` | No |
 | Typed contact | Capture, summary, hand-over forms | Reply, hand-over, double opt-in · (b) | `customers` (encrypted), `handovers`, `doi_requests` | O A E | `contact`, `conversation`, `consent_evidence` | No; mails reach the recipient's mailbox |
@@ -169,9 +169,9 @@ Staff ─▶ app.{{domain}} (Hetzner DE); standalone shell: scripts from Shopify
 
 The statement, verbatim, on the website, in the agreement and in the app. It is held once, as the catalog key `compliance.eu_statement` (`de`, `en`), which the site, the agreement render of [`15`](./15-trust.md), the wizard and the docs read instead of restating it. Its wording changes only through this chapter, and only after every entry it names has `verified_at`:
 
-> **DE** „Wir speichern und verarbeiten die personenbezogenen Daten Ihres Shops in der Europäischen Union. Unsere Server betreibt Hetzner in Deutschland; Sicherungskopien liegen auch in Finnland. KI-Anfragen verarbeiten Mistral AI, ein französischer Anbieter, und Hetzner in Rechenzentren in der EU und den EFTA-Staaten, ohne sie zu speichern und ohne damit zu trainieren. E-Mails versenden europäische Anbieter. Manche dieser Rechenzentren gehören europäischen Tochtergesellschaften US-amerikanischer Konzerne; unsere Liste der Unterauftragsverarbeiter nennt jedes Unternehmen der Kette. Nicht in unserer Hand sind: was Sie mit Shopify austauschen, was Sie selbst an andere Werkzeuge senden, und E-Mails auf dem Weg ins Postfach der Empfänger.“
+> **DE** „Wir speichern die personenbezogenen Daten Ihres Shops in der EU und verarbeiten sie in der EU und in EFTA-Staaten. Unsere Server betreibt Hetzner in Deutschland; Sicherungskopien liegen auch in Finnland. KI-Anfragen verarbeiten Mistral AI, ein französischer Anbieter, und Hetzner in Rechenzentren in der EU und den EFTA-Staaten, ohne sie zu speichern und ohne damit zu trainieren. E-Mails versenden europäische Anbieter. Manche dieser Rechenzentren gehören europäischen Tochtergesellschaften US-amerikanischer Konzerne; unsere Liste der Unterauftragsverarbeiter nennt jedes Unternehmen der Kette. Nicht in unserer Hand sind: was Sie mit Shopify austauschen, was Sie selbst an andere Werkzeuge senden, und E-Mails auf dem Weg ins Postfach der Empfänger.“
 >
-> **EN** "We store and process your shop's personal data in the European Union. Our servers are run by Hetzner in Germany; backup copies are also kept in Finland. Mistral AI, a French provider, and Hetzner process AI requests in data centres in the EU and the EFTA states, without storing them and without training on them. E-mails are sent by European providers. Some of these data centres belong to European subsidiaries of US groups; our list of sub-processors names every company in the chain. Outside our control: what you exchange with Shopify, what you send to other tools yourself, and e-mails on their way to the recipient's mailbox."
+> **EN** "We store your shop's personal data in the EU and process it in the EU and the EFTA states. Our servers are run by Hetzner in Germany; backup copies are also kept in Finland. Mistral AI, a French provider, and Hetzner process AI requests in data centres in the EU and the EFTA states, without storing them and without training on them. E-mails are sent by European providers. Some of these data centres belong to European subsidiaries of US groups; our list of sub-processors names every company in the chain. Outside our control: what you exchange with Shopify, what you send to other tools yourself, and e-mails on their way to the recipient's mailbox."
 
 If both German locations are lost, compute is restored in Helsinki (Finland, [`40-infrastructure.md`](./40-infrastructure.md) 4.12): merchants get a notice the same day, and the sentence on servers reads „in Deutschland und vorübergehend in Finnland“ / "in Germany and temporarily in Finland" until compute is back in Germany.
 
@@ -181,18 +181,18 @@ A website sentence outside the statement that names a place, the EU or a server 
 
 ### 4.5 Sub-processor register
 
-Each entry holds `key`, legal entity and seat, role (`subprocessor`, `merchant_processor`, `own_controller`, `recipient_side`, `no_personal_data`), locations, purpose, data classes, subjects, agreement, chain, hosts, status (`planned`, `active`, `retired`), `zdr_confirmed_at`, `verified_at` and `certificates` (name, holder, scope, valid until, the date we checked it; the trust page shows them as the provider's, never as ours). The site, Annex 3 and `platform.region.assert` read the same file. The provider of the mailboxes `hello@`, `support@`, `security@` and `privacy@{{domain}}` (O36 b) gets its entry, with a signed agreement, before the first message reaches them; so does any scheduler or help desk before its first use ([`31-docs.md`](./31-docs.md) 4.16).
+Each entry holds `key`, legal entity and seat, role (`subprocessor`, `merchant_processor`, `own_controller`, `recipient_side`, `no_personal_data`), locations, purpose, data classes, subjects, agreement, `chain: [{ entity, address, contact, locations[], function, source, checked_at }]` (every company in the chain, rendered by WEB-025 and Annex 3), hosts, status (`planned`, `active`, `retired`), `zdr: [{ endpoint, confirmed_at, evidence }]` (zero retention, one record per endpoint), `verified_at` and `certificates` (name, holder, scope, valid until, the date we checked it; the trust page shows them as the provider's, never as ours). The site, Annex 3 and `platform.region.assert` read the same file. The provider of the mailboxes `hello@`, `support@`, `security@` and `privacy@{{domain}}` (O36 b) gets its entry, with a signed agreement, before the first message reaches them; so does any scheduler, help desk, video-meeting or screen-sharing tool before its first use ([`31-docs.md`](./31-docs.md) 4.16).
 
 | Key | Entity · seat | Where | Purpose · data | Agreement · state |
 | --- | --- | --- | --- | --- |
-| `hetzner-cloud` | Hetzner Online GmbH, Gunzenhausen, DE | Nuremberg, Falkenstein; Helsinki for the second backup copy | Servers, database, object storage, load balancer, DNS · all classes | DPA v1.1 (10 Feb 2025) concluded online; chain Hetzner Finland Oy, Hetzner US LLC (US sites only); ISO/IEC 27001:2022, BSI C5:2020 Type 2 · P0 |
-| `mistral` | Mistral AI SAS, Paris, FR | `api.eu.mistral.ai`: EU and EFTA data centres; chain per Mistral's list (third-party reading: Microsoft Azure SE/NO, Google Cloud NL/BE, CoreWeave EEA, Mistral Compute FR) | All model roles · masked text, Brain, catalog, profile summaries, need keys | Data Processing Addendum; zero retention on request; training option off; SOC 2 Type II, ISO 27001, 27701 · P1 |
-| `hetzner-inference` | Hetzner Online GmbH | "European data centres", site to verify | Embeddings; second chat route · masked queries, catalog text, fallback prompts | Coverage by the DPA, site and no-retention to verify · P1 |
-| `scaleway-tem` | Scaleway SAS, Paris, FR | `fr-par` only, logs and backups included; no non-EU sub-processor | Transactional mail · address, subject, body | DPA in the contract; body deleted at acceptance, first hard bounce or after 36 hours; metadata kept while the domain exists · P1 |
+| `hetzner-cloud` | Hetzner Online GmbH, Gunzenhausen, DE | Nuremberg, Falkenstein; Helsinki for the second backup copy, the bucket mirrors and, without personal data, `ci-1` and the operations buckets ([`40-infrastructure.md`](./40-infrastructure.md) 4.1, 4.8) | Servers, database, object storage, load balancer, DNS · all classes | DPA v1.1 (10 Feb 2025) concluded online; chain Hetzner Finland Oy, Hetzner US LLC (US sites only); ISO/IEC 27001:2022, BSI C5:2020 Type 2 · P0 |
+| `mistral` | Mistral AI SAS, Paris, FR | `api.eu.mistral.ai`: EU and EFTA data centres; chain per Mistral's list (third-party reading: Microsoft Azure SE/NO, Google Cloud NL/BE, CoreWeave EEA, Mistral Compute FR) | All model roles · masked text, Brain, catalog, profile summaries, need keys | Data Processing Addendum; zero retention on request, granted per endpoint; training option off; SOC 2 Type II, ISO 27001, 27701 · P1 |
+| `hetzner-inference` | Hetzner Online GmbH | "European data centres", site to verify | Second chat route; document embeddings once BGE-M3 is listed ([`11-advisor.md`](./11-advisor.md) 4.2) · catalog text, fallback prompts with masked shopper text | Coverage by the DPA, site and no-retention to verify · P1 |
+| `scaleway-tem` | Scaleway SAS, Paris, FR | `fr-par` only, logs and backups included; no non-EU sub-processor | Transactional mail · address, subject, body | DPA in the contract; body deleted at acceptance, first hard bounce or after 36 hours; metadata kept while the domain exists; deletion path: no deletion API, so `mail.forgetShop` answers `manual` and an operator has the records of a purged shop and of each monthly retention batch deleted by ticket, closed with Scaleway's written confirmation ([`15-trust.md`](./15-trust.md) 4.12, 4.14) · P1 |
 | `lettermint` | Lettermint B.V., Zwolle, NL | EU only; chain UpCloud, OVHcloud, Postmastery | Marketing mail; transactional fallback · address, subject, body | DPA online · P2 (O28) |
 | `ahasend` | AhaSend B.V., Amsterdam, NL | Germany, Finland (Hetzner); chain also BG, NO; optional US site unused | Second marketing route · address, subject, body | DPA online; EU-only not confirmed in writing · off until O28 |
 
-Entries with another role, listed for honesty: Shopify International Ltd (merchant's processor); Shopify's CDN (our controller role; staff IP address and browser); Klaviyo [P3] (SEC-016); GitHub (code only); the uptime probe, status page and paging relay at a second EU provider (default Scaleway, `fr-par`, role `no_personal_data`); Let's Encrypt (certificates; host names only); AI coding agents (synthetic data); recipients' mailbox providers. The support mailbox and a demo scheduler get entries before first use.
+Entries with another role, listed for honesty: Shopify International Ltd (merchant's processor); Shopify's CDN (our controller role; staff IP address and browser); Klaviyo [P3] (SEC-016); GitHub (code only); the uptime probe, status page, paging relay and secondary DNS at a second EU provider (default Scaleway, `fr-par`, role `no_personal_data`); Let's Encrypt (certificates; host names only); AI coding agents (synthetic data); recipients' mailbox providers. The support mailbox and a demo scheduler get entries before first use.
 
 ### 4.6 Data-processing agreement
 
@@ -255,7 +255,7 @@ Analytics: Umami on the website without cookies; in the product only server-side
 
 ### 4.10 Data-subject rights
 
-Mechanics, identity checks and the `/d` page belong to [`15-trust.md`](./15-trust.md). Art. 12(3) allows one month; the product closes within 30 days (TRU-040).
+Mechanics, identity checks and the `/d` page belong to [`15-trust.md`](./15-trust.md). Art. 12(3) allows one month; the product sets the earlier of 30 days and one calendar month (TRU-040).
 
 | Right | Path | Deadline |
 | --- | --- | --- |
@@ -278,6 +278,7 @@ Signals: alerts ([`40`](./40-infrastructure.md)), isolation or redaction failure
 3. On confirmation, `pnpm ops:incident-notify <id>` sends the notice of section 7 and writes `incident_notices`. The merchant decides on Art. 33 and 34; the notice attaches drafts for the authority and the persons, pre-filled with the scope.
 4. Updates follow at least every 72 hours; a final report with causes and lessons follows within 30 days.
 5. Where the platform is controller, it notifies its own supervisory authority within 72 hours of awareness, unless a risk is unlikely (Art. 33(1)); the authority follows the seat (O5).
+6. Where the platform is controller and the breach is likely to result in a high risk, it informs the affected staff users, operators or website requesters without undue delay, in clear language and with the content of Art. 34(2), using the template `incident_person_notice` ([`17-messaging.md`](./17-messaging.md) 4.8), unless Art. 34(3) applies. The decision and its reason are recorded on the incident row (`persons_notified_at`, `persons_notice_reason`).
 
 ### 4.12 Impact assessment
 
@@ -300,9 +301,9 @@ The system is placed on the market after 2 August 2026, so Art. 50 applies from 
 | Public-interest text, Art. 50(4) | — | Not applicable; no visible label on approved mails (O32) |
 | High-risk, Annex III | 2 Dec 2027 | No listed use; re-checked for each new use |
 
-The mail marker. `mail.deliver` sets it from `outbound_messages.ai_generated`; no member can remove it.
+The mail marker. `mail.deliver` sets it from `outbound_messages.ai_generated` and from the template's `model_text` ([`17-messaging.md`](./17-messaging.md) 4.8); no member can remove it.
 
-- Header `X-AI-Generated: assisted; reviewed=human` on every mail whose draft came from a model and a member approved, edited or not (P2). Autopilot mails (P4): `X-AI-Generated: generated; reviewed=sample`. No model, no header.
+- Header `X-AI-Generated: assisted; reviewed=human` on every mail whose draft came from a model and a member approved, edited or not (P2). Autopilot mails (P4): `X-AI-Generated: generated; reviewed=sample`. A transactional mail whose body contains model output (its template declares `model_text: true`) carries `X-AI-Generated: generated; reviewed=none` in the DKIM `h=` list, the meta element with that value, and `data-ai-generated="true"` on each element that wraps model text; P1 case: `conversation_summary`. A mail without model text carries no marker.
 - The header is in the DKIM `h=` list; the signature's `t=` tag dates it. This is signed, time-stamped metadata; for free text one layer suffices under the code of practice on marking.
 - HTML part: `<meta name="ai-generated" content="assisted; reviewed=human">` in `<head>`, mirroring the header, and `data-ai-generated="true"` on the element wrapping the drafted text. The text part carries no marker.
 - To verify at build time: whether a registered header or standard e-mail field has emerged (interoperable detection is due by 2 February 2027); if so, send it as well.
@@ -333,7 +334,16 @@ The BFSG (since 28 June 2025) binds the shop operator; micro-enterprises are exe
 
 ### 4.17 Data Act
 
-Chapter VI applies since 12 September 2025. The terms of service state: notice of at most 2 months; transition of at most 30 days; export of all exportable data in documented machine-readable formats (PRD-042 to PRD-045); retrieval for at least 30 days; no switching charges (banned from 12 January 2027; the product never charges them). Default: the retrieval period runs while the app stays installed, read-only and free, because Shopify's 30-day deletion rule caps the time after uninstall. It is stored as `shops.status = 'switching'` from the notice (`shops.switching_notice_at`, chapter 10) for at least 30 days; how billing makes it free: [`22-billing.md`](./22-billing.md) §10. Uninstalling earlier starts the 28-day purge; the app warns of it (L14).
+Chapter VI applies since 12 September 2025. The terms of service state: notice of at most 2 months; transition of at most 30 days; export of all exportable data in documented machine-readable formats (PRD-042 to PRD-045); retrieval for at least 30 days; no switching charges (banned from 12 January 2027; the product never charges them). Default: the retrieval period runs while the app stays installed, read-only and free, because Shopify's 30-day deletion rule caps the time after uninstall. Uninstalling earlier starts the 28-day purge; the app warns of it (L14).
+
+The switch, on `/app/trust/data` ([`19-admin-app.md`](./19-admin-app.md) 7.4):
+
+1. **Notice.** The owner chooses „Anbieterwechsel ankündigen“ / "Announce a switch" (intent `announce_switch`; owner only, with re-authentication: a `sensitive` permission, AUT-018) and picks the transition end, a day at most 30 days ahead. One transaction sets `shops.switching_notice_at`, `shops.switching_transition_ends_at` (the end of that day in the shop's time zone) and `status = 'switching'`, writes the audit event `trust.switch.announced`, emits `trust.switch.changed` (`change: announced`) and mails the owners and admins the template `switching_notice` ([`17-messaging.md`](./17-messaging.md) 4.8).
+2. **Transition**, until `switching_transition_ends_at`: every function runs on the current plan; a `switching` shop counts as `active` for every check.
+3. **Retrieval**, from the transition end: billing cancels the subscription without charge ([`22-billing.md`](./22-billing.md) 4.9). The shop is read-only: no sends, plays, campaigns or imports, and jobs not marked † in [`04-api.md`](./04-api.md) section 12 end `skipped`; the widget offers only the hand-over form (`handover_only`, [`12-widget.md`](./12-widget.md) WGT-032). Sign-in, the merchant app, links and data requests keep working, and the shop and person exports are free and unlimited. The retrieval period lasts at least 30 days from the transition end, while the app stays installed.
+4. **Withdrawal.** Before the transition end the owner may choose „Wechsel zurücknehmen“ / "Withdraw the switch" (intent `withdraw_switch`; owner only, with re-authentication): the shop returns to `active`, both columns are cleared, the audit event `trust.switch.withdrawn` is written and `trust.switch.changed` (`change: withdrawn`) is emitted.
+5. **Reminder.** The daily job `trust.switching.remind` mails the owners `switching_notice` as a reminder 7 days before the 30th day of the retrieval period.
+6. **End.** The state ends only by withdrawal or by uninstall; the uninstall starts the offboarding and purge of [`15-trust.md`](./15-trust.md) 4.14.
 
 ### 4.18 Security programme
 
@@ -361,7 +371,7 @@ Disclosure: acknowledgement within 3 working days, coordinated publication after
 
 First pilot: agreement accepted (TRU-062); entries `active` with `verified_at`; SEC-014 recorded; region assertion green 7 days; isolation, redaction and injection sets green; read records, scope command and notice tested on a synthetic incident; erasure-plan test, Shopify compliance webhooks and restore drill with replay passed; privacy block, AI notice, literacy material, controller record, own assessment and `security.txt` live; Shopify level 1 met; L1 to L9 and L18 to L20 answered or defaults recorded.
 
-Outreach pilot: Lettermint `active`; marker checked at a real mailbox; double opt-in, suppression and one-click unsubscribe tested end to end; `dpia` enforced before profiles; own assessment updated; Shopify level 2 met; L10 to L12 and L17 settled.
+Outreach pilot: Lettermint `active`; marker checked at a real mailbox; double opt-in, suppression and one-click unsubscribe tested end to end; `dpia` enforced before profiles; own assessment updated; Shopify level 2 met; L10 to L12, L17 and L21 settled.
 
 Public listing: SEC-048 met; Shopify review passed; register, measures, statement, security policy and accessibility statement on the website; switching tested on a large shop; notice templates reviewed; every question of section 10 answered.
 
@@ -380,7 +390,7 @@ PoC reference:
 | `security_incidents` (platform) | `id`, `opened_at`, `source` (`alert`, `isolation_test`, `redaction_test`, `region_violation`, `security_report`, `provider_notice`, `merchant_report`, `shopper_report`: the signals of 4.11), `kind` (`confidentiality`, `integrity`, `availability`), `severity` (`sev1` to `sev4` of [`42-quality.md`](./42-quality.md) 4.18), `status` (`open`, `contained`, `notified`, `closed`), `summary` (pii:none), `scope` jsonb (pii:identifier), `notifiable`, `decision_reason`, `authority_notified_at`, `closed_at`, `lessons` | 5 years |
 | `incident_notices` (tenant) | `shop_id`, `id`, `incident_id`, `version`, `sent_at`, `channels`, `acknowledged_at`, `acknowledged_by` | 5 years or purge |
 
-`data.personal.read` is an `audit_log` event with `target_type` (`customer`, `conversation`, `customer_list`, `export`), `target_id` and `surface` (`app`, `widget`, `api`, `ops`); a read of a website request on the ops screen `/requests` has no shop and goes to `platform_audit_log` with `target_type = 'site_request'` and `surface = 'ops'` ([`04-api.md`](./04-api.md) section 19). An `operator_admin` records a `legal_clearances` row on the ops screen `/clearances` (`record`, audited as `platform.clearance.recorded`); the quarterly access review of SEC-023 writes `platform.access_review`. Files: the register, `packages/db/inventory.ts`, and `docs/compliance/` (controller record, own assessment, incident runbook).
+`data.personal.read` is an `audit_log` event with `target_type` (`customer`, `conversation`, `customer_list`, `export`), `target_id` and `surface` (`app`, `widget`, `api`, `ops`); a read of a website request on the ops screen `/requests` has no shop and goes to `platform_audit_log` with `target_type = 'site_request'` and `surface = 'ops'` ([`04-api.md`](./04-api.md) section 19). An `operator_admin` records a `legal_clearances` row on the ops screen `/clearances` (`record`, audited as `platform.clearance.recorded`); the quarterly access review of SEC-023 writes `platform.access_review`. Files: the register, `packages/db/inventory.ts`, and `docs/compliance/` (controller record, own assessment, incident runbook). The switch of 4.17 lives in `shops.status`, `shops.switching_notice_at` and `shops.switching_transition_ends_at` ([`03-data-model.md`](./03-data-model.md)).
 
 ## 6. Interfaces
 
@@ -388,6 +398,7 @@ PoC reference:
 - Commands `pnpm ops:incident-scope`, `pnpm ops:incident-notify <id>`, and `pnpm compliance:check` in CI.
 - Notification type `security.incident` (critical, owners and admins, never muted); transactional template `security_incident_notice`.
 - `GET /.well-known/security.txt` on `www` and `api`; `security@{{domain}}`, `privacy@{{domain}}`; header `X-AI-Generated`.
+- The switch of 4.17: intents `announce_switch` and `withdraw_switch` on `/app/trust/data`; job `trust.switching.remind` (daily); event `trust.switch.changed`; audit events `trust.switch.announced` and `trust.switch.withdrawn`; template `switching_notice`.
 
 ## 7. User interface
 
@@ -405,7 +416,7 @@ The ops console gains `/incidents`: list, scope, notify with confirmation ([`19`
 
 - Mistral's chain runs partly on EU subsidiaries of US groups: named, L6; the Hetzner route stays ready.
 - Volunteered health data in free text: `content` only (L5).
-- A provider that refuses zero retention keeps its route closed until the owner decides.
+- An endpoint without a zero-retention record keeps its routes closed until the owner decides; until the moderation endpoint has one, `moderate` runs on its classifier fallback ([`11-advisor.md`](./11-advisor.md) 4.2).
 - The widget's open shadow root ([`12`](./12-widget.md)) lets the shop's own scripts read the conversation; Annex 1 places this in the merchant's sphere.
 - Compliance checks fail closed; the region job and scope command only read. Without tooling, the runbook is followed by hand.
 
@@ -416,9 +427,10 @@ The ops console gains `/incidents`: list, scope, notify with confirmation ([`19`
 3. No call site's fixture input holds an e-mail, phone or order number (SEC-027).
 4. Opening one customer twice within an hour writes one `data.personal.read` (SEC-021).
 5. On a synthetic incident, scoping by `kid` lists exactly the shops that used the key; notifying reaches their owners and admins (SEC-033, SEC-034).
-6. An edited, model-drafted mail arrives with the header inside DKIM `h=` and the meta element; a typed mail has neither (SEC-040).
+6. An edited, model-drafted mail arrives with the header inside DKIM `h=` and the meta element; a typed mail has neither; a `conversation_summary` arrives with `generated; reviewed=none` and each advisor reply wrapped in `data-ai-generated="true"`, a `doi_confirm` without a marker (SEC-040).
 7. A staging bucket outside the register raises `platform.region_violation` (SEC-012).
 8. `proof.pooling` refuses without a cleared row (SEC-051).
+9. Switch (4.17): an owner announces a switch with a transition end 10 days ahead; every function runs until then; at the transition end the subscription is cancelled without a charge, sends, plays, campaigns and imports stop, the widget offers only the hand-over form and the shop export still works; a withdrawal before the end returns the shop to `active`; an uninstall during retrieval starts the offboarding, and on day 28 the purge leaves no row of the shop.
 
 ## 10. Open points
 
@@ -444,10 +456,11 @@ Questions for the lawyer (O6), with the default used until answered (SEC-050):
 - **L18** Our AI Act role (brief Q9); generated product images as deep fakes (Q8)? Default: provider of the system, no model duties; images always labelled.
 - **L19** Is the widget the merchant's service under the BFSG, and what do we warrant (brief Q11)? Default: yes; WCAG 2.2 AA. The lawyer also reviews the wording of the published conformance statements ([`31-docs.md`](./31-docs.md) 4.14).
 - **L20** Liability for advisor statements (brief Q13)? Default: the merchant answers for its Brain, we for the system.
+- **L21** One consent with the purpose `personalisation` covers mail content, the advisor's memory in later visits and the evaluation of clicked and bought recommendations, each named in its text ([`15-trust.md`](./15-trust.md) 4.4). Does one checkbox suffice, or do memory and person-level measurement need consents of their own? Default: one checkbox that names every use.
 
 OPEN (owner): the seat of `{{company}}`, which fixes our authority (O5); the support-mailbox provider; the penetration tester (O18). Default: the first EU option that signs an agreement.
 
-To verify at build time: Hetzner's certificates and Inference API terms; Mistral's zero retention, training default and chain; AhaSend's EU-only promise; a standard AI mail header; the EN 301 549 version; Shopify's level wording.
+To verify at build time: Hetzner's certificates and Inference API terms; Mistral's zero retention per endpoint (chat completions, embeddings, moderation and, for P3, OCR), training default and chain; AhaSend's EU-only promise; a standard AI mail header; the EN 301 549 version; Shopify's level wording.
 
 Conflicts: Hetzner's 14-day notice against our 30 days (SEC-015); the 28-day purge (O32) against the Data Act's 30-day retrieval minimum (4.17, L14).
 

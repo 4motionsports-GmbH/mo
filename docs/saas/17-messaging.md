@@ -105,6 +105,7 @@ Vendor and mailbox-provider facts come from [`research/eu-email-delivery.md`](./
 - **MSG-052** [P2] A pause must be lifted only by a person with `mail.sending.manage` or an operator, resume at half the last cap, and be audited.
 - **MSG-053** [P2] Mail addressed to a sending domain must be forwarded to the identity's reply address and not stored.
 - **MSG-054** [P4] An inbound reply must be matched to its outbound message by `In-Reply-To` or `References` only, never by sender address alone.
+- **MSG-055** [P1] Every shopper mail template must have a text part equivalent to its HTML, `lang` on the root, a heading structure, alt text on every image, a contrast of at least 4.5:1 and buttons of at least 44 × 44 px, and its template tests must run axe on the rendered HTML.
 
 ## 4. Behaviour in detail
 
@@ -116,7 +117,7 @@ Vendor and mailbox-provider facts come from [`research/eu-email-delivery.md`](./
 | `marketing` | `post.<merchant domain>` | `lettermint` — route type `broadcast`, one project per shop | `ahasend` — domain type `marketing` | By flag per shop, set by an operator; never automatic, because reputation is earned per provider |
 
 - Default: these vendors, because the research brief found an EU-only data flow in writing for Scaleway and Lettermint only.
-- Both providers of a stream stay verified for a domain: DKIM selector `s1` carries the primary's key, `s2` the second's.
+- Both providers of a stream stay verified for a domain. Each provider gets two DKIM selectors: `s1`, `s2` for the primary, `s3`, `s4` for the second; rotation uses each provider's own second selector.
 - `ahasend` is switched on only after it confirmed in writing that mail data stays in the EU.
 
 ### 4.2 The port
@@ -142,6 +143,7 @@ export interface MailProvider {
   getDomain(ref: DomainRef): Promise<ProviderDomain>;   // records and their state
   deleteDomain(ref: DomainRef): Promise<void>;
   forgetRecipient(tenant: TenantRef | null, address: string): Promise<'done' | 'manual'>;
+  forgetMessages(tenant: TenantRef | null, providerMessageIds: string[]): Promise<'done' | 'manual'>;  // records of sent mails
   verifyWebhook(rawBody: Uint8Array, headers: Headers): boolean;
   parseWebhook(rawBody: Uint8Array): ProviderEvent[];
 }
@@ -179,11 +181,11 @@ The registrable domain is derived from `shops.primary_domain` with the Public Su
 
 **Mode `delegation`** (preferred): the merchant adds two `NS` records for `post` naming the platform's name servers. The platform hosts the zone `post.<merchant domain>` and writes every record itself.
 
-**Mode `records`** (DNS hosts without subdomain delegation): six records. `<dk>` is `sending_domains.dns_key`, 12 random base32 characters.
+**Mode `records`** (DNS hosts without subdomain delegation): eight records. `<dk>` is `sending_domains.dns_key`, 12 random base32 characters.
 
 | Name at the merchant | Type | Target | Purpose |
 | --- | --- | --- | --- |
-| `s1._domainkey.post`, `s2._domainkey.post` | CNAME | `s1.<dk>.dkim.dns.{{link_domain}}`, `s2.…` | DKIM with `d=post.<merchant domain>` |
+| `s1._domainkey.post` to `s4._domainkey.post` | CNAME | `s1.<dk>.dkim.dns.{{link_domain}}` to `s4.…` | DKIM with `d=post.<merchant domain>`: `s1`, `s2` the primary's, `s3`, `s4` the second's |
 | `bounce.post` | CNAME | `<dk>.bounce.dns.{{link_domain}}` | Return path; SPF aligned in relaxed mode |
 | `_dmarc.post` | CNAME | `<dk>.dmarc.dns.{{link_domain}}` | DMARC record managed by the platform |
 | `link.post` | CNAME | `<dk>.link.dns.{{link_domain}}`, which points at `ingress.{{link_domain}}` ([`40-infrastructure.md`](./40-infrastructure.md)) | Link host on the merchant's name |
@@ -193,6 +195,17 @@ The registrable domain is derived from `shops.primary_domain` with the Public Su
 - `link.post.<merchant domain>` becomes a `link_hosts` row, `active` once its certificate exists ([`40-infrastructure.md`](./40-infrastructure.md)). Marketing mail uses it from then on.
 - Default: transactional mail always uses `<shop-slug>.{{link_domain}}`, because its links must survive a merchant deleting DNS records.
 - A link host that ever carried a mail keeps answering while the shop exists.
+
+**Platform domain `notify.{{domain}}`** (records in OpenTofu, zone `{{domain}}` of project `prod`, [`40-infrastructure.md`](./40-infrastructure.md) 4.2):
+
+| Name | Type | Content | Purpose |
+| --- | --- | --- | --- |
+| The DKIM names Scaleway and Lettermint each return | As returned | Each provider's DKIM key | DKIM with `d=notify.{{domain}}` for both providers |
+| `notify`; the return-path name Lettermint returns | TXT; CNAME | Scaleway's SPF include; Lettermint's return path | SPF aligned in relaxed mode for both providers |
+| `_dmarc.notify` | TXT | `v=DMARC1; p=none; rua=<the address of to-verify item 7>`; `p=quarantine` after 30 days without a failure | DMARC |
+| `notify` | MX | The inbound route of section 4.13, or a null MX | Makes the From domain resolvable |
+
+Both providers are verified for `notify.{{domain}}` before P1. Warm-up: from 6 weeks before the first pilot, daily sends through both providers to the team's own mailboxes at Gmail, Outlook.com, GMX, WEB.DE and T-Online.
 
 ### 4.4 The sending-domain wizard
 
@@ -222,7 +235,7 @@ Target: 20 to 30 minutes at the DNS host, plus waiting. Screen `/app/settings/se
 
 | Outcome | Action |
 | --- | --- |
-| `accepted` | `accepted`, provider, provider message id, `accepted_at`; HTML and text stored, except for secret templates |
+| `accepted` | `accepted`, provider, provider message id, `accepted_at`; HTML and text stored with link tokens removed (section 8), except for secret templates |
 | `rejected` | `failed` with the reason; `recipient_invalid` also suppresses the address |
 | `rate_limited` | Back to `queued` with `not_before`; the bucket stays empty until then |
 | `unknown` | Stays `sending`; `mail.message.reconcile` takes over |
@@ -243,7 +256,7 @@ The content hash covers the document with send-time values (code, link tokens) b
 | `Feedback-ID` | `<play or campaign key>:mkt:<shop key>:<sender id>` | `<template key>:txn:<shop key>:<sender id>` | same |
 | `X-Auto-Response-Suppress` | `OOF, AutoReply` | `All` | `All` |
 
-`To` holds one address; `Cc` and `Bcc` are never used. Only `Message-ID` identifies the message. The AI marker header `X-AI-Generated` (`assisted; reviewed=human`, from P4 also `generated; reviewed=sample`) is set from `outbound_messages.ai_generated`, listed in the DKIM `h=` tag and mirrored in the HTML part, as [`41-privacy-security.md`](./41-privacy-security.md) 4.13 defines. No `mailto:` unsubscribe exists before P4.
+`To` holds one address; `Cc` and `Bcc` are never used. Only `Message-ID` identifies the message. The AI marker header `X-AI-Generated` (`assisted; reviewed=human`, from P4 also `generated; reviewed=sample`) is set from `outbound_messages.ai_generated`, and `generated; reviewed=none` from a transactional template's `model_text` (4.8), listed in the DKIM `h=` tag and mirrored in the HTML part, as [`41-privacy-security.md`](./41-privacy-security.md) 4.13 defines. No `mailto:` unsubscribe exists before P4.
 
 ### 4.6 Sender identities
 
@@ -263,7 +276,7 @@ At most 5 per shop, one default; local part `[a-z0-9._-]{1,40}`. Address, displa
 | `color_background`, `color_card` | `#f4f4f5`, `#ffffff` | `#rrggbb` only |
 | `font`, `button_shape` | `sans`, `rounded` | `sans` (Arial), `humanist` (Verdana), `serif` (Georgia); `square`, `rounded`, `pill` |
 
-The app holds no theme scope, so the widget loader reads the theme. When the bootstrap response carries `brand_probe: true`, the loader posts the computed styles of body, first heading, first primary button, first link and the header logo to `POST /v1/widget/brand-probe`, without personal data. The server asks when no probe exists, every 30 days, and on "Read again". The logo is fetched only from the shop's own hosts or Shopify's CDN, at most 2 MB.
+The app holds no theme scope, so the widget loader reads the theme. When the bootstrap response carries `brand_probe: true`, the loader posts the computed styles of body, first heading, first primary button, first link and the header logo to `POST /v1/widget/brand-probe`, without personal data. The server asks when no probe exists, every 30 days, and on "Read again". The logo is fetched by the worker job `brand.logo.fetch`, never by `edge`, which only enqueues it with the probe's `logo_url`. Allowed URLs: `https://cdn.shopify.com/…` and `https://<the shop's primary or myshopify domain>/cdn/shop/…`; no redirects; every resolved address must be public (no private, loopback or link-local range); at most 2 MB and 5 seconds. Only PNG, JPEG or WebP by content sniffing, never SVG; the image is decoded and re-encoded to PNG at most 400 px wide, without metadata, before storage. The stored copy is served only from our hosts, each with a fixed `Content-Type: image/png` and `X-Content-Type-Options: nosniff`: `/m/<content hash>` in mails (4.9) and `https://api.{{domain}}/widget/assets/<shop_id>/<sha256>.png` in the widget ([`12-widget.md`](./12-widget.md) 5.3). An upload [P3] passes the same decoding and re-encoding.
 
 **Blocks.**
 
@@ -299,7 +312,7 @@ The app holds no theme scope, so the widget loader reads the theme. When the boo
 
 ### 4.8 Transactional mails
 
-Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use the member's locale (`de`, `en`). "Secret": the body holds a live token and is never stored. "Tolerant": a duplicate is harmless.
+Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use the member's locale (`de`, `en`). "Secret": the body holds a live token and is never stored. "Tolerant": a duplicate is harmless. Each template declares `model_text` (default `false`); a template whose body renders a model-written field declares `true` and its mail carries the AI marker of [`41-privacy-security.md`](./41-privacy-security.md) 4.13 (P1: `conversation_summary`); `test_mail` follows the template tested.
 
 | Key | Trigger (owner chapter) | Recipient | Class | Footer | Cap per address | Phase |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -308,7 +321,7 @@ Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use th
 | `handover_team` | `advisor.handover.requested` (11, 19) | Hand-over address (`advisor.handover.address`), subscribed members | standard | staff | — | P1 |
 | `digest_weekly`, `digest_desk` | `outreach.digest.send` (19) | Subscribed members | digest | staff | 1 per run | P1, P2 |
 | `staff_notice` | `platform.notification.send` (19) | Members by type | standard; critical for legal and billing | staff | chapter 19 | P1 |
-| `data_request_notice` | `trust.dsr.process` (15) | The requester | critical | service | — | P1 |
+| `data_request_notice` | `trust.dsr.process` (15) | The requester | critical, secret | service | — | P1 |
 | `export_ready` | `trust.export.build`, `shop.offboard` (15, 21) | Owners | critical, secret | staff | 3 a day | P1 |
 | `signin_link`, `invitation` | Chapter 21 | The account address | critical, secret, tolerant | staff | chapter 21 | P2 |
 | `reply_address_confirm` | An identity is saved | The reply address | standard, secret | external | 3 a day | P2 |
@@ -319,15 +332,17 @@ Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use th
 | `support_forward` | `platform.support.forward` (31) | `SUPPORT_MAILBOX` | standard | staff | — | P1 |
 | `incident_notice` | A `critical` status post (31 4.15) | Owners and admins of every affected shop | critical | staff | 1 per post | P1 |
 | `security_incident_notice` | An `incident_notices` row for the shop ([`41`](./41-privacy-security.md) 4.11; notification `security.incident` of 19) | Owners and admins of the shop | critical | staff | 1 per notice version | P1 |
+| `incident_person_notice` | `notify` on the ops console's `/incidents`, where the platform is controller ([`41`](./41-privacy-security.md) 4.11 step 6) | Affected staff users, operators or website requesters | critical | staff; external for website requesters | 1 per person and incident | P1 |
+| `switching_notice` | `announce_switch` and `trust.switching.remind` ([`41`](./41-privacy-security.md) 4.17) | Owners and admins; the reminder owners only | critical | staff | 1 per notice and 1 reminder | P1 |
 | `site_request_ack` | `site.request.notify` ([`30`](./30-site.md)) | The address typed in the website form | standard | service | 1 per address per 24 hours | P1 |
 | `site_request_team` | `site.request.notify` (30) | `hello@{{domain}}` | standard | staff | — | P1 |
 
 - `doi_confirm` has a plain layout: shop name as text, the consent text of chapter 15, one button, the footer. When the provider accepts it, the send step reports the acceptance to Trust in the same transaction, so the `doi_requests` row turns `sent` and the consent `pending` (TRU-010); a refusal or failure reports `failed`. Its `outbound_messages` row belongs to the retention class `consent_evidence` of chapter 15, not to the class of other mails.
 - `conversation_summary` holds the transcript and the products recommended in it; no offer, no further product.
 - Default: no mail confirms an unsubscribe, because a further mail to someone who just left is unwelcome.
-- Mails without a shop (`signin_link`; `staff_notice` to an operator) are recorded in `platform_messages`; an `invitation` has a shop and stays in `outbound_messages`.
+- Mails without a shop (`signin_link`; `staff_notice` to an operator; `incident_person_notice` to a staff user or operator) are recorded in `platform_messages`; an `invitation` has a shop and stays in `outbound_messages`.
 - `support_forward` carries the redacted text of the request (DOC-042) and the subject `[S-<number>] <category> · <shop domain>`; `incident_notice` uses the subject „Störung bei {component} – aktueller Stand“ / "Disruption affecting {component} – current state" ([`31`](./31-docs.md) 7).
-- `site_request_ack` and `site_request_team` are sent under the internal shop (`shops.is_internal`); the team mail carries only the request's reference, its kind and a link to `/requests` in the ops console, never the sender's details.
+- `site_request_ack` and `site_request_team`, and an `incident_person_notice` to a website requester, are sent under the internal shop (`shops.is_internal`); the team mail carries only the request's reference, its kind and a link to `/requests` in the ops console, never the sender's details.
 
 ### 4.9 Links and images
 
@@ -440,14 +455,14 @@ Also needed: `shops.slug` (chapter 10); the settings `legal.imprint` and `legal.
 
 ## 6. Interfaces
 
-**Package interface.** `mail.deliver(shopId, messageId)` → `accepted | held | refused | uncertain`; `mail.sendTransactional({ shopId, templateKey, to, locale, data })` inserts the row and enqueues (`shopId: null` writes `platform_messages`); `mail.render`; `mail.preview`; `mail.domains.*` for the wizard.
+**Package interface.** `mail.deliver(shopId, messageId)` → `accepted | held | refused | uncertain`; `mail.forgetShop(shopId, providerMessageIds)` → `done` or `manual` per provider: calls `forgetMessages` on every provider that carried the listed mails (purge and monthly retention batch of [`15-trust.md`](./15-trust.md) 4.12, 4.14); `mail.sendTransactional({ shopId, templateKey, to, locale, data })` inserts the row and enqueues (`shopId: null` writes `platform_messages`); `mail.render`; `mail.preview`; `mail.domains.*` for the wizard.
 
 | Kind | Names |
 | --- | --- |
 | Routes (registry) | `POST api.{{domain}}/webhooks/mail/<provider>`; on link hosts `GET /r/<token>`, `GET /m/<key>` |
 | Routes (new) | `POST api.{{domain}}/v1/widget/brand-probe` (bootstrap token); `GET app.{{domain}}/setup/dns/<token>`; `GET` and `POST app.{{domain}}/setup/reply/<token>` (random tokens, stored hashed); `GET /internal/tls/allow?domain=` on `edge` (Caddy's on-demand ask; `host` is accepted as an alias), private network only, `200` for a known `link_hosts` row |
 | Jobs (registry) | `mail.event.process`, `mail.domain.verify` |
-| Jobs (new) | `mail.message.send`, `mail.message.reconcile`, `mail.reputation.evaluate`, `mail.image.sweep`, `mail.inbound.forward` |
+| Jobs (new) | `mail.message.send`, `mail.message.reconcile`, `mail.reputation.evaluate`, `mail.image.sweep`, `mail.inbound.forward`, `brand.logo.fetch` (4.7) |
 | Events (registry) | `mail.message.bounced`, `mail.message.complained` |
 | Events (new) | `mail.domain.verified`, `mail.sending.paused`, `mail.sending.resumed` |
 | Settings | `mail.reply_to` (default: the shop contact address), `mail.send_window`, `mail.link_allowed_hosts` (`[]`), `mail.design` (`classic`) |
@@ -479,24 +494,26 @@ Screens are placed by [`19-admin-app.md`](./19-admin-app.md); the wizard is also
 
 | Variant | Lines | German reason line | English reason line |
 | --- | --- | --- | --- |
-| `marketing` | Imprint · reason · „Abmelden“ / "Unsubscribe" · „Meine Daten einsehen oder löschen“ / "View or delete my data" · „Datenschutz“ / "Privacy" | Sie erhalten diese Nachricht, weil Sie am {date} persönlichen Empfehlungen von {shop} zugestimmt haben. | You receive this message because on {date} you agreed to personal recommendations from {shop}. |
-| `service`, confirmation | Imprint · reason · privacy | Diese Adresse wurde bei {shop} eingetragen. Waren Sie das nicht, ignorieren Sie diese Mail; Sie erhalten dann nichts weiter. | This address was entered at {shop}. If that was not you, ignore this mail; you will receive nothing further. |
+| `marketing` | Imprint · reason · „Abmelden“ / "Unsubscribe" · objection line · „Meine Daten einsehen oder löschen“ / "View or delete my data" · „Datenschutz“ / "Privacy" | Sie erhalten diese Nachricht, weil Sie am {date} persönlichen Empfehlungen von {shop} zugestimmt haben. | You receive this message because on {date} you agreed to personal recommendations from {shop}. |
+| `service`, confirmation | Imprint · reason · objection line (`doi_confirm` only) · privacy | Diese Adresse wurde bei {shop} eingetragen. Waren Sie das nicht, ignorieren Sie diese Mail; Sie erhalten dann nichts weiter. | This address was entered at {shop}. If that was not you, ignore this mail; you will receive nothing further. |
 | `service`, summary | Imprint · reason · data request · privacy | Sie haben diese Zusammenfassung in der Beratung von {shop} angefordert. Es folgen keine weiteren Mails. | You asked for this summary in the advice chat of {shop}. No further mails follow. |
 | `staff`, `external` | `{{company}}` imprint · reason · for staff the link to notification settings | Sie erhalten diese Mail als Mitglied des Teams von {shop}. | You receive this mail as a member of the team of {shop}. |
+
+The objection line (Art. 21(4) GDPR), in the `marketing` footer and in `doi_confirm` only: „Sie können der Verwendung Ihrer Daten für Werbung und für die Auswahl persönlicher Empfehlungen jederzeit widersprechen: Widersprechen“ / "You can object at any time to the use of your data for advertising and for choosing personal recommendations: Object". „Widersprechen“ / "Object" links to `/d/<token>?choice=objection_marketing`, which opens the data-request page with that option preselected ([`15-trust.md`](./15-trust.md) 4.10).
 
 ## 8. Privacy, security and failure behaviour
 
 | Topic | Rule |
 | --- | --- |
 | Sub-processors | Scaleway, Lettermint and AhaSend are register entries before use. A provider sees address, subject and body of the mails it carries. |
-| Stored bodies | HTML and text of an accepted mail are evidence, kept under chapter 15's retention; a secret template's body is never stored. |
+| Stored bodies | HTML and text of an accepted mail are evidence, kept under chapter 15's retention; a secret template's body is never stored. Before storing a body, the renderer replaces the token in every token-bearing URL (`/c/`, `/d/`, `/u/`, `/o/`, export downloads, sign-in and invitation links) with `[entfernt]` and stores the tokens' hashes in `outbound_messages.link_token_hashes`; the stored copy is the evidence copy "as sent". |
 | Abuse of sending | Test mails go to members only; mails to typed addresses are capped per address and shop (section 4.8). |
 | Dangling DNS | A removed domain's zone names resolve to nothing and its `dns_key` is never reused, so another shop cannot claim an abandoned merchant record. Default: after the purge, when no row holds the key any longer, its 60 random bits make a repeat negligible. |
 | Machine routes | Link hosts and webhook routes are exempt from the proof-of-work challenge and from limits that could block a mailbox provider's one-click request. |
-| DKIM rotation | Yearly, through the idle selector; no merchant action. |
+| DKIM rotation | By each provider through its second selector; no merchant action. |
 | Transactional provider down | Class `critical` fails over (section 4.1); other classes wait with back-off; alert `mail.provider_unavailable`. |
 | Marketing provider down or account suspended | Messages are held; nothing fails over by itself; the runbook of chapter 40 names who acts. |
-| Offboarding and purge | `trust.purgeShop` removes the provider tenant and domain, the zone records and the shop's images; link hosts then answer the static page of chapter 15. |
+| Offboarding and purge | `trust.purgeShop` removes the provider tenant and domain, the zone records and the shop's images, and `mail.forgetShop` asks every provider that carried the shop's mail to delete its records of them (chapter 15 4.14); link hosts then answer the static page of chapter 15. |
 | Database down | `/m/` still serves: the edge keeps its host-to-shop cache while the database is unreachable. `/r/` answers a static page linking to the storefront. |
 
 ## 9. Acceptance checks
@@ -517,6 +534,7 @@ Screens are placed by [`19-admin-app.md`](./19-admin-app.md); the wizard is also
 14. Two complaints within 30 days pause the shop; lifting needs `mail.sending.manage`, is audited and resumes at half the cap.
 15. With 500 marketing messages of shop A queued, a message of shop B leaves within two provider slots and a `doi_confirm` within 10 seconds.
 16. Switching `mail.route.marketing` for a staging shop sends through the second adapter without a DNS change.
+17. No stored HTML or text of any template contains a live link token: a stored `doi_confirm` shows `[entfernt]` in its link and the token's hash in `link_token_hashes`, and a `data_request_notice` stores no body.
 
 ## 10. Open points
 
@@ -532,12 +550,13 @@ To verify at build time:
 1. Whether each provider's domain check follows a CNAME chain through the delegation zone; whether the platform's DNS host serves delegated subdomain zones, and how many.
 2. Which DNS hosts common in Germany and Austria allow `NS` delegation of a subdomain; their name-server suffixes and record-name conventions (`dns-hosts.json`).
 3. Per provider, the test of MSG-011; whether an inbound webhook delivers the raw message and which provider hosts the probe route. Failing that, the loopback check falls back to the provider's status plus a manual header check.
-4. Scaleway: webhook signature and quota, lookup by reference, a custom `Message-ID`, delivery time of a sign-in link, its policy wording on confirmation mails.
+4. Scaleway: webhook signature and quota, lookup by reference, a custom `Message-ID`, delivery time of a sign-in link, its policy wording on confirmation mails; whether deleting a sending domain deletes its message records, in which case one sending sub-domain per shop (`<slug>.notify.{{domain}}`), deleted at the purge, could replace the manual deletion of [`15-trust.md`](./15-trust.md) 4.14.
 5. Lettermint: project creation by API, price above 10,000 mails, API rate limits. AhaSend: seat, certification, price.
 6. Each provider's standing at T-Online, GMX and WEB.DE; T-Online's own wording on exact DKIM alignment.
 7. The `Feedback-ID` format Gmail expects; the values of `X-Auto-Response-Suppress`; an address for DMARC aggregate reports.
 8. Domain Connect: which DNS hosts support it and how a template is admitted.
 9. Whether Shopify exposes brand settings (logo, colours) without a theme scope.
 10. That MJML's output passes the lints; real-client checks in Outlook for Windows, Gmail, Apple Mail, GMX, WEB.DE and T-Online, light and dark, before a design ships.
+11. Whether each provider signs with selector names the platform chooses; if not, the wizard shows the provider's names and a provider switch needs new records.
 
 <!-- status: complete -->

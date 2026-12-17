@@ -5,9 +5,9 @@
 
 ## 1. Purpose and scope
 
-`{{product_name}}` gives an online specialist shop its salesperson back. It advises shoppers in the storefront, remembers every customer, writes back personally after a staff member approved the message, and reports honestly what that earned. The platform and its sub-processors process personal data only in the EU.
+`{{product_name}}` gives an online specialist shop its salesperson back. It advises shoppers in the storefront, remembers the shop's returning customers when they agree, writes back personally after a staff member approved the message, and reports honestly what that earned. The platform and its sub-processors process personal data only in the EU and the EFTA states ([`41-privacy-security.md`](./41-privacy-security.md) 4.4).
 
-Claim: "Fachberatung, die sich an jeden Kunden erinnert." / "Specialist advice that remembers every customer."
+Claim: „Fachberatung, die sich an Ihre Stammkunden erinnert – wenn sie zustimmen.“ / "Specialist advice that remembers your returning customers – when they agree."
 
 It replaces the "AI chat" line item and the hand work of individual follow-up. It works next to the merchant's e-mail tool, helpdesk and Shopify's own assistant.
 

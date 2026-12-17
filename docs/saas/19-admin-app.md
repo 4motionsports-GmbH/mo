@@ -324,12 +324,13 @@ Routes are below `/app`. "W" marks a workspace.
 | Screen (English · German) | Route | Module | Phase | Purpose · main actions |
 | --- | --- | --- | --- | --- |
 | Home · Start | `/` | all | P1 | State, attention items, figures, the set-up checklist until hidden · open an item, continue set-up |
-| Set-up (W) · Einrichtung | `/setup` | onboarding | P1 | The set-up wizard of [`20-onboarding.md`](./20-onboarding.md) · continue, skip, correct, test, request go-live |
-| Outreach set-up (W) · Einrichtung Mailversand | `/setup/outreach` | onboarding | P2 | Sending domain, sender, first play · continue, recheck |
+| Set-up · Einrichtung | `/setup` | onboarding | P1 | The set-up wizard of [`20-onboarding.md`](./20-onboarding.md), a page, not a workspace (20 7.1) · continue, skip, correct, test, request go-live |
+| Outreach set-up · Einrichtung Mailversand | `/setup/outreach` | onboarding | P2 | Sending domain, sender, first play · continue, recheck |
 | Desk · Eingang | `/desk` | outreach | P2 | Proposed actions by urgency · start review, filter, check now, assign |
 | Desk review (W) · Prüfen | `/desk/review` | outreach | P2 | One draft with reason and checks · approve and send, schedule, skip, snooze, regenerate, edit |
 | Mail composer (W) · Persönliche Mail | `/desk/compose` | outreach | P2 | One mail to one customer outside the queue · generate, edit, send |
 | Plays · Anlässe | `/desk/plays` | outreach | P2 | State, thresholds, control share per play · switch, edit |
+| Sign-ups · Erfasste Kontakte | `/customers?view=leads` | customers | P1 | Read-only list of the addresses captured in the widget (summary, contact, newsletter), the `customers` rows without a Shopify id: address, consent state, first seen, the conversation where one is linked; masked for a principal without `customers.contact.view` (ADM-029 applies to it from P1); never gated by an entitlement, because Shopify requirement 5.1.5 applies on every plan; until the Customers entry exists (P2) a link on Conversations opens it; from P2 it is the `leads` view of Customers · open the conversation |
 | Customers · Kunden | `/customers` | customers | P2 | The customer base · search, filter, open |
 | Customer · Kunde | `/customers/:id` | customers | P2 | One person · write personally, record opt-out, export, erase |
 | Merge candidates · Dubletten | `/customers/merges` | customers | P2 | Pairs that may be one person · merge, keep apart |
@@ -389,7 +390,7 @@ Routes are below `/app`. "W" marks a workspace.
 | Data requests · Datenanfragen | `/trust/requests` | Requests with deadline · export, erase | P1 |
 | Retention · Aufbewahrung | `/trust/retention` | Window per data class | P1 |
 | Audit log · Protokoll | `/trust/audit` | Who did what; support actions appear as "Support" | P1 |
-| Shop data · Shop-Daten | `/trust/data` | Export everything; what happens after uninstall | P1 |
+| Shop data · Shop-Daten | `/trust/data` | Export everything; what happens after uninstall; announce or withdraw a switch under the Data Act ([`41`](./41-privacy-security.md) 4.17) | P1 |
 
 Agreement, Legal texts and AI notice form the legal centre ("Rechtscenter"). The options on each page are owned by the module chapters; this chapter owns where they sit.
 
@@ -401,7 +402,7 @@ Hostname `ops.{{domain}}`, reachable only inside the operator VPN through `mon-1
 | --- | --- | --- |
 | Tenants | `/tenants` | Shops with plan, state, install date, last activity, failing checks · search, open |
 | Shop | `/tenants/:shopId` | Installation, plan and usage, health checks, sync runs, flags, recent errors by code, members by role · start a support view, set a flag, pause the advisor, re-run a job, lift a sending pause (MSG-052); the operator acts of [`22-billing.md`](./22-billing.md) 6 (offer, goodwill, shop link, usage spike) |
-| Health | `/health` | Per role: instances, queue depth and oldest job, webhook lag, AI latency and error rate, mail events; links to Grafana · re-admit an AI route skipped after a refused key or quota ([`11-advisor.md`](./11-advisor.md) 4.12) |
+| Health | `/health` | Per role: instances, queue depth and oldest job, webhook lag, AI latency and error rate, mail events; links to Grafana · re-admit an AI route skipped after a refused key or quota ([`11-advisor.md`](./11-advisor.md) 4.12); close a mail provider's `manual` deletion with its written confirmation ([`15-trust.md`](./15-trust.md) 4.14) |
 | Budgets | `/budgets` | `ai_budgets`: spend against cap per shop and for the platform · raise, lower, pause |
 | Flags | `/flags` | Registry with defaults and per-shop overrides · set, clear |
 | Dead letters | `/dead-letters` | Failed jobs by queue: error code, attempts, shop · retry, discard, retry all of one code |

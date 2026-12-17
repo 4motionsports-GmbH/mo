@@ -131,7 +131,7 @@ embedded = true
 
 [access_scopes]
 scopes = "read_products,read_inventory,read_content,read_legal_policies,read_markets,read_orders,write_app_proxy,write_pixels,read_customer_events"
-optional_scopes = ["read_customers", "write_customers", "write_customer_data_erasure", "write_discounts", "read_all_orders"]   # P2
+optional_scopes = ["read_customers", "write_customers", "write_discounts", "read_all_orders"]   # P2; "write_customer_data_erasure" joins in P3
 
 [access.admin]
 embedded_app_direct_api_access = false   # browser calls would bypass rate gate and audit
@@ -154,6 +154,7 @@ uri = "https://api.{{domain}}/webhooks/shopify"
 
 [[webhooks.subscriptions]]
 topics = ["products/create", "products/update", "products/delete",
+          "collections/create", "collections/update", "collections/delete",
           "orders/create", "orders/updated", "orders/paid", "orders/cancelled",
           "customers/create", "customers/update", "customers/delete"]   # customers: P2
 uri = "https://api.{{domain}}/webhooks/shopify"
@@ -171,6 +172,7 @@ subpath = "{{app_handle}}"
 
 [network_access]
 allowed_sources = ["https://api.{{domain}}"]
+allowed_navigation_hosts = ["www.{{domain}}"]   # the product mark (WGT-034); exact key and form to verify
 
 [product.metafields.app.advisor_answers]   # P3
 type = "json"
@@ -197,7 +199,7 @@ name = "Lifecycle stage"
 | `write_app_proxy` | P1 | The App Proxy |
 | `write_pixels`, `read_customer_events` | P1 | The web pixel |
 | `read_customers`, `write_customers` | P2, optional | Customer mirror; consent, tags and customer creation |
-| `write_customer_data_erasure` | P2, optional | Forwarding an erasure to Shopify |
+| `write_customer_data_erasure` | P3, optional | Forwarding an erasure to Shopify (TRU-051) |
 | `write_discounts` | P2, optional | Single-use discount codes |
 | `read_all_orders` | P2, optional | Orders older than 60 days for the X-ray; granted by Shopify on request |
 | `read_translations` | P3 | Product texts in further languages |
@@ -214,7 +216,7 @@ The app never requests `write_orders`, `read_themes` or `write_themes`.
 4. `admin` exchanges the ID token for an online token, hands the staff member to [`21-auth.md`](./21-auth.md) and discards it. The onboarding ([`20-onboarding.md`](./20-onboarding.md)) appears without waiting for `shop.install`.
 5. `shop.install` (idempotent) fills the Shopify-derived columns of `shops` (section 5), stores granted scopes, queues `metafield.set` (`$app.widget_enabled = false`) and `pixel.ensure`, and emits `shop.installed`. A shop whose country is not served (`trust.isCountryServed`) gets the state `country_not_served`: no import starts (PRD-025), and `shop/update` re-evaluates the state.
 
-A reinstall runs the same flow on the existing `shops` row.
+A reinstall before the purge runs the same flow on the existing `shops` row; after the purge the upsert creates a new row, because the purge nulls `myshopify_domain` ([`21-auth.md`](./21-auth.md) 4.2 step 2).
 
 **Token service.** `shopify.withAdminClient(shopId, callClass, fn)` supplies a valid access token and applies rate gate, retry rules, version pin and an audit entry for mutations (`shopify.mutation.sent`, [`04-api.md`](./04-api.md) section 19). Refresh ([`21-auth.md`](./21-auth.md) 4.8 owns this behaviour):
 
@@ -241,13 +243,14 @@ Default: classic webhooks over HTTPS, declared in TOML (B23). `shopify.webhook.p
 | `app_subscriptions/*` | P1 | Full | Billing ([`22-billing.md`](./22-billing.md)) |
 | `bulk_operations/finish` | P1 | Full | Wake the import's poll |
 | `products/*` | P1 | Id, `updated_at` | `catalog.product.sync` |
+| `collections/create`, `collections/update`, `collections/delete` | P1 | Id, `updated_at` | `catalog.collection.sync` (membership changes of automated collections have no topic and stay with the reconcile) |
 | `inventory_levels/update` | P1 | Full (no personal data) | Find the item's product in the mirror, then `catalog.product.sync` |
 | `orders/*` | P1 | Id, `updated_at` | `customers.order.sync` |
 | `customers/create`, `customers/update` | P2 | Id, `updated_at` | `customers.customer.sync` |
 | `customers_email_marketing_consent/update` | P2 | Customer id | `customers.customer.sync`, which reads the consent and calls `trust.applyConsent` |
 | `customers/delete` | P2 | Id | The merge check of CUS-010 first (Shopify may delete a customer it merged into another); otherwise `trust.erasePerson` (trigger `shopify`; nothing goes back to Shopify) |
 
-Collections have no topic; the reconcile refreshes them. A resource a sync job no longer finds in Shopify is handed to its module as deleted. More than 20 Shopify-started erasures per shop and hour raise `shopify.erasure_burst`; they are still processed.
+A resource a sync job no longer finds in Shopify is handed to its module as deleted. More than 20 Shopify-started erasures per shop and hour raise `shopify.erasure_burst`; they are still processed.
 
 ### 4.5 Intake and processing
 
@@ -265,7 +268,7 @@ Collections have no topic; the reconcile refreshes them. A resource a sync job n
 3. **Download.** Stream the result to `shops/<shop_id>/imports/<run_id>.jsonl` in the private bucket; Shopify's URL expires after a week.
 4. **Apply.** 4 MB chunks, cut at the last newline; a chunk's upserts and the new byte offset commit in one transaction. A child line (`__parentId`) may arrive in a later chunk than its parent.
 5. **Finish.** The run's `started_at` becomes the first reconcile floor; the file is deleted within 24 hours.
-6. **Fallback.** Bulk start refused, operation failed, or no result after 24 hours: the run continues paginated, sorted by `UPDATED_AT` (100 products or customers, 25 orders per page). Before 25,000 objects, where Shopify's pagination ends, a new query starts from the last seen `updated_at`.
+6. **Fallback.** Bulk start refused, operation failed, no result after 24 hours, or the download refused or failing three times: the run continues paginated, sorted by `UPDATED_AT` (100 products or customers, 25 orders per page). Before 25,000 objects, where Shopify's pagination ends, a new query starts from the last seen `updated_at`.
 
 ### 4.7 Nightly reconcile
 
@@ -292,7 +295,7 @@ Each shop runs between 01:00 and 05:00 shop time, at a minute derived from its i
 | `customer.consent` | P2 | State, opt-in level, consent time | — |
 | `customer.ensure` | P2 | A Shopify customer exists for this person | Customer by e-mail; link it if found |
 | `customer.tags` | P2 | The full set of tags with our prefix | Current tags; add and remove the difference |
-| `customer.erasure` | P2 | Erasure requested at Shopify | — |
+| `customer.erasure` | P3 | Erasure requested at Shopify (TRU-051) | — |
 | `discount.code` | P2 | The code exists with these limits | The code |
 | `flow.trigger` | P3 | One firing of a Flow trigger, `{ handle, properties }`; `subject_key` is the outbox event id, so two events never collapse into one target state ([`04-api.md`](./04-api.md) section 10) | — (sent once with Shopify's trigger mutation) |
 
@@ -356,7 +359,7 @@ Stores are created with `shopify store create dev`. A shop on a development plan
 7. No shop-domain entry; authentication right after install and reinstall.
 8. Compliance webhooks answering `2xx`, and `401` on a bad HMAC; merchant data deleted within 30 days of uninstall.
 9. Declared network access.
-10. Storefront: a deep link that switches on the app embed; attribution of at most 24 × 24 px; storefront-collected customer data returned to the merchant's admin; a Lighthouse drop of at most 10 points ([`12-widget.md`](./12-widget.md), [`20-onboarding.md`](./20-onboarding.md)).
+10. Storefront: a deep link that switches on the app embed; attribution of at most 24 × 24 px; storefront-collected customer data returned to the merchant's admin (the list `/app/customers?view=leads`, [`19-admin-app.md`](./19-admin-app.md) 7.2); a Lighthouse drop of at most 10 points ([`12-widget.md`](./12-widget.md), [`20-onboarding.md`](./20-onboarding.md)).
 11. Billing through Shopify; plan changes without support ([`22-billing.md`](./22-billing.md)).
 12. Test credentials without two-factor sign-in; an English screencast.
 13. A listing claiming only fully supported languages (German, English); install eligibility limited to the served countries (B15). Its text lives in `apps/site/src/content/listing/{en,de}.md` ([`30-site.md`](./30-site.md) 4.16); its address `https://apps.shopify.com/{{app_handle}}` becomes the site's `install_url` (WEB-008).
@@ -391,7 +394,7 @@ Four tenant tables with the standard policy. Timestamps are `timestamptz`; colum
 - **`shopify_outbox`** — unique `(shop_id, kind, subject_key)` where status is `pending` or `blocked`. `id`, `kind text`, `subject_key text` (`pii:identifier`), `target jsonb` (`pii:identifier`), `status text` (`pending`, `blocked`, `done`, `dead`, `cancelled`), `attempts int`, `next_attempt_at`, `last_error_code text`, `created_at`, `done_at`. Retention: 90 days after `done` or `cancelled`; `dead` rows until resolved.
 - **`sync_runs`** — unique `(shop_id, kind)` where status is `running`. `id`, `kind text` (`catalog_import`, `customers_import`, `orders_import`, `reconcile`, `reconcile_full`), `mode text` (`bulk`, `paginated`), `scope text` (`full`; `contacts` for a `customers_import` that only refills the contact columns after a plan upgrade, [`14-customers.md`](./14-customers.md)), `status text` (`running`, `done`, `incomplete`, `failed`), `shopify_bulk_operation_id bigint`, `floor_at`, `checkpoint jsonb`, `counts jsonb` (including `fields_withheld`, the fields Shopify withheld, CUS-009), `started_at`, `finished_at`, `error_code text`. Retention: 90 days; the newest `done` run per shop and kind is kept.
 
-`shop.install` and `shop/update` write these columns of `shops`: `shopify_shop_id`, `myshopify_domain`, `primary_domain`, `name`, `contact_email` (`pii:contact`, the shop's contact address), `storefront_origins` (the `https://` origins of its storefront domains, AUT-059), `currency`, `iana_timezone`, `primary_locale`, `country_code`, `shopify_plan`, `is_development`, `status`. `shop.install` also sets `shops.slug` once: the myshopify subdomain, lowercased, reduced to `[a-z0-9-]`, at most 30 characters, a number appended on collision; the reserved slugs `acme`, `api`, `app`, `dns`, `ingress`, `mail`, `mx`, `ops`, `staging`, `status` and `www` are refused, because the slug names the shop's link host `<slug>.{{link_domain}}` ([`40-infrastructure.md`](./40-infrastructure.md)). A purged shop's slug may be taken by a later shop, because every link token names its shop and a purged shop answers 410 `shop_gone` (TRU-061). `shops.status` is `installing` from the first upsert until `shop.install`, then `active` or `country_not_served`; `switching` during a Data Act retrieval period from `shops.switching_notice_at` ([`41-privacy-security.md`](./41-privacy-security.md) 4.17); `offboarding` after the uninstall; `purged` ([`15-trust.md`](./15-trust.md) 4.14).
+`shop.install` and `shop/update` write these columns of `shops`: `shopify_shop_id`, `myshopify_domain`, `primary_domain`, `name`, `contact_email` (`pii:contact`, the shop's contact address), `storefront_origins` (the `https://` origins of its storefront domains, AUT-059), `currency`, `iana_timezone`, `primary_locale`, `country_code`, `shopify_plan`, `is_development`, `status`. `shop.install` also sets `shops.slug` once: the myshopify subdomain, lowercased, reduced to `[a-z0-9-]`, at most 30 characters, a number appended on collision; the reserved slugs `acme`, `api`, `app`, `dns`, `ingress`, `mail`, `mx`, `ops`, `staging`, `status` and `www` are refused, because the slug names the shop's link host `<slug>.{{link_domain}}` ([`40-infrastructure.md`](./40-infrastructure.md)). A purged shop's slug may be taken by a later shop, because every link token names its shop and a purged shop answers 410 `shop_gone` (TRU-061). `shops.status` is `installing` from the first upsert until `shop.install`, then `active` or `country_not_served`; `switching` from a Data Act switching notice (`shops.switching_notice_at`) until a withdrawal or the uninstall, counted as `active` until `shops.switching_transition_ends_at` and read-only after it ([`41-privacy-security.md`](./41-privacy-security.md) 4.17); `offboarding` after the uninstall; `purged` ([`15-trust.md`](./15-trust.md) 4.14).
 
 Erasure plan: `trust.erasePerson` deletes inbox rows that carry the person's Shopify id; a mail-provider payload holds an address that erasure cannot find, so only its 7-day window removes it. It first cancels the person's pending outbox rows, then queues its own target-state rows ([`14-customers.md`](./14-customers.md) 4.11, [`15-trust.md`](./15-trust.md) 4.11, [`16-outreach.md`](./16-outreach.md) §5), which the push delivers. Purge plan: every row of the shop in the four tables.
 
@@ -418,7 +421,7 @@ This chapter owns no screen. `getShopHealth` returns the conditions `import_runn
 - **Shop identity.** Server code takes the shop only from a verified ID token, proxy signature or webhook, never from an unsigned parameter.
 - **Database down.** Intake answers `503`; Shopify retries for 4 hours; the reconcile repairs the rest.
 - **Shopify down or throttling.** Reads retry, jobs defer, the outbox holds; the storefront reads the mirror (staleness rules: [`13-brain.md`](./13-brain.md)).
-- **Wrong configuration.** A contract test asserts that every topic of section 4.4 and every scope of section 4.2 is in both TOML files.
+- **Wrong configuration.** A contract test asserts that the scopes and topics of both TOML files equal those of sections 4.2 and 4.4 whose phase is at most the constant `RELEASED_PHASE` in `packages/shopify` (required scopes in `scopes`, optional ones in `optional_scopes`), and that nothing else is declared.
 
 ## 9. Acceptance checks
 
@@ -442,7 +445,7 @@ To verify at build time, besides the research brief's own list (token expiry, Ev
 
 1. Scope names `read_content` and `read_fulfillments`; whether `read_all_orders` can be optional; the scope for app-owned product metafields.
 2. Whether a TOML subscription whose topic needs an optional scope deploys and delivers only for shops that granted it. Fallback: required scopes in Phase 2.
-3. Topic names `app/scopes_update` and `app_subscriptions/*`; `include_fields` names per topic; the keys under `[access.admin]` and `[auth]`.
+3. Topic names `app/scopes_update`, `app_subscriptions/*` and `collections/*` (with the Dev MCP); `include_fields` names per topic; the keys under `[access.admin]` and `[auth]`; the key `allowed_navigation_hosts` of `[network_access]` and its value form.
 4. How the server package refreshes tokens with a custom session storage (it must use the lease); whether token calls fall under the IP allow-list.
 5. Whether TOML-declared subscriptions can be listed per shop, and whether Shopify removes them after repeated failures.
 6. Whether bulk access lapses (31 days without a run) per app or per shop.

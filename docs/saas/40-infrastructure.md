@@ -121,32 +121,32 @@ Types and prices are from the research brief of 15 December 2026, to verify with
 
 | Node | S (two pilots) | M (50 shops) | L (500 shops) | Runs |
 | --- | --- | --- | --- | --- |
-| `app-N` | 1 × CPX32 (4 vCPU, 8 GB) | 2 × CPX32 | 3 × CPX42 (8 vCPU, 16 GB) | Caddy ingress, kamal-proxy, `admin`, `edge`, `site`, OTel Collector; at S also `worker`, Gotenberg and `embed-local` |
-| `work-N` | — | 1 × CPX32 | 2 × CPX42 | `worker`, Gotenberg, `embed-local`, OTel Collector |
+| `app-N` | 1 × CPX32 (4 vCPU, 8 GB) | 2 × CPX32 | 3 × CPX42 (8 vCPU, 16 GB) | Caddy ingress, kamal-proxy, `admin`, `edge`, `site`, `embed-local` for query embeddings ([`11`](./11-advisor.md) 4.2), OTel Collector; at S also `worker` and Gotenberg |
+| `work-N` | — | 1 × CPX32 | 2 × CPX42 | `worker`, Gotenberg, `embed-local` for document batches, OTel Collector |
 | `db-1` (A), `db-2` (B) | CCX13 (2 dedicated vCPU, 8 GB) | CCX23 (4, 16 GB) | CCX33 (8, 32 GB) | PostgreSQL, PgBouncer, pgBackRest, exporters, Tang |
 | `mon-1` (A) | CPX22 (2 vCPU, 4 GB) | CPX22 | CPX32 | Telemetry stores, vmalert, Alertmanager, Grafana, GlitchTip, Umami, WireGuard gateway, ops reverse proxy, Tang |
 | Load balancer | LB11 | LB11 | LB21 | TCP 80 and 443 to `app-N` |
 | `probe-1` | Small instance at a second EU provider (open point 4) | same | same | Gatus, status page, ntfy |
-| `ci-1` (project `ops`) | CPX32 | CPX32 | CPX42 | GitHub runner, container registry |
+| `ci-1` (project `ops`, location C) | CPX32 | CPX32 | CPX42 | GitHub runner, container registry, second WireGuard endpoint with the same peers |
 
-`embed-local` runs only while `ai.embed_local` is on ([`11`](./11-advisor.md)). Default: `mon-1` exists from P0, unlike the research topology, so alarms never share the fate of what they watch.
+`embed-local`, the primary embedding route, runs only while `ai.embed_local` is on ([`11`](./11-advisor.md)). With it on, `app-1` at S carries `admin`, `edge`, `site`, `worker`, Gotenberg and BGE-M3 on CPU, so the load test of profile S ([`42-quality.md`](./42-quality.md) 4.9) re-checks its memory against the trigger of 4.13 (p95 75 %) before the first pilot (open point 7). Default: `mon-1` exists from P0, unlike the research topology, so alarms never share the fate of what they watch.
 
-Database files sit on a Hetzner Volume of 60, 150 or 500 GB. Default: a volume, because it re-attaches to a replacement server and grows online; if `pgbench` on staging exceeds 20 ms p99, a local-disk partition replaces it. Application nodes keep no tenant data on disk; temporary files use `tmpfs`.
+Database files sit on a Hetzner Volume of 60, 150 or 500 GB. Default: a volume, because it re-attaches to a replacement server and grows online. Measure with `pgbench` on `db-2` (or `drill-1`) of the production size with its volume before the first shop. If p99 exceeds 20 ms, `pg_wal` moves to a local-disk partition and the data stays on the volume. Application nodes keep no tenant data on disk; temporary files use `tmpfs`.
 
 ### 4.2 Projects, network and firewalls
 
 | Project | Holds | Tokens held by |
 | --- | --- | --- |
-| `prod` | Servers, volumes, `prod-net`, load balancer, firewalls, addresses, zones `{{domain}}` and `{{link_domain}}`, buckets `prod-private`, `prod-private-c`, `prod-public` | CI; worker (read-only) |
+| `prod` | Servers, volumes, `prod-net`, load balancer, firewalls, addresses, zones `{{domain}}` and `{{link_domain}}`, buckets `prod-private`, `prod-private-c`, `prod-public`, `prod-public-c` | CI; worker (read-only) |
 | `prod-dns` | Zone `dns.{{link_domain}}` and merchant zones `post.<merchant domain>` ([`17`](./17-messaging.md)) | Worker |
 | `prod-acme` | Zone `acme.{{domain}}`; bucket `prod-tls` from M | Caddy |
 | `prod-backup` | `prod-pgbackrest-b` (B), `prod-pgbackrest-c` (C) | Database nodes |
-| `staging` | All of staging, zone `staging.{{domain}}` | CI, staging |
+| `staging` | All of staging, zone `staging.{{domain}}`, bucket `staging-pgbackrest` (B) | CI, staging |
 | `ops` | `ci-1`, `ops-registry`, `ops-tofu-state` | CI |
 
 Separate projects keep tokens narrow: an application node can neither delete a backup nor change a production DNS record.
 
-`prod-net` is `10.10.0.0/16` in `eu-central`, staging `10.20.0.0/16`, the VPN pool `10.99.0.0/24` behind `mon-1`. Every server keeps a public IPv4 for egress, as Hetzner has no NAT gateway. Hetzner Firewalls filter public interfaces, Ansible-managed `nftables` the private one; everything unlisted is dropped.
+`prod-net` is `10.10.0.0/16` in `eu-central`, staging `10.20.0.0/16`, the VPN pool `10.99.0.0/24` behind `mon-1`. `ci-1` has a fixed WireGuard address in `10.99.0.0/24`; `prod-net` routes that pool through `mon-1`; staging nodes are WireGuard peers. Every server keeps a public IPv4 for egress, as Hetzner has no NAT gateway. Hetzner Firewalls filter public interfaces, Ansible-managed `nftables` the private one; everything unlisted is dropped.
 
 | Direction · target | From | Port | Purpose |
 | --- | --- | --- | --- |
@@ -156,9 +156,11 @@ Separate projects keep tokens narrow: an application node can neither delete a b
 | In · `db-N`, `mon-1` | `db-N`, `mon-1` | TCP 7500 | Tang (disk unlock) |
 | In · `mon-1` | All nodes | TCP 4317, 8443 | Telemetry, errors, alerts, Umami, TLS |
 | In · `app-N` | `mon-1` | TCP 8443 | Ops surface of `admin`, TLS |
-| In · `mon-1` | Internet | UDP 51820 | WireGuard |
-| In · all | `mon-1` | TCP 22 | SSH from the VPN |
-| Out · all | — | TCP 443; 53 and 123 to Hetzner resolvers and time servers; from `mon-1` also 587 | Vendor APIs, updates, DNS, time, alert mail |
+| In · `work-N` | `app-N` | TCP 9443, 9444 | `embed-local`, Gotenberg, TLS with the internal CA |
+| In · `ci-1` | Production nodes through `mon-1`, staging peers | TCP 5000 | Image pulls, TLS with the internal CA, pull-only credentials per environment |
+| In · `mon-1`, `ci-1` | Internet | UDP 51820 | WireGuard; `ci-1` is the second endpoint (4.15) |
+| In · all | `mon-1`; `ci-1` while location A is down | TCP 22 | SSH from the VPN |
+| Out · all | — | TCP 443 to all; UDP and TCP 53 to all from nodes running `worker` (`mail.domain.verify`, link-host checks); 53 and 123 to Hetzner resolvers and time servers from all; from `mon-1` also 587 | Vendor APIs, updates, authoritative DNS checks, DNS, time, alert mail |
 
 Each node running `admin` or `worker` gets an `hcloud_primary_ip` with `auto_delete = false` and delete protection; Admin API calls pin `family: 4` (SHP-005). Spare addresses in B, one per such node and at least two, are allow-listed from P1 for a move. `infra/shopify-allowlist.txt` is generated from OpenTofu; `pnpm ops:allowlist-check` fails CI when a node address is missing. The operator enters new addresses in the Shopify Dev Dashboard before Kamal adds the node.
 
@@ -175,7 +177,7 @@ Path: client → load balancer (TCP, PROXY protocol v2) → Caddy on `app-N` (TL
 | `status.{{domain}}` | To `probe-1` | HTTP-01 | Gatus |
 | `acme.{{domain}}`, `staging.{{domain}}` | NS to `prod-acme`, `staging` | — | Challenges; staging with link domain `links.staging.{{domain}}` |
 
-The `_acme-challenge` record of every wildcard is a CNAME into `acme.{{domain}}`, the only zone Caddy can write. Load-balancer records have a TTL of 300 seconds, others 3,600.
+The `_acme-challenge` record of every wildcard is a CNAME into `acme.{{domain}}`, the only zone Caddy can write. Load-balancer records have a TTL of 300 seconds, others 3,600. `{{domain}}` and `{{link_domain}}` have a secondary DNS outside Hetzner (default: the provider of `probe-1`), fed by zone transfer with the zone's TSIG key (to verify); the registrar lists both name-server sets.
 
 1. Caddy answers `/internal/*` with 404 on public sites.
 2. Before an on-demand issue, Caddy asks `http://edge.internal:8080/internal/tls/allow?domain=<host>` over loopback; `edge` answers 200 for a `link_hosts` row, else 404, and accepts `host` as an alias.
@@ -196,14 +198,17 @@ The ops console is a second service of the same image, `admin-ops` (`ADMIN_SURFA
 | Host | Roles | Register |
 | --- | --- | --- |
 | `*.myshopify.com` | `admin`, `worker` | Shopify (merchant's processor) |
+| The host of Shopify's bulk-operation result URL (`BulkOperation.url`; exact host to verify at build time) | `worker` | Shopify (merchant's processor) |
+| `cdn.shopify.com` | `worker` (`brand.logo.fetch`) | Shopify (merchant's processor) |
+| The shop's own storefront hosts: a dynamic entry that admits only its `primary_domain` and the hosts of `shops.storefront_origins`, resolved to public addresses, port 443, for `onboarding.storefront.scan`, the proxy ping of `onboarding.checks.run` and `brand.logo.fetch` only (the mechanism of open point 6) | `worker` | Shopify (merchant's processor) |
 | `api.eu.mistral.ai` | `edge`, `admin`, `worker` | `mistral` |
-| `inference.hetzner.com` | `edge`, `worker` | `hetzner-inference` |
+| `inference.hetzner.com` | `edge`, `admin`, `worker` | `hetzner-inference` |
 | Scaleway Transactional Email API (host to verify) | `worker` | `scaleway-tem` |
 | Lettermint API (host to verify) | `worker` | `lettermint` |
 | `api.hetzner.cloud` | `worker` | `hetzner-cloud` |
 | `nbg1.your-objectstorage.com`, `hel1.your-objectstorage.com` | `edge`, `admin`, `worker` | `hetzner-cloud` |
 
-At start, `packages/platform/http` installs a global undici dispatcher that checks every connection against the role's entries; a miss throws `egress_denied` before connecting. Private addresses are allowed only for the configured database, telemetry and error endpoints. Host services (Caddy to Let's Encrypt, apt, pgBackRest) are listed under `hosts:` with their register key. The outbound firewall passes TCP 443 only.
+At start, `packages/platform/http` installs a global undici dispatcher that checks every connection against the role's entries; a miss throws `egress_denied` before connecting. Private addresses are allowed only for the configured database, telemetry, error, `AI_EMBED_LOCAL_URL` and `PDF_RENDER_URL` endpoints. Host services (Caddy to Let's Encrypt, apt, pgBackRest, Docker pulling from the registry on `ci-1`) are listed under `hosts:` with their register key. The outbound firewall passes what 4.2 lists.
 
 ### 4.5 Deployment and infrastructure as code
 
@@ -220,7 +225,7 @@ infra/
   egress.yaml  oncall.yaml  shopify-allowlist.txt (generated)
 ```
 
-OpenTofu (hcloud provider ≥ 1.70.2) declares resources and DNS; Ansible, with inventories generated from it, sets up hosts and PostgreSQL; Kamal 2 runs containers, accessories in `node.yml`. `admin`, `edge` and `worker` share one image; `site` has a static image. Nightly, CI runs `tofu plan` and Ansible check mode.
+OpenTofu (hcloud provider ≥ 1.70.2) declares resources and DNS; Ansible, with inventories generated from it, sets up hosts and PostgreSQL; Kamal 2 runs containers, accessories in `node.yml`. `admin`, `edge` and `worker` share one image; `site` has a static image. Nightly, CI runs `tofu plan` and Ansible check mode. Each state uses the S3 backend's lock file; if Hetzner Object Storage refuses conditional writes (checked in P0), every `tofu apply` (CI, drill, runbooks, break-glass) first takes the environment's deploy lock.
 
 Pipeline on `ci-1`, actions pinned by hash: `pnpm check`; image and SBOM; OSV-Scanner and Grype (SEC-044); cosign signature; push to `distribution` on `ops-registry`. Every merge deploys to staging; production deploys the same digest after manual approval.
 
@@ -257,7 +262,7 @@ The worker's pg-boss listener uses the new variable `DATABASE_URL_QUEUE` (direct
 
 **Encryption at rest.** The database volume is LUKS2. Clevis binds its key to two Tang servers (`mon-1` and the other database node, threshold 1), so it unlocks unattended while either answers. A recovery passphrase per node lives only in SOPS (`LUKS_RECOVERY_<node>`). `mon-1` encrypts its volume the same way.
 
-**Standby and failover.** Asynchronous streaming replication with `sslmode=verify-full`, slot `standby_b`, `max_slot_wal_keep_size = 20GB`. Clients reach the primary at `pg-rw.prod.internal`, an alias IP (fallback: hosts file and `kamal app boot`). `pnpm ops:db-failover` powers the old primary off through the Hetzner API, promotes `db-2`, moves the alias and writes `platform.failover`. The old primary never returns as primary; a new standby is built from backup.
+**Standby and failover.** Asynchronous streaming replication with `sslmode=verify-full`, slot `standby_b`, `max_slot_wal_keep_size = 20GB`. Clients reach the primary at `pg-rw.prod.internal`, an alias IP (fallback: hosts file and `kamal app boot`). `pnpm ops:db-failover` powers the old primary off through the Hetzner API, promotes `db-2`, moves the alias and writes `platform.failover`; above 60 seconds of replay lag it shows the lag and asks for confirmation. The old primary never returns as primary; a new standby is built from backup.
 
 **Major upgrade.** Rehearse on staging; announce on the status page 7 days ahead; window Sunday 05:00–06:00 Europe/Berlin; maintenance on; `pg_upgrade --link` on the primary; `pgbackrest stanza-upgrade` and a full backup. The standby stays on the old version for 24 hours as fallback, then is rebuilt. Target downtime: 30 minutes.
 
@@ -279,10 +284,12 @@ Time retention keeps what 28 days of recovery need, so the oldest copy is at mos
 
 **Restore drill** (`pnpm ops:restore-drill`, alternating repositories; also runnable on staging with a candidate image, which a production deploy with a migration requires, [`42-quality.md`](./42-quality.md)):
 1. OpenTofu creates `drill-1` in B with an encrypted volume, outside every pool and allow-list.
-2. `pgbackrest restore --type=time` to one hour ago.
+2. `pgbackrest restore --type=time` to one hour ago. If the restore stops on an invalid page checksum, record the file, rerun with pgBackRest's `checksum-page-error` option set to report instead of stop (value per the pinned release), run `pg_amcheck` on the affected relation and record the result; `db-restore` does the same.
 3. Checks: `pg_amcheck` on the ten largest tables; row counts against production; newest `outbox_events` row within 65 minutes of the target; `trust.journal.replay --dry-run` from the target.
 4. `platform.restore_drill` in `platform_audit_log` with outcome, repository, target, duration, recovery point reached and check results (SEC-023).
 5. `drill-1` and its volume are destroyed.
+
+Staging runs its own stanza with one repository, `staging-pgbackrest` (project `staging`, location B; daily differential, weekly full, 14 days); the staging drill restores from it into a `drill-1` in project `staging`.
 
 **Restore that serves traffic** (runbook `db-restore`): maintenance on, worker stopped; restore to a new node; `trust.journal.replay` from the restore point to the end (TRU-057); only then move `pg-rw`, start the worker and end maintenance.
 
@@ -292,15 +299,18 @@ Time retention keeps what 28 days of recovery need, so the oldest copy is at mos
 
 | Bucket | Location | Content | Versioning · lifecycle |
 | --- | --- | --- | --- |
-| `prod-private` | A | `shops/<shop_id>/<module>/<id>`; `platform/trust-journal/<date>/`; `platform/mon/` | On · noncurrent 30 days; journal 65 days; `platform/mon/` 14 days |
+| `prod-private` | A | `shops/<shop_id>/<module>/<id>`; `platform/trust-journal/<date>/`; `platform/mon/`; `platform/mail-forget/` (provider message ids awaiting deletion at a mail provider, [`15`](./15-trust.md) 4.12, 4.14) | On · noncurrent 30 days; journal 65 days; `platform/mon/` 14 days; `platform/mail-forget/` until the provider's deletion is done or confirmed |
 | `prod-private-c` | C | Mirror of `prod-private`; second journal copy | Same |
 | `prod-public` | A | Content without personal data that `edge` serves, such as `widget/<version>/` ([`12`](./12-widget.md)) | On · noncurrent 30 days |
+| `prod-public-c` | C | Mirror of `prod-public`, copied by `platform.storage.mirror` | Same |
 | `prod-pgbackrest-b`, `-c` | B, C | Backup repositories | Off · pgBackRest expiry |
-| `ops-registry`, `ops-tofu-state`, `prod-tls` | A | Images; encrypted state; certificates (from M) | Off; on; off |
+| `ops-registry`, `ops-tofu-state` | C | Images; encrypted state | Off; on |
+| `prod-tls` | A | Certificates (from M) | Off |
+| `staging-pgbackrest` | B | Staging's backup repository (project `staging`, 4.7) | Off · pgBackRest expiry, 14 days |
 
 Endpoints are `https://<location>.your-objectstorage.com`, path style. Requests to tenant-data buckets carry SSE-C with the active key `S3_SSE_C_KEY_<id>`; the object's metadata names the key id, and `pnpm ops:sse-rotate` rewrites objects to a new key. Repositories and state are encrypted by their client before upload. Because SSE-C needs the key on every read, no browser receives a bucket address: downloads stream through `edge` or `admin` behind our own signed link of at most 15 minutes ([`41`](./41-privacy-security.md) 4.8).
 
-`trust.journal.export` writes to both buckets itself ([`15`](./15-trust.md)). `platform.storage.mirror` (daily 03:00 UTC, worker) runs `rclone sync` from A to C, skipping `platform/trust-journal/`; deletions propagate, so a purged shop leaves C within 31 days.
+`trust.journal.export` writes to both buckets itself ([`15`](./15-trust.md)). `platform.storage.mirror` (daily 03:00 UTC, worker) runs `rclone sync` from A to C for `prod-private` and `prod-public`, skipping `platform/trust-journal/`; deletions propagate, so a purged shop leaves C within 31 days.
 
 ### 4.9 Secrets and environments
 
@@ -331,7 +341,7 @@ The Collector deletes `url.full`, `url.query`, `client.address`, `user_agent.ori
 
 1. Rules run in vmalert; code calls `platform.alert(code, { shopId, subjectType, subjectId, details })`, upserting an `alerts` row by `dedupe_key`.
 2. `platform.alerts.evaluate` (every minute) pushes firing rows to Alertmanager, `endsAt` five minutes ahead.
-3. Alertmanager routes by `infra/oncall.yaml`: `critical` to ntfy at top priority and mail; `warning` to mail and the console. An alert of audience `shop` becomes a notification of [`19`](./19-admin-app.md) 4.7 and reaches operators in the console only, without mail or page.
+3. Alertmanager routes by `infra/oncall.yaml`: `critical` to ntfy at top priority and mail; `warning` to mail and the console. An alert of audience `shop` becomes a notification of [`19`](./19-admin-app.md) 4.7 and reaches operators in the console only, without mail or page. Alertmanager templates send to ntfy and mail only the code, the severity and a console link; `shop_id`, `subject_id` and `details` stay in the database. The relay delivers to the on-call app over its own connection, with no third-party push service.
 4. A heartbeat goes every minute to Gatus on `probe-1`; five missing minutes page through ntfy there.
 5. Acknowledging silences for 2 hours; a `critical` alert unacknowledged after 30 minutes pages the stand-in.
 
@@ -369,7 +379,7 @@ Codes read `<module>.<condition>`. The registry `packages/platform/alerts/regist
 | Primary lost | ≤ 1 minute | 30 minutes | `db-failover` |
 | Data destroyed by an error | Chosen point | 2 hours; one shop 4 hours [P3] | `db-restore`, `shop-restore` |
 | Location A lost | ≤ 1 minute | 4 hours | `location-lost`, with the reserved addresses |
-| Locations A and B lost | ≤ 5 minutes | 8 hours | Restore from repository 2 into `hel1` |
+| Locations A and B lost | ≤ 5 minutes | 8 hours | Restore from repository 2 into `hel1`, then the steps of `location-lost` in the same order |
 | Account locked by Hetzner | No copy outside Hetzner (open point 3) | Until lifted | `account-locked` |
 | `mon-1` lost | Telemetry gap | 4 hours | Rebuild from code |
 
@@ -387,12 +397,12 @@ Each `docs/runbooks/<name>.md` follows the template of [`31-docs.md`](./31-docs.
 
 | Runbook | Trigger | First five steps |
 | --- | --- | --- |
-| `db-failover` | `platform.db_primary_down` for 5 minutes | Confirm primary down, check standby lag; status page; `pnpm ops:db-failover`; check `/readyz` and queue; rebuild standby |
-| `db-restore` | Data destroyed | Maintenance on, worker off; fix the restore point; restore to a new node; `trust.journal.replay` from that point; move `pg-rw`, worker on, maintenance off |
+| `db-failover` | `platform.db_primary_down` for 5 minutes | Confirm primary down, check standby lag: promote only when the standby's replay lag is under 60 seconds or the primary cannot return within 30 minutes, otherwise `db-restore` with `--type=time`; status page; `pnpm ops:db-failover` (the incident records the lost window); check `/readyz` and queue; rebuild standby |
+| `db-restore` | Data destroyed | Maintenance on, worker off; fix the restore point; restore to a new node (a checksum stop as in 4.7 drill step 2); `trust.journal.replay` from that point; move `pg-rw`, worker on, maintenance off |
 | `wal-archive-failing` | `platform.wal_archive_failing` | Read the pgBackRest log; test bucket access; check disk; fix, run `check`; full backup if WAL was dropped |
 | `disk-full` | `platform.disk_high` critical | Find the filesystem; stale slot or WAL queue?; grow the volume online; prune images or logs; record |
 | `node-lost` | `platform.node_down` | Hetzner status; `tofu apply` recreates the node with its address; Ansible; `kamal setup`; target healthy? |
-| `location-lost` | Location A down 30 minutes | Status page; `db-failover`; `tofu apply -var compute_location=fsn1`; Ansible, Kamal; DNS to the new load balancer |
+| `location-lost` | Location A down 30 minutes | Status page; `db-failover` (if `db-2` restarts, unlock with `LUKS_RECOVERY_db-2`); set `S3_ENDPOINT`, `S3_BUCKET_PRIVATE` and `S3_BUCKET_PUBLIC` to `S3_ENDPOINT_SECOND`, `S3_BUCKET_PRIVATE_SECOND` and `S3_BUCKET_PUBLIC_SECOND` (`prod-private-c`, `prod-public-c`); rebuild `mon-1` in B (Tang, alerts); `tofu apply -var compute_location=fsn1` from `ci-1`; Ansible, Kamal; DNS to the new load balancer |
 | `account-locked` | Hetzner blocks the account | Read notice and abuse mailbox; call support; inform merchants; remove the cause; weigh open point 3 |
 | `deploy-failed` | `platform.deploy_failed` | Old version serving?; else `kamal rollback`; drop an invalid index; fix forward; redeploy |
 | `queue-backlog` | `platform.queue_backlog` | Find queue and shop; read dead letters; pause a dominating shop's group; add a worker; record |
@@ -404,13 +414,15 @@ Each `docs/runbooks/<name>.md` follows the template of [`31-docs.md`](./31-docs.
 | `capacity-high` | `platform.capacity_high`, `platform.capacity_unchecked`, `mail.quota_high` | Default: open `/capacity` and the row's usage source; confirm usage at the vendor; raise the limit or move load; edit the row and record the check; record |
 | `shop-restore` [P3] | One shop's data destroyed by an error (4.12) | Agree the restore point with the owner; restore to a drill node at that time; `pnpm ops:shop-restore --shop <id> --at <time>` (4.7; the shop's audit log gets `trust.journal.replayed`); check the shop's Health page; record |
 
+If creating a server fails with `resource_unavailable` (`db-restore`, `node-lost`, `location-lost`): the next type of 4.1 with at least the same memory, then the same type in B. `db-restore` then restores onto the standby (`db-2`: replication stopped, `pgbackrest restore --delta --type=time`), leaves the damaged primary untouched for comparison and builds a new standby later. At S the standby doubles as spare host for the application roles (Kamal role `spare`, firewall rows prepared).
+
 The founder acts on every runbook; the stand-in acts when the founder has not acknowledged within 30 minutes. A suspended mail provider holds messages; nothing fails over by itself ([`17`](./17-messaging.md)).
 
 ### 4.15 Hardening and operator access
 
 Baseline (Ansible role `baseline`): Debian 13 (image to verify); unattended security upgrades; reboot window Sunday 04:00–05:00 UTC, standby before primary; SSH with keys only, no root login, on the private interface only, FIDO2 keys for people; one sudo account per person; chrony; UTC; capped journald and Docker logs; containers non-root with `no-new-privileges`, all capabilities dropped and read-only root where possible.
 
-Operators and `ci-1` reach hosts and the `ops` hosts only through WireGuard on `mon-1`, one peer per device. Break-glass: the Hetzner console, or the OpenTofu variable `break_glass_ssh_cidr`, which opens port 22 to one address for at most one hour and writes `platform.break_glass`. Hetzner members are the founder and the stand-in, with two-factor login. The abuse mailbox forwards to the on-call address.
+Operators and `ci-1` reach hosts and the `ops` hosts only through WireGuard on `mon-1`, or on `ci-1` while location A is down, one peer per device. Break-glass: the Hetzner console, or the OpenTofu variable `break_glass_ssh_cidr`, which opens port 22 to one address for at most one hour and writes `platform.break_glass`. Hetzner members are the founder and the stand-in, with two-factor login. The abuse mailbox forwards to the on-call address.
 
 ### 4.16 Maintenance
 
@@ -454,7 +466,7 @@ Events written to `platform_audit_log` ([`21`](./21-auth.md)): `platform.deploy`
 - **Jobs:** `platform.alerts.evaluate` (every minute), `platform.capacity.check` (hourly), `platform.inventory.refresh` (daily 02:00 UTC), `platform.storage.mirror` (daily 03:00 UTC). Host timers run the pgBackRest tasks of 4.7; CI schedules the restore drill and the drift check.
 - **Routes:** `/healthz` through Caddy's port 8081 for the load balancer; `GET /internal/tls/allow?domain=` ([`17`](./17-messaging.md)); `www.{{domain}}/a/*` to Umami.
 - **Commands:** `pnpm deploy:<env>`, `pnpm db:migrate`, `pnpm ops:db-failover`, `pnpm ops:db-restore --to <time>`, `pnpm ops:restore-drill`, `pnpm ops:shop-restore` [P3], `pnpm ops:allowlist-check`, `pnpm ops:sse-rotate`, `pnpm ops:maintenance on|off` (stops the worker; Caddy answers `app` and `api` with 503 and `Retry-After: 300`; link hosts keep working).
-- **Environment, new:** `DATABASE_URL_QUEUE`, `ADMIN_SURFACE` (`app`, `ops`), `S3_SSE_C_KEY_<id>`, `S3_ENDPOINT_SECOND`, `S3_BUCKET_PRIVATE_SECOND`, `HCLOUD_READ_TOKEN_<PROJECT>` (worker), `HCLOUD_DNS_TOKEN_MAIL` (worker, project `prod-dns`), `PDF_RENDER_URL` (Gotenberg), `ERROR_REPORTING_DSN`, `ALERTMANAGER_URL`. Host secrets: `HCLOUD_DNS_TOKEN_ACME`, `PGBACKREST_REPO1_CIPHER_PASS`, `PGBACKREST_REPO2_CIPHER_PASS`, `LUKS_RECOVERY_<node>`, the internal CA key.
+- **Environment, new:** `DATABASE_URL_QUEUE`, `ADMIN_SURFACE` (`app`, `ops`), `S3_SSE_C_KEY_<id>`, `S3_ENDPOINT_SECOND`, `S3_BUCKET_PRIVATE_SECOND`, `S3_BUCKET_PUBLIC_SECOND`, `HCLOUD_READ_TOKEN_<PROJECT>` (worker), `HCLOUD_DNS_TOKEN_MAIL` (worker, project `prod-dns`), `PDF_RENDER_URL` (Gotenberg), `ERROR_REPORTING_DSN`, `ALERTMANAGER_URL`. Host secrets: `HCLOUD_DNS_TOKEN_ACME`, `PGBACKREST_REPO1_CIPHER_PASS`, `PGBACKREST_REPO2_CIPHER_PASS`, `LUKS_RECOVERY_<node>`, the internal CA key.
 - **Files:** `infra/egress.yaml`, `infra/oncall.yaml`, `infra/shopify-allowlist.txt`, `infra/monitoring/`, `docs/runbooks/`.
 
 ## 7. User interface
@@ -479,7 +491,7 @@ The ops console shows this chapter's data on `/health` and `/capacity` ([`19`](.
 
 ## 9. Acceptance checks
 
-1. A scan of every public address finds only ports 80 and 443 on the load balancer and UDP 51820 on `mon-1` (OPS-003).
+1. A scan of every public address finds only ports 80 and 443 on the load balancer and UDP 51820 on `mon-1` and `ci-1` (OPS-003).
 2. A capture on the private interface during a chat, a deploy and a backup shows no plaintext HTTP or PostgreSQL (OPS-004).
 3. A worker node missing from `infra/shopify-allowlist.txt` fails `pnpm ops:allowlist-check` and blocks the deploy (OPS-005).
 4. `edge` calling a host listed only for `worker` gets `egress_denied`, and the alert fires (OPS-006).
@@ -493,6 +505,7 @@ The ops console shows this chapter's data on `/health` and `/capacity` ([`19`](.
 12. A staging server created in a non-EU location appears in `infra_inventory` and raises `platform.region_violation` the next night (OPS-081).
 13. With the database stopped, a platform link host still answers (OPS-015).
 14. An event stream through load balancer and Caddy stays open for 5 minutes (4.3).
+15. With Hetzner's name servers unreachable, `status.{{domain}}` resolves through the secondary DNS (4.3).
 
 ## 10. Open points
 
@@ -503,8 +516,9 @@ The ops console shows this chapter's data on `/health` and `/capacity` ([`19`](.
 4. The second provider for `probe-1`. Default: Scaleway, `fr-par`, role `no_personal_data`.
 5. Location A. Default: `nbg1`; `fsn1` if `nbg1` lacks capacity.
 6. Merchant webhook endpoints [P3] ([`04-api.md`](./04-api.md) section 10) are arbitrary hosts, while `infra/egress.yaml` lists exact hosts per role (OPS-006). Default: one `worker` entry, used only by the webhook delivery, admits any public host on port 443; the dispatcher resolves each host and refuses private, loopback and link-local addresses before connecting; the entry carries no register key, because the merchant names its own recipient and the payload carries ids only. The owner confirms this reading of SEC-010 with [`41`](./41-privacy-security.md).
+7. Size S with `embed-local` as the primary embedding route (4.1, [`11`](./11-advisor.md) 4.2). Default: `app-1` stays a CPX32 unless the load test of profile S puts its memory p95 above 75 %; then it becomes a CPX42 (8 vCPU, 16 GB), about €34 a month more at S (69.99 instead of 35.99), which the cost table of 4.17 does not yet include.
 
-**To verify at build time:** prices and types with `hcloud`; Volume latency (4.1); whether Hetzner Firewalls filter private traffic; per-bucket credentials; alias-IP move time; the load balancer's TCP idle timeout; Caddy's Hetzner DNS module, CNAME following and shared storage with SSE-C; SSE-C with lifecycle and versioning; Clevis and Tang on the Debian 13 image; pg-boss grants for `app_tenant`; kamal-proxy loopback binding; the zone limit of Hetzner DNS; ntfy on iOS without a non-EU relay; Alertmanager mail through the transactional provider; the local S3 server; the `probe-1` price.
+**To verify at build time:** prices and types with `hcloud`; Volume latency (4.1); whether Hetzner Firewalls filter private traffic; per-bucket credentials; alias-IP move time; the load balancer's TCP idle timeout; Caddy's Hetzner DNS module, CNAME following and shared storage with SSE-C; SSE-C with lifecycle and versioning; Clevis and Tang on the Debian 13 image; pg-boss grants for `app_tenant`; kamal-proxy loopback binding; the zone limit of Hetzner DNS; ntfy on iOS without a non-EU relay; Alertmanager mail through the transactional provider; the local S3 server; the `probe-1` price; zone transfer with a TSIG key from Hetzner DNS to the secondary DNS and its provider's price (4.3); conditional writes for OpenTofu's S3 lock file on Hetzner Object Storage (4.5); Kamal's local-registry mode over its SSH connection as an alternative to image pulls from `ci-1` (4.2).
 
 **Conflicts and requests:** TLS ends on the nodes, not on the load balancer as the research proposed (SEC-017). `alerts.code` accepts only the dotted form `<module>.<condition>` ([`03-data-model.md`](./03-data-model.md)); 17 and 20 use it. Uncoded alerts of [`15`](./15-trust.md) and [`21`](./21-auth.md) need codes, proposed `trust.journal_backlog`, `trust.retention_step_failed`, `trust.request_overdue`, `auth.limiter_fault`, `auth.token_exchange_rejected`, `auth.refresh_expiring`. The business model's infrastructure figures (137, 315, 700) must move to 4.17. [`41`](./41-privacy-security.md): register entries for Let's Encrypt and `probe-1`; SEC-026 read as applying to application metrics. [`10`](./10-shopify-app.md): the reserved slugs of 4.3. The foundation's allow-list gains `infra_inventory`, its variables the list of section 6.
 

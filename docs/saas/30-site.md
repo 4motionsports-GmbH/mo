@@ -65,7 +65,7 @@ The site turns a shop owner who has never heard of `{{product_name}}` into a dem
 ### 3.5 Trust and legal
 
 - **WEB-024** [P1] The trust page must show the six sentences of `compliance.eu_statement` verbatim, the key the app and the agreement also use.
-- **WEB-025** [P1] The sub-processor page must be built from `packages/platform/compliance/subprocessors.json`, with announced changes, their dates and an Atom feed.
+- **WEB-025** [P1] The sub-processor page must be built from `packages/platform/compliance/subprocessors.json`, with each entry's chain (entity, address, contact, locations, function), announced changes, their dates and an Atom feed.
 - **WEB-026** [P1] The measures page must be built from the file that also feeds Annex 2 of the agreement.
 - **WEB-027** [P1] Every legal page of section 4.7 must be live before the first pilot goes live, linked in every footer, with version and valid-from date.
 - **WEB-028** [P1] A page whose lawyer column in section 4.7 is not "No" must not build for production without a recorded lawyer review.
@@ -124,7 +124,7 @@ Paths are lower-case ASCII, words joined by `-`, umlauts transliterated (ä → 
 | Trust | `/sicherheit` | `/en/security` | P1 | yes |
 | Demo · sent | `/demo` · `/demo/danke` | `/en/demo` · `/en/demo/thanks` | P1 | yes · no |
 | Contact · sent | `/kontakt` · `/kontakt/danke` | `/en/contact` · `/en/contact/thanks` | P1 | yes · no |
-| Legal hub · imprint · website privacy policy | `/rechtliches` · `/impressum` · `/datenschutz` | `/en/legal` · `/en/legal-notice` · `/en/privacy` | P1 | yes |
+| Legal hub · imprint · privacy policy (website and accounts) | `/rechtliches` · `/impressum` · `/datenschutz` | `/en/legal` · `/en/legal-notice` · `/en/privacy` | P1 | yes |
 | Terms (B2B) · data processing agreement | `/agb` · `/avv` | `/en/terms` · `/en/dpa` | P1 | yes |
 | Measures · sub-processors (feed: `.xml`) | `/rechtliches/tom` · `/rechtliches/unterauftragsverarbeiter` | `/en/legal/measures` · `/en/legal/subprocessors` | P1 | yes |
 | Security policy · accessibility statement | `/rechtliches/sicherheitsrichtlinie` · `/barrierefreiheit` | `/en/legal/security-policy` · `/en/accessibility` | P1 | yes |
@@ -168,7 +168,7 @@ Sections in this order. A section or sentence of a later phase than `phase` is h
 | --- | --- | --- |
 | Eyebrow | Für Shopify-Shops mit erklärungsbedürftigen Produkten | For Shopify shops whose products need explaining |
 | Heading, P1 | Fachberatung in Ihrem Shop, aus Ihrem eigenen Wissen. | Specialist advice in your shop, from your own knowledge. |
-| Heading, from P2 | Fachberatung, die sich an jeden Kunden erinnert. | Specialist advice that remembers every customer. |
+| Heading, from P2 | Fachberatung, die sich an Ihre Stammkunden erinnert – wenn sie zustimmen. | Specialist advice that remembers your returning customers – when they agree. |
 | Lead, P1 | {{product_name}} beantwortet Produktfragen aus Ihrem Katalog und Ihren Richtlinien und empfiehlt passende Produkte. | {{product_name}} answers product questions from your catalog and your policies and recommends fitting products. |
 | Lead, from P2 | {{product_name}} beantwortet Produktfragen, erinnert sich an wiederkehrende Kunden, die zugestimmt haben, und schlägt Mails vor, die erst nach Ihrer Freigabe hinausgehen. | {{product_name}} answers product questions, remembers returning customers who agreed, and drafts mails that go out only after your approval. |
 | Buttons and line | Section 4.3 | Section 4.3 |
@@ -254,7 +254,7 @@ Preview builds show the placeholders `[[ERGEBNIS: proof.json]]` and `[[ZITAT: te
 | F5 | Ersetzt {{product_name}} mein E-Mail-Werkzeug? – Nein. Newsletter bleiben in Ihrem Werkzeug; {{product_name}} sendet einzelne, persönliche Mails nach Ihrer Freigabe. From P3: Zielgruppen und Ereignisse kann es an Ihr Werkzeug übergeben. | Does {{product_name}} replace my e-mail tool? – No. Newsletters stay in your tool; {{product_name}} sends single personal mails after your approval. From P3: it can hand audiences and events to your tool. | P2 |
 | F6 | Welche Sprachen und Länder? – Der Berater spricht Deutsch und Englisch. `unlisted`: In der Pilotphase richten wir Shops aus {countries} ein. `listed`: {{product_name}} steht Shops aus {countries} offen. Weitere Länder folgen, sobald ihre Rechtstexte geprüft sind. | Which languages and countries? – The advisor speaks German and English. `unlisted`: during the pilot phase we set up shops from {countries}. `listed`: {{product_name}} is open to shops from {countries}. Further countries follow once their legal texts are reviewed. | P1 |
 | F7 | Wie schnell bin ich startklar? – Den Berater sehen Sie in wenigen Tagen in Ihrem Shop. From P2: Die Kundenanalyse sehen Sie am Tag der Installation. Mails an Kunden gehen erst, wenn Sie die Rechtstexte bestätigt haben. | How soon can I start? – You see the advisor in your shop within days. From P2: you see the Customer X-ray on the day you install. Mails to customers start only after you confirm the legal texts. | P1 |
-| F8 | Kann ich kündigen und meine Daten mitnehmen? – Ja. Sie wechseln jederzeit in den kostenlosen Tarif oder deinstallieren die App; bezahlte Tarife laufen je 30 Tage. Den Export erhalten Sie in jedem Tarif kostenlos. 28 Tage nach der Deinstallation löschen wir die Daten Ihres Shops. | Can I cancel and take my data with me? – Yes. You can move to the Free plan or uninstall the app at any time; paid plans run per 30 days. Export is free on every plan. 28 days after uninstalling, we delete your shop's data. | P1 |
+| F8 | Kann ich kündigen und meine Daten mitnehmen? – Ja. Sie wechseln jederzeit in den kostenlosen Tarif oder deinstallieren die App; bezahlte Tarife laufen je 30 Tage. Den Export erhalten Sie in jedem Tarif kostenlos. 28 Tage nach der Deinstallation löschen wir die Daten Ihres Shops. Sicherungskopien laufen danach innerhalb von 35 Tagen aus. | Can I cancel and take my data with me? – Yes. You can move to the Free plan or uninstall the app at any time; paid plans run per 30 days. Export is free on every plan. 28 days after uninstalling, we delete your shop's data. Backup copies then expire within 35 days. | P1 |
 
 **11 · Final call to action.**
 
@@ -348,7 +348,7 @@ Every version of a contract document (terms, processing agreement, measures, sub
 | Page | Required content | Source | Lawyer |
 | --- | --- | --- | --- |
 | Imprint | § 5 DDG: company, legal form, address, representatives, e-mail and a second fast contact, register and number, VAT id (field list to verify) | `company.json` | Once, before P1 |
-| Website privacy policy | Controller `{{company}}`, `privacy@{{domain}}`; delivery without request logs; cookieless counting; requests (fields, purpose, basis, retention, mail senders); security reports; recipients; rights; supervisory authority (O36 d) | Site document | Yes |
+| Privacy policy (website and accounts) | Controller `{{company}}`, `privacy@{{domain}}`; delivery without request logs; cookieless counting; requests (fields, purpose, basis, retention, mail senders); security reports; staff accounts, memberships, sign-in and sessions ([`21-auth.md`](./21-auth.md): data, basis Art. 6(1)(b), retention, `audit_log` 24 months, IP-hash rotation); billing state via Shopify; support requests and the support mailbox provider ([`31-docs.md`](./31-docs.md)); AI-literacy acknowledgements (TRU-067); notification and incident mails; security logs and incident handling; recipients from the register; rights, among them the objection to processing under Art. 6(1)(f); supervisory authority (O36 d) | Site document | Yes |
 | Terms (B2B) | Scope, plans by reference to the pricing page, billing through Shopify, availability, liability, Data Act switching, law, binding language; drafted by the lawyer | Contract document | Yes |
 | Data processing agreement | The generic version [`15`](./15-trust.md) renders; concluded in the app (TRU-062) | Contract document | Yes |
 | Measures · sub-processors | [`41`](./41-privacy-security.md) 4.7 from the Annex 2 file · active and planned entries, announced changes with both dates, version history, Atom feed | Measures file · register | With the agreement |

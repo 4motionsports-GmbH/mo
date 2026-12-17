@@ -13,9 +13,9 @@ Legal facts come from [`research/eu-legal-requirements.md`](./research/eu-legal-
 | --- | --- |
 | Consent model, resolver, ledger, `trust.applyConsent`; consent texts with attestation; widget capture with double opt-in; confirm and unsubscribe pages; suppression | P1 |
 | Jurisdiction policies DE and AT plus the strict EU template; gate chain for transactional mail | P1 |
-| Data requests from Shopify, the data-request page and the admin; erasure of what the platform holds; erasure and purge plans; retention engine; trust journal and replay; offboarding, shop export, shop purge | P1 |
+| Data requests from Shopify, the data-request page and the admin; erasure of what the platform holds; erasure tombstones (CUS-054); erasure and purge plans; retention engine; trust journal and replay; offboarding, shop export, shop purge | P1 |
 | Processing agreement before the first import; legal-centre documents; AI-disclosure rules; AI-literacy acknowledgement | P1 |
-| Shopify consent intake and write-back; evidence import with attestation; full gate chain for marketing; objections; `trust.mayPersonalise`; consent card; erasure tombstones and erasure across the customer mirror | P2 |
+| Shopify consent intake and write-back; evidence import with attestation; full gate chain for marketing; objections; `trust.mayPersonalise`; consent card; erasure across the customer mirror | P2 |
 | Erasure request to Shopify; soft opt-in where a policy allows it; e-mail-tool evidence; further countries as policy rows; consent and data requests in the customer account | P3 |
 
 ## 2. Concepts
@@ -25,7 +25,7 @@ Legal facts come from [`research/eu-legal-requirements.md`](./research/eu-legal-
 | Act | One statement about a person's consent from one source (widget, link, Shopify, import, member, mail event). The resolver, a pure function, turns acts into the state. |
 | Evidence | What proves an act: the text version verbatim, surface, language, time and IP of request and confirmation, token hash, the confirmation mail as sent; for imports the batch and its attestation. |
 | Consent text | An immutable, versioned text for one surface, country and language. Served only while attested. |
-| Purpose | What a consent text covers: `marketing`, `personalisation` (personal recommendations from purchase and conversation data), `summary`, `contact`. |
+| Purpose | What a consent text covers: `marketing`, `personalisation` (personal recommendations from purchase and conversation data: the content of mails, the advisor's memory in later visits, and the evaluation of which recommendations the person clicks and buys; 4.4), `summary`, `contact`. |
 | Jurisdiction policy | A platform row per country: served or not, and the rules for consent, evidence and requests. |
 | Policy country | The country whose policy governs a person: the default address country, else the storefront market of the capture, else the shop's country. |
 | Evidence class | How well an imported consent is proven: `doi_proven`, `single`, `unknown`. |
@@ -102,7 +102,7 @@ Legal facts come from [`research/eu-legal-requirements.md`](./research/eu-legal-
 
 ### 3.9 Data requests
 
-- **TRU-040** [P1] Every request, from Shopify, the data-request page or a member, must become a `dsr_requests` row due after 30 days, which meets both Shopify's and the GDPR's deadline.
+- **TRU-040** [P1] Every request, from Shopify, the data-request page or a member, must become a `dsr_requests` row due at the earlier of `received_at` + 30 days and the same date one calendar month later (or the last day of that month if it has no such date), at end of day Europe/Berlin, which meets both Shopify's and the GDPR's deadline.
 - **TRU-041** [P1] Owners and admins must be notified on arrival and 7 days before the deadline (`trust.request`), and an overdue request must alert the operator.
 - **TRU-042** [P1] `customers/redact` must erase without waiting for a member, and `customers/data_request` must build the person's export for the merchant.
 - **TRU-043** [P1] A data-request link must act only for the address it was mailed to and must change nothing on `GET`.
@@ -131,7 +131,7 @@ Legal facts come from [`research/eu-legal-requirements.md`](./research/eu-legal-
 
 - **TRU-058** [P1] On uninstall, `shop.offboard` must stop sends and jobs, make the data read-only, build the full export and mail the export link to the owners.
 - **TRU-059** [P1] A shop must be purged 28 days after uninstall unless a newer installation exists, checked again immediately before deletion.
-- **TRU-060** [P1] A purge must delete every tenant row and object of the shop, its provider tenant and domain, and last its data key.
+- **TRU-060** [P1] A purge must delete every tenant row and object of the shop, its provider tenant and domain, the providers' records of its mails (`mail.forgetShop`, 4.14), and last its data key.
 - **TRU-061** [P1] After a purge, every link of the shop must answer the static page `shop_gone` with status 410.
 
 ### 3.13 Agreement, legal centre, audit and AI
@@ -143,6 +143,7 @@ Legal facts come from [`research/eu-legal-requirements.md`](./research/eu-legal-
 - **TRU-066** [P1] The AI notice, the AI label and the machine-readable marker must stay whatever the settings, plan or text edits.
 - **TRU-067** [P1] A staff user must acknowledge the AI-literacy material before their first approval, attestation or Brain publication.
 - **TRU-068** [P2] Profiles and advisor memory must stay off where the policy requires an impact assessment, until an owner attests one (`dpia`).
+- **TRU-069** [P1] Every link page (`/c/`, `/u/`, `/d/`, `/d`, `/o/` and the static pages `link_invalid` and `shop_gone`) must meet WCAG 2.2 AA (legal floor 2.1 AA, EN 301 549), pass axe in both languages and in every colour scheme it offers, work by keyboard alone, and appear in the widget's conformance statement (WGT-053).
 
 ## 4. Behaviour in detail
 
@@ -195,7 +196,9 @@ Platform defaults are versioned files in `packages/modules/trust/texts/`, one pe
 | `shopify_form` | Record of the text the shop's own forms show | as attested | P2 |
 | `account_extension` | Customer-account block | `marketing`, `personalisation` | P3 |
 
-Default: the marketing text names personal recommendations from purchases and conversations, because whether a plain newsletter consent covers profiling is open (lawyer question 3).
+Every text with the purpose `personalisation` (`capture_marketing`, `consent_card`, `account_extension`) names each use the purpose grants: mail content chosen from purchases and conversations; the advisor's memory of conversations and purchases in later visits (ADV-060, use `advice`); and the evaluation of which recommendations the person clicks and buys (TRU-032, use `measure`). The sentence naming the uses is a fixed part of the text, like the purpose. Default: one purpose and one checkbox for all three, because whether a plain newsletter consent covers profiling is open (lawyer question 3; whether one checkbox suffices: [`41-privacy-security.md`](./41-privacy-security.md) L21).
+
+The `capture_service` text says that the address is kept with the request and for how long, because a `summary` or `contact` capture finds or creates a customer row (4.3 step 3). `{period}` is filled in when the text is served: the longest of the shop's windows `contact`, `conversation` and `outreach_work` (4.12), in months, rounded up. With any of them at 0, the clause from „und löscht“ reads „und löscht sie, wenn Sie es verlangen.“ / "and deletes it when you ask."
 
 `trust.consentCardDue` offers the consent card to a signed-in customer (proof level 2) who is `not_subscribed` and unsuppressed. It skips anyone with a `declined` or opt-out in 12 months or asked within `trust.consent_card.interval_days` (`customers.consent_card_asked_at`, set by Trust whenever the card is offered). „Ja“ still starts a double opt-in, because a shop session proves the account, not the mailbox; „Nein“ writes a `declined` row and changes nothing. The widget learns that the card is due from `consent_card_due` in the answer of the session exchange [P2] and sends the answer `yes` or `no` to `POST /v1/widget/consent` ([`04-api.md`](./04-api.md) section 2).
 
@@ -258,7 +261,7 @@ Soft opt-in stays off until the lawyer confirms the conditions of § 7(3) UWG an
 
 ### 4.9 Objections and personalisation
 
-`trust.recordObjection({ customerId, kind })`: `marketing` applies `unsubscribed` with suppression `objection`; `profiling` sets `customers.profiling_objected_at`, has 14 and 11 delete the AI and need profiles, and emits `trust.consent.changed` with `change: objection`. `trust.mayPersonalise({ customerId, use })`, `use` ∈ `advice` (11), `profile` (14), `measure`: false when erased, objected, unsubscribed or suppressed; true when subscribed under a text with `personalisation`; otherwise as `personalisation_basis` says.
+`trust.recordObjection({ customerId, kind })`: `marketing` applies `unsubscribed` with suppression `objection`; `profiling` sets `customers.profiling_objected_at`, has 14 and 11 delete the AI and need profiles, stops 14's derived facts (CUS-063), and emits `trust.consent.changed` with `change: objection`. `trust.mayPersonalise({ customerId, use })`, `use` ∈ `advice` (11), `profile` (14), `measure`: false when erased, objected, unsubscribed or suppressed; true when subscribed under a text with `personalisation`; otherwise as `personalisation_basis` says.
 
 ### 4.10 Data requests
 
@@ -270,6 +273,8 @@ Soft opt-in stays off until the lawyer confirms the conditions of § 7(3) UWG an
 | Page `/d/` | access, erasure, objections | Link mailed to the address | Per `trust.requests.mode` |
 | Member, `/trust/requests` or customer page | all, also rectification | Member confirms the identity check | The member acts |
 
+`customers/data_request` exports the orders with the payload's Shopify id and the ids in `orders_requested`, also when no `customers` row matched.
+
 Default: `trust.requests.mode` is `automatic`, under the agreement's standing instruction; `review` holds page requests for a member's click within the deadline. Rectification happens in Shopify or on the customer; transcripts are records and are not rewritten.
 
 1. Every mail carries `/d/<token>` (ref: its `outbound_messages` row). `/d` without a token takes an address and mails `data_request_notice` with a link; the answer is always „Falls wir Daten zu dieser Adresse haben, erhalten Sie eine E-Mail.“
@@ -280,14 +285,14 @@ Unsubscribe: `GET /u/<token>` (ref: its `outbound_messages` row) shows the shop 
 
 ### 4.11 Erasure
 
-`trust.erasePerson({ customerId | emailHash, trigger, requestId })`:
+`trust.erasePerson({ customerId | emailHash | shopifyCustomerId, orderIds?, trigger, requestId })`:
 
-1. Resolve the person: customer row, identities, Shopify id, address hashes, linked visitors.
-2. In one transaction, cancel the person's pending outbox rows and queued messages, then run every erasure-plan entry (`<module>.erasePersonData(tx, person)`, treatment `delete`, `anonymise` or `retain` with reason; the target-state rows an entry queues, such as the empty tag set, are delivered) and delete ledger, requests and customer. The same transaction writes suppression `erasure` and tombstone [P2], neither for trigger `retention` (4.12), and the journal row, and emits `trust.person.erased`.
+1. Resolve the person: customer row, identities, Shopify id, address hashes, linked visitors. For `customers/redact` pass the payload's `customer.id`, the hash of `customer.email` and `orders_to_redact`; for `customers/delete` the Shopify id. The person is the union of what any of them finds. Without a `customers` row the erasure still runs every module's `erasePersonData` for the Shopify id and the order ids: [`14-customers.md`](./14-customers.md) anonymises every `orders` row whose `shopify_customer_id` matches or whose `shopify_order_id` is in `orderIds`, and [`18-proof.md`](./18-proof.md) nulls the visitor and conversation links of their attributions.
+2. In one transaction, cancel the person's pending outbox rows and queued messages, then run every erasure-plan entry (`<module>.erasePersonData(tx, person)`, treatment `delete`, `anonymise` or `retain` with reason; the target-state rows an entry queues, such as the empty tag set, are delivered) and delete ledger, requests and customer. The same transaction writes suppression `erasure` and tombstone, neither for trigger `retention` (4.12), and the journal row, and emits `trust.person.erased`.
 3. After commit: delete objects, call `forgetRecipient` per provider, and [P3] queue Shopify's consent off, then `customerRequestDataErasure` (TRU-051).
 4. Close the request. A failure retries with backoff and alerts after 24 hours (`trust.erasure_failing`, warning).
 
-Retained: `ai_calls` counts without conversation and without a `subject_id` that names the person or one of their deleted rows, billing usage (`billing.erasePersonData` nulls `usage_events.visitor_id` and keeps the counts), audit entries with ids only, the `dsr_requests` row with the hash, and the person's `exports` rows without `subject_id` and `storage_path` (status `expired`; the files are deleted after commit). A tombstone is deleted 30 days after Shopify confirmed its erasure, else at purge.
+Retained: `ai_calls` counts without conversation and without a `subject_id` that names the person or one of their deleted rows, billing usage (`billing.erasePersonData` nulls `usage_events.visitor_id` and keeps the counts), audit entries with ids only, the `dsr_requests` row with the hash, and the person's `exports` rows without `subject_id` and `storage_path` (status `expired`; the files are deleted after commit). A tombstone is deleted 30 days after Shopify confirmed its erasure, else at purge. [P3] A `customers/redact` or `customers/delete` for a Shopify id whose tombstone is `requested` sets `shopify_state = 'confirmed'` and `shopify_confirmed_at = now()` and erases nothing further. A tombstone `requested` for more than 10 days raises `trust.shopify_erasure_unconfirmed` (warning, audience `shop`, so a Trust attention item; checked by `trust.deadlines.check`).
 
 ### 4.12 Retention classes
 
@@ -304,7 +309,7 @@ Retained: `ai_calls` counts without conversation and without a `subject_id` that
 | `mirror` | tables that mirror Shopify: the catalog (13); customers, orders, order lines and refunds with their facts and profiles (14); rows follow Shopify (delete webhooks, reconcile) and erasure, and go with the purge | Shopify's state | — | — |
 | `fixed` | tables whose owner chapter states a window, written `fixed: <window>`, e.g. `audit_log` 24 months; the measurement tables of [`18-proof.md`](./18-proof.md) section 5 (`attribution_tokens` 67 days after the last anchor, `attributions` and `storefront_daily` 25 months, `experiment_assignments` 30 days after the conclusion); `fixed: until purge` for rows that live as long as the shop's data, `fixed: kept` for platform rows that no purge deletes | as stated | as stated | fixed |
 
-A window stated in months is stored in days (`retention_policies.window_days`) as months × 365 / 12, rounded up (3 → 92, 6 → 183, 12 → 365, 24 → 730, 36 → 1,095, 60 → 1,825, 120 → 3,650); screens show months. A `contact` deletion runs `trust.erasePerson` with trigger `retention`, which writes neither suppression nor tombstone. Suppressions, attestations, texts and agreements stay until purge. `trust.retention.run` runs nightly per shop, batch by batch, one step per class.
+A window stated in months is stored in days (`retention_policies.window_days`) as months × 365 / 12, rounded up (3 → 92, 6 → 183, 12 → 365, 24 → 730, 36 → 1,095, 60 → 1,825, 120 → 3,650); screens show months. A `contact` deletion runs `trust.erasePerson` with trigger `retention`, which writes neither suppression nor tombstone. Before the run deletes `outbound_messages` rows of the classes `consent_evidence` and `outreach_work`, it appends their provider message ids to `platform/mail-forget/<month>/<shop_id>.jsonl`; on the first night of a month it calls `mail.forgetShop` with the previous month's ids and treats `done` and `manual` as the purge does (4.14), with one alert per provider and month. Suppressions, attestations, texts and agreements stay until purge. `trust.retention.run` runs nightly per shop, batch by batch, one step per class.
 
 ### 4.13 Trust journal and replay
 
@@ -324,7 +329,7 @@ When the database is down, the edge writes a verified unsubscribe to `platform/t
 | 0–28 | The export link lasts 7 days and is renewable to stored owner addresses (AUT-041). |
 | 28 | `shop.purge` re-checks for a newer installation, then calls `trust.purgeShop`. |
 
-The purge deletes per purge plan (`<module>.purgeShopData`), the objects under `shops/<shop_id>/`, provider tenant, domain and zone records, and the data key last. The shop row keeps only id, organization, status `purged`, its not-null flags, a domain hash (`domain_hash`, SHA-256 of the lower-case `myshopify_domain`) and `purged_at`, and the trial record of [`22-billing.md`](./22-billing.md) remains; the purge of an organization's last shop clears the organization's name and keeps its row. `shop.purged` is emitted. Default grace period: 28 days, because Shopify's API terms require deletion within 30 days of uninstall and 2 days absorb a failed run. A reinstall before day 28 cancels the order (clears `purge_due_at`) and revokes the export link; data return as they were, with sends off until the owner resumes them. The consent evidence is part of the full export and, on every plan, downloadable alone: per person as PDF, per shop as ZIP (PRD-043).
+The purge deletes per purge plan (`<module>.purgeShopData`), the objects under `shops/<shop_id>/`, provider tenant, domain and zone records, and the data key last. Before the shop's `outbound_messages` rows go, it writes their provider message ids per provider to `platform/mail-forget/<shop_id>/<provider>.json`, outside `shops/<shop_id>/`, and calls `mail.forgetShop(shopId, providerMessageIds)` on every provider that carried the shop's mail ([`17-messaging.md`](./17-messaging.md) 4.2); a `done` deletes the file. A provider without a deletion API answers `manual`, which raises one `trust.erasure_failing` (critical) per provider and purge under the internal shop, naming the shop, the provider, the message count and the file. It is due 30 days after the uninstall; the operator settles it with the provider under the runbook `data-request-overdue` and closes it only with the provider's written confirmation (`confirm_provider_deletion` on the ops console's `/health`, [`19-admin-app.md`](./19-admin-app.md) 7.5), which deletes the file. No address is kept for the task (O44 b). The shop row keeps only id, organization, status `purged`, its not-null flags, a domain hash (`domain_hash`, SHA-256 of the lower-case `myshopify_domain`) and `purged_at`, and the trial record of [`22-billing.md`](./22-billing.md) remains; the purge of an organization's last shop clears the organization's name and keeps its row. `shop.purged` is emitted. Default grace period: 28 days, because Shopify's API terms require deletion within 30 days of uninstall and 2 days absorb a failed run. A reinstall before day 28 cancels the order (clears `purge_due_at`) and revokes the export link; data return as they were, with sends off until the owner resumes them. The consent evidence is part of the full export and, on every plan, downloadable alone: per person as PDF, per shop as ZIP (PRD-043). A Data Act switch ([`41-privacy-security.md`](./41-privacy-security.md) 4.17) ends by withdrawal or by an uninstall, which starts this timeline at day 0.
 
 ### 4.15 Attestations
 
@@ -370,7 +375,7 @@ pii class in brackets where it is not `none`; `_enc` columns are encrypted with 
 | `suppressions` | `shop_id`, `id`, `email_hash`, `key_id`, `reason`, `scope`, `source`, `created_at`, `expires_at`, `lifted_at`, `lifted_by`, `lift_reason` | One unlifted row per `(shop_id, email_hash, reason)`; until purge; lifted rows 30 days |
 | `jurisdiction_policies` (platform) | `country`, `version`, `status`, `rules` jsonb, `legal_refs`, `lawyer_ref`, `reviewed_by`, `reviewed_at` | One active row per country; never deleted |
 | `dsr_requests` | `shop_id`, `id`, `kind` (`access`, `erasure`, `rectification`, `restriction`, `objection_marketing`, `objection_profiling`; `restriction` under Art. 18 suppresses marketing, holds profiling, keeps the data and excludes it from every model input until lifted), `source` (`shopify`, `page`, `member`), `customer_id`, `email_hash`, `shopify_customer_id`, `received_at`, `due_at`, `status` (`open`, `waiting`, `done`, `rejected`, `failed`), `identity_check`, `export_id`, `note` [content], `closed_at` | Index `(shop_id, status, due_at)`; `dsr` |
-| `erasure_tombstones` [P2] | `shop_id`, `id`, `email_hashes` bytea[] (32-byte hashes), `key_id`, `shopify_customer_id`, `erased_at`, `trigger`, `shopify_state` (`not_requested`, `requested`, `confirmed`), `shopify_confirmed_at` | Unique `(shop_id, shopify_customer_id)`; section 4.11 |
+| `erasure_tombstones` | `shop_id`, `id`, `email_hashes` bytea[] (32-byte hashes), `key_id`, `shopify_customer_id`, `erased_at`, `trigger`, `shopify_state` (`not_requested`, `requested`, `confirmed`) [P3], `shopify_confirmed_at` [P3] | Unique `(shop_id, shopify_customer_id)`; section 4.11 |
 | `retention_policies` | `shop_id`, `class`, `window_days`, `previous_days`, `effective_from`, `updated_by` | Unique `(shop_id, class)`; no row means the default |
 | `retention_runs` | `shop_id`, `id`, `started_at`, `finished_at`, `outcome`, `counts` jsonb, `errors` jsonb | 24 months |
 | `exports` | `shop_id`, `id`, `kind` (`shop`, `person`, `evidence_person`, `evidence_shop`), `subject_id`, `status`, `storage_path`, `bytes`, `sha256`, `expires_at`, `downloads` | Files 7 days; rows `dsr` |
@@ -396,11 +401,11 @@ Runtime roles get INSERT and SELECT on `consent_events` and `attestations`, and 
 
 **Jobs:** `trust.dsr.process`, `trust.retention.run` (nightly per shop), `trust.export.build`, `shop.offboard`, `shop.purge`; new: `trust.doi.expire` (hourly), `trust.journal.export` (every minute), `trust.journal.replay` (every 5 minutes, and on demand with a restore point), `trust.deadlines.check` (daily: request deadlines, attestation expiry, text retirement, agreement notices).
 
-**Events:** emits `trust.consent.changed` (`customer_id`, `change`: `state` or `objection`), `trust.person.erased`, `shop.purged`, and the new `trust.request.received` and `trust.attestation.required`, which feed the notifications `trust.request` and `trust.attestation`. Consumes `shop.uninstalled` and `mail.message.complained`. **Alert codes:** `trust.journal_backlog` (warning: unexported journal rows older than 5 minutes; critical: older than 10 minutes), `trust.retention_step_failed` (warning), `trust.request_overdue` (critical: a data request 3 days before its deadline without an answer), `trust.erasure_failing` (warning: an erasure still failing 24 hours after it started).
+**Events:** emits `trust.consent.changed` (`customer_id`, `change`: `state` or `objection`), `trust.person.erased`, `shop.purged`, and the new `trust.request.received` and `trust.attestation.required`, which feed the notifications `trust.request` and `trust.attestation`. Consumes `shop.uninstalled` and `mail.message.complained`. **Alert codes:** `trust.journal_backlog` (warning: unexported journal rows older than 5 minutes; critical: older than 10 minutes), `trust.retention_step_failed` (warning), `trust.request_overdue` (critical: a data request 3 days before its deadline without an answer), `trust.erasure_failing` (warning: an erasure still failing 24 hours after it started; also a provider's `manual` answer to an erasure, a purge (critical) or the monthly retention batch, 4.12 and 4.14), `trust.shopify_erasure_unconfirmed` [P3] (warning, audience `shop`: an erasure requested at Shopify unconfirmed after 10 days, 4.11).
 
 **Settings:** `legal.imprint` (company, legal form, address, representatives, register, VAT id, contact), `legal.imprint_url`, `legal.privacy_url` [P1]; `trust.requests.mode` (`automatic`) [P1]; `trust.consent_card.interval_days` (90; 0 disables) [P2]; `trust.shopify_erasure` (`false`) [P3].
 
-**Audit events** through `platform.audit`, one per member or operator action, readable by owners and admins at `/trust/audit` (AUT-065): `trust.consent.recorded`, `trust.suppression.lifted`, `trust.text.attested`, `trust.attestation.revoked`, `trust.agreement.accepted`, `trust.request.closed`, `trust.person.erased`, `trust.retention.changed`, `trust.export.downloaded`. `trust.policy.changed` and `trust.journal.replayed` concern no single shop and go to `platform_audit_log`; a one-shop restore [P3] writes the shop's row ([`04-api.md`](./04-api.md) section 19).
+**Audit events** through `platform.audit`, one per member or operator action, readable by owners and admins at `/trust/audit` (AUT-065): `trust.consent.recorded`, `trust.suppression.lifted`, `trust.text.attested`, `trust.attestation.revoked`, `trust.agreement.accepted`, `trust.request.closed`, `trust.person.erased`, `trust.retention.changed`, `trust.export.downloaded`. `trust.policy.changed`, `trust.journal.replayed` and `trust.provider_deletion.confirmed` (4.14) concern no single shop and go to `platform_audit_log`; a one-shop restore [P3] writes the shop's row ([`04-api.md`](./04-api.md) section 19).
 
 **Feature flags and entitlement keys:** none. A legal permission is never a flag (TRU-020), and nothing here is gated by a plan (BIL-010).
 
@@ -414,20 +419,21 @@ Screen frame and permissions: [`19-admin-app.md`](./19-admin-app.md).
 - **Rechtstexte** (`/trust/texts`): surface × country × language with version, state, attestation and the difference to the platform default; „Bestätigen“ / "Confirm", „Beschreibung bearbeiten“ / "Edit description".
 - **Datenanfragen** (`/trust/requests`): deadline, kind, source, state; „Export erstellen“, „Löschen“, „Als erledigt markieren“, „Anfrage erfassen“.
 - **Aufbewahrung** (`/trust/retention`): one row per class, anchor in an `InfoTip`; a shorter window shows „In 7 Tagen werden {n} Einträge gelöscht.“ / "In 7 days, {n} records will be deleted."
-- **Shop-Daten** (`/trust/data`): „Alle Daten exportieren“ / "Export all data" and the timeline of 4.14.
+- **Shop-Daten** (`/trust/data`): „Alle Daten exportieren“ / "Export all data" and the timeline of 4.14; „Anbieterwechsel ankündigen“ / "Announce a switch" and „Wechsel zurücknehmen“ / "Withdraw the switch" ([`41-privacy-security.md`](./41-privacy-security.md) 4.17).
 - **Customer, tab Einwilligung:** state, level, source, date, text version, ledger timeline; „Nachweis herunterladen (PDF)“ / "Download evidence (PDF)"; „Abmeldung erfassen“ / "Record opt-out" with a reason.
 
 Shopper pages follow `brand.address_form`; the lines show „Sie“.
 
 | Key | German | English |
 | --- | --- | --- |
-| `text.capture_marketing` (default) | Ja, ich möchte von {shop} per E-Mail persönliche Empfehlungen und Angebote erhalten, abgestimmt auf meine Einkäufe und meine Gespräche mit dem Berater. Abmelden kann ich mich jederzeit über den Link in jeder E-Mail. | Yes, I want personal recommendations and offers from {shop} by e-mail, based on my purchases and my conversations with the advisor. I can unsubscribe at any time through the link in every e-mail. |
+| `text.capture_marketing` (default) | Ja, ich möchte von {shop} per E-Mail persönliche Empfehlungen und Angebote erhalten, abgestimmt auf meine Einkäufe und meine Gespräche mit dem Berater. Dafür darf sich der Berater bei späteren Besuchen an meine Gespräche und Käufe erinnern, und {shop} darf auswerten, welche Empfehlungen ich anklicke und kaufe. Abmelden kann ich mich jederzeit über den Link in jeder E-Mail. | Yes, I want personal recommendations and offers from {shop} by e-mail, based on my purchases and my conversations with the advisor. For this, the advisor may remember my conversations and purchases on later visits, and {shop} may evaluate which recommendations I click and buy. I can unsubscribe at any time through the link in every e-mail. |
+| `text.capture_service` (default) | Wir verwenden Ihre Angaben, um Ihre Anfrage zu beantworten. {shop} speichert Ihre Adresse mit der Anfrage und löscht sie spätestens {period} nach Ihrem letzten Kontakt, sofern Sie bis dahin nichts bestellen und keine E-Mails abonnieren. | We use your details to answer your request. {shop} keeps your address with the request and deletes it at the latest {period} after your last contact, unless you order or subscribe to e-mails by then. |
 | `confirm.button` · `confirm.done` | Anmeldung bestätigen · Danke, Ihre Anmeldung ist bestätigt. | Confirm sign-up · Thank you, your sign-up is confirmed. |
 | `confirm.expired` | Dieser Link ist abgelaufen. Sie können sich im Shop erneut eintragen. | This link has expired. You can sign up again in the shop. |
 | `unsubscribe.button` · `unsubscribe.done` | Abmelden · Sie sind abgemeldet und erhalten keine Werbe-E-Mails mehr von {shop}. | Unsubscribe · You are unsubscribed and will receive no more marketing e-mails from {shop}. |
 | `data.options` | Meine Daten anfordern · Keine Werbung mehr · Keine persönlichen Empfehlungen mehr · Meine Daten löschen | Request my data · No more marketing · No more personal recommendations · Delete my data |
-| `data.erase_confirm` | Wir löschen alle Daten, die {shop} über diesen Dienst zu Ihnen gespeichert hat. Das lässt sich nicht rückgängig machen. | We delete all data {shop} holds about you in this service. This cannot be undone. |
-| `shop_gone` | Dieser Shop nutzt den Dienst nicht mehr. Wir speichern keine Daten mehr zu Ihnen und senden Ihnen keine E-Mails mehr. | This shop no longer uses this service. We hold no data about you and send you no more e-mails. |
+| `data.erase_confirm` | Wir löschen alle Daten, die {shop} über diesen Dienst zu Ihnen gespeichert hat. Das lässt sich nicht rückgängig machen. Wir behalten nur einen nicht umkehrbaren Vermerk Ihrer Adresse, damit Sie keine Werbung mehr erhalten, und den Nachweis dieser Anfrage. Sicherungskopien laufen nach spätestens 35 Tagen aus. | We delete all data {shop} holds about you in this service. This cannot be undone. We keep only an irreversible note of your address, so that you receive no more marketing, and the record of this request. Backup copies expire after 35 days at the latest. |
+| `shop_gone` | Dieser Shop nutzt den Dienst nicht mehr. Seine Daten sind gelöscht; Sicherungskopien laufen nach spätestens 35 Tagen aus. Sie erhalten keine E-Mails mehr. | This shop no longer uses this service. Its data are deleted; backup copies expire after 35 days at the latest. You will receive no more e-mails. |
 
 ## 8. Privacy, security and failure behaviour
 
@@ -450,10 +456,11 @@ Shopper pages follow `brand.address_form`; the lines show „Sie“.
 8. Erasing twice answers `done` twice and leaves one suppression; a provider's `manual` answer opens a task.
 9. Restore drill on staging: after a restore to before an erasure, an unsubscribe and a purge, replay re-applies all three before the first request.
 10. Retention: window 0 deletes nothing; `-5` uses the default; a shortened window deletes nothing for 7 days.
-11. On day 28 the isolation suite finds no row and no object of the purged shop; its links answer 410 `shop_gone`. A reinstall on day 10 cancels the purge.
-12. `customers/data_request` creates a request due in 30 days, a notification and an export.
+11. On day 28 the isolation suite finds no row and no object of the purged shop besides its open `platform/mail-forget/` file; its links answer 410 `shop_gone`. A reinstall on day 10 cancels the purge. The fake provider's `manual` answer to `mail.forgetShop` raises one `trust.erasure_failing` per provider with the shop's message count, and only `confirm_provider_deletion` closes it.
+12. `customers/data_request` creates a request due by TRU-040, a notification and an export; the due-date tests of `packages/core/trust` give 28 February for a request of 31 January and 29 March for one of 29 February.
 13. Imported `CONFIRMED_OPT_IN` passes gate 4 only after `evidence_import`; `SINGLE_OPT_IN` fails with `doi_proof_missing`.
 14. A mandatory text version unattested for 30 days removes the capture control and marks the checklist item.
+15. Objection: after a profiling objection the next facts run leaves `lifecycle_stage`, `value_tier` and `next_reorder_on` null and keeps the order aggregates (CUS-063); after a profiling objection, an unsubscribe or a marketing objection the next run queues the empty tag set and clears the five metafields (CUS-061).
 
 ## 10. Open points
 
@@ -463,7 +470,7 @@ Shopper pages follow `brand.address_form`; the lines show „Sie“.
 - **OPEN (owner):** page requests run automatically under the standing instruction. `trust.shopify_erasure` is off, because the merchant as controller decides what Shopify erases. Sub-processor changes get 30 days' notice. A confirmed subscriber gets a Shopify customer (`customer.ensure`).
 - **OPEN (owner):** approved AI mails carry only the machine-readable marker (question 7); CH stays inactive until Swiss law is checked (question 15).
 - **OPEN (owner):** whether a staff member's erasure ([`21-auth.md`](./21-auth.md)) replaces `attestations.attested_name`. Default: no; the name stays until purge as evidence of the merchant's legal act, while `memberships.display_name` becomes "Removed user".
-- **OPEN (owner):** the operator task that a provider's `manual` answer opens (TRU-049, 4.11 step 3) has no table and no screen, and the address is gone once the erasure has committed. Default: a `manual` answer raises `trust.erasure_failing` with the `dsr_requests` id and the provider, and the operator settles it with the provider under the runbook `data-request-overdue`; no address is kept for the task, so a provider that cannot erase by API needs this decision before its adapter is admitted.
+- **OPEN (owner):** the operator task that a provider's `manual` answer opens (TRU-049, 4.11 step 3) has no table and no screen, and the address is gone once the erasure has committed. Default: a `manual` answer raises `trust.erasure_failing` with the `dsr_requests` id and the provider, and the operator settles it with the provider under the runbook `data-request-overdue`; no address is kept for the task, so a provider that cannot erase by API needs this decision before its adapter is admitted. The purge and the monthly retention batch use the same alert with the provider's message ids, closed only with the provider's written confirmation (4.12, 4.14).
 - **Conflict with [`21-auth.md`](./21-auth.md):** "after a leak every row is re-hashed" cannot apply to suppressions, tombstones and the journal, which hold only hashes. Default here: the old `EMAIL_HASH` key stays usable for verifying them (4.6).
 - **To verify at build time:** whether writing `PENDING` to Shopify starts Shopify's own confirmation mail (never written here); whether `shop/redact` still arrives after a reinstall within 48 hours; what `sourceLocation` contains; how the RTR „ECG-Liste“ can be checked; each mail provider's forget function; the backup horizon of chapter 40.
 

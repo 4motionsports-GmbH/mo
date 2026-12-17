@@ -342,7 +342,7 @@ A change entry `docs/changes/<pr>-<slug>.md` carries `audiences` (`internal`, `m
 4. Every version stays at `<page path>/v<N>` with a comparison to its predecessor, linked from the current page; [`30-site.md`](./30-site.md) owns the paths and the register's Atom feed (WEB-025).
 5. A wrong version is superseded, never removed.
 
-Imprint, website privacy policy, security policy and accessibility statement are site documents of [`30-site.md`](./30-site.md) with its `version` and `valid_from` front matter. Default: they are not versioned here, because they bind no merchant contract; the repository keeps their history.
+Imprint, privacy policy (website and accounts), security policy and accessibility statement are site documents of [`30-site.md`](./30-site.md) with its `version` and `valid_from` front matter. Default: they are not versioned here, because they bind no merchant contract; the repository keeps their history.
 
 ### 4.14 Conformance statements
 

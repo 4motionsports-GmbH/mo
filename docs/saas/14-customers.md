@@ -131,8 +131,9 @@ The module keeps a minimal local copy of a shop's customers and orders, and ever
 ### 3.11 Write-back to Shopify
 
 - **CUS-060** [P3] Customer tags must be written only through outbox kind `customer.tags` with the full target set under `customers.shopify_tag_prefix`, so tags without the prefix stay untouched.
-- **CUS-061** [P3] Tags and metafields must be written only while chapter 16's route setting is on, and must be cleared when it is switched off or the person objects to profiling.
+- **CUS-061** [P3] Tags and metafields must be written only while chapter 16's route setting is on, and must be cleared when it is switched off, when the person objects to profiling, or when the person's consent is not `subscribed` (unsubscribed, suppressed, or objection `marketing`); such a person gets the empty tag set, and the five metafields are cleared.
 - **CUS-062** [P3] Customer metafields must hold only lifecycle stage, value tier, next reorder date, last consultation date and need keys.
+- **CUS-063** [P2] For a customer with `profiling_objected_at`, the facts run must set `lifecycle_stage`, `value_tier` and `next_reorder_on` to null and must not derive them; plain order aggregates (count, sums, dates) stay, and the customer page shows „Widerspruch gegen Profilbildung“ / "Objection to profiling".
 
 ## 4. Behaviour in detail
 
@@ -333,7 +334,7 @@ A candidate ends as `merged`, `kept_apart` or `obsolete`, the last when a side i
 
 ### 4.11 Write-back to Shopify [P3]
 
-The facts run derives each Shopify customer's target tags from chapter 16's segment list, each with the prefix `customers.shopify_tag_prefix` (default `advisor:`, independent of the product name as in O24). It queues `customer.tags` only when the set's hash differs from `customers.shopify_tags_hash`. Metafields go through `metafield.set` in the app's namespace with keys `lifecycle_stage`, `value_tier`, `next_reorder_on`, `last_consultation_on` and `need_keys`. An erasure also queues the empty set; default: it also clears the five metafields, as an objection to profiling does (CUS-061).
+The facts run derives each Shopify customer's target tags from chapter 16's segment list, each with the prefix `customers.shopify_tag_prefix` (default `advisor:`, independent of the product name as in O24). It queues `customer.tags` only when the set's hash differs from `customers.shopify_tags_hash`. Metafields go through `metafield.set` in the app's namespace with keys `lifecycle_stage`, `value_tier`, `next_reorder_on`, `last_consultation_on` and `need_keys`. An erasure also queues the empty set; default: it also clears the five metafields, as an objection to profiling and a consent other than `subscribed` do (CUS-061).
 
 ### 4.12 Currency and VAT
 
@@ -427,7 +428,7 @@ The detail's badges are stage, value tier, consent and „{n}× beraten“ / "ad
 ## 8. Privacy, security and failure behaviour
 
 - **Minimal record.** The address serves sending and matching, the first name greetings and memory, the last name recognition by staff, locale the mail language, country the jurisdiction gate. Nothing else of Shopify's contact data is stored, and a shop that has never held `customers.list` stores no address and no name of a Shopify customer (CUS-006).
-- **Erasure.** `customers.erasePersonData` deletes links, facts, profile and candidates and anonymises the person's orders (clears `customer_id`, `shopify_customer_id` and `name`) before chapter 15 deletes the row, so shop totals stay right.
+- **Erasure.** `customers.erasePersonData` deletes links, facts, profile and candidates and anonymises the person's orders (clears `customer_id`, `shopify_customer_id` and `name`) before chapter 15 deletes the row, so shop totals stay right. The person's orders are those with its `customer_id`, its Shopify customer id, or a `shopify_order_id` in the erasure's `orderIds`, also when no `customers` row exists ([`15-trust.md`](./15-trust.md) 4.11).
 - **Purge.** `purgeShopData` deletes every table; deleting the data key last leaves backups without readable contact data.
 - **Logs and models.** Logs carry ids only. Model inputs follow CUS-044 and 11's back-office rules; „Fragen zum Kunden“ stores no text.
 - **Failures.** A failed facts, measurement or X-ray run keeps the previous rows and shows their age; chapter 19's health checks „Kundenimport“ and „Rückschreiben“ turn red. A database error in `linkVisitor` returns no link, so the proof level stays below 2.

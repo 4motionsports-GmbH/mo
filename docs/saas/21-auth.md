@@ -158,7 +158,7 @@ One rule set for every caller: staff in the Shopify admin, people with an accoun
 ### 4.2 Shopify staff
 
 1. Shopify's package verifies the session token (AUT-007).
-2. The claim `dest` selects the shop by `shops.myshopify_domain` (cached 60 seconds). Unknown or inactive: `403 shop_inactive`.
+2. The claim `dest` selects the shop by `shops.myshopify_domain` (cached 60 seconds; a miss or a row that is not active is never cached). No row, or status `offboarding` or `purged`: the install flow of [`10-shopify-app.md`](./10-shopify-app.md) 4.3 runs (token exchange under the lease, then the upsert). A reinstall sets `shop_installations.installed_at`, clears `uninstalled_at` and `shops.purge_due_at` and sets status `installing`; after the purge the upsert creates a new row, because the purge nulls the domain. A staff request gets `403 shop_inactive` only when Shopify refuses that token exchange; status `country_not_served` renders the screen of PRD-025.
 3. No usable offline token: the token service runs a token exchange (4.8).
 4. The staff-user claim selects `memberships (shop_id, shopify_user_id)`. AUT-009 fills `display_name`, `contact_email`, `locale`, `is_shopify_owner` and `profile_checked_at`.
 5. `status = 'suspended'`: page `auth.blocked` (403). Otherwise the principal is `{ kind: shopify_staff, role, assurance: strong }`.
@@ -210,7 +210,7 @@ Role intent (matrix: chapter 19): `owner` everything, including billing, legal a
 
 | Credential | At `app/uninstalled` | Later |
 | --- | --- | --- |
-| Session tokens of staff | Refused: `403 shop_inactive` | Accepted again after a reinstall |
+| Session tokens of staff | Refused: `403 shop_inactive`, because Shopify refuses the token exchange (4.2) | Accepted again after a reinstall |
 | Offline token pair | Deleted | New token exchange at reinstall |
 | Bootstrap tokens | `shops.token_epoch` + 1; dead within 30 seconds | — |
 | API keys | `revoked_at` set | Stay revoked; deleted at purge |
@@ -406,13 +406,14 @@ Columns this chapter needs on tables of other chapters: `shops.myshopify_domain`
 
 ## 7. User interface
 
-Screens of this chapter: sign-in, link sent, link confirmation, invitation, enrolment, second step, shop choice, "no shop", "blocked", step-up dialog, export page, ops sign-in. Layout follows chapter 19. Team, "my account" (passkeys, TOTP, sessions) and the audit view are screens of chapter 19. Keys are `auth.<screen>.<element>`.
+Screens of this chapter: sign-in, link sent, link confirmation, invitation, enrolment, second step, shop choice, "no shop", "blocked", step-up dialog, export page, ops sign-in. Layout follows chapter 19. Team, "my account" (passkeys, TOTP, sessions) and the audit view are screens of chapter 19. The sign-in page and the invitation mail link the privacy policy for website and accounts (`/datenschutz`, `/en/privacy`; [`30-site.md`](./30-site.md) 4.7) with the key `signin.privacy`. Keys are `auth.<screen>.<element>`.
 
 | Key | German | English |
 | --- | --- | --- |
 | `signin.title` | Anmelden | Sign in |
 | `signin.passkey` | Mit Passkey anmelden | Sign in with a passkey |
 | `signin.send_link` | Anmeldelink senden | Send sign-in link |
+| `signin.privacy` | Datenschutz | Privacy policy |
 | `signin.shopify_hint` | Sie arbeiten im Shopify-Admin? Öffnen Sie {{product_name}} dort unter „Apps“ – ganz ohne Anmeldung. | Working in the Shopify admin? Open {{product_name}} there under "Apps" – no sign-in needed. |
 | `link_sent.body` | Wenn es zu dieser Adresse ein Konto gibt, ist ein Anmeldelink unterwegs. Er gilt 15 Minuten. | If an account exists for this address, a sign-in link is on its way. It is valid for 15 minutes. |
 | `link.invalid` | Dieser Link ist abgelaufen oder wurde schon benutzt. | This link has expired or was already used. |

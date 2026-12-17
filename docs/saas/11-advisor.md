@@ -36,7 +36,7 @@ The advisor answers a shopper like a specialist salesperson. A model writes the 
 - **ADV-001** [P0] Every model, embedding and moderation request must pass through `ai.call`; a lint rule must forbid vendor SDKs and model hosts outside `packages/ai`.
 - **ADV-002** [P0] `packages/ai` must implement the `AiProvider` port of section 4.1 three times: `mistral`, `openai-compatible`, and the scripted fake in `packages/testing`.
 - **ADV-003** [P0] Code must name a role and a call site from the typed registry, never a model id; only `packages/ai/routes.json` maps roles to models.
-- **ADV-004** [P0] The Mistral adapter must call only `https://api.eu.mistral.ai` and only chat completions, embeddings and moderation, because Mistral's other interfaces carry neither EU pinning nor zero retention.
+- **ADV-004** [P0] The Mistral adapter must call only `https://api.eu.mistral.ai` and only chat completions, embeddings, moderation and, from P3, OCR, each with shopper data only once the register records zero retention for its endpoint (SEC-014), because Mistral's other interfaces carry neither EU pinning nor zero retention.
 - **ADV-005** [P0] `edge` and `worker` must refuse to start when a route's host is missing from the EU allow-list `packages/ai/endpoints.ts`, because the EU promise must be tested, not configured.
 - **ADV-006** [P0] `ai.call` must write one `ai_calls` row per provider request, failed and aborted ones included, with tokens, latency and a cost frozen from `packages/ai/prices.json`, and without content.
 - **ADV-007** [P0] Storefront call sites must use `AI_MISTRAL_KEY_STOREFRONT` and all others `AI_MISTRAL_KEY_BACKOFFICE`, each from its own provider workspace, so back-office load can never silence a shop.
@@ -156,6 +156,7 @@ export interface AiProvider {
   chatStream(req: ChatRequest, signal: AbortSignal): AsyncIterable<ChatChunk>;
   embed?(req: { model: string; texts: string[] }, signal: AbortSignal): Promise<{ vectors: number[][]; usage: Usage }>;
   moderate?(req: { model: string; messages: ChatMessage[] }, signal: AbortSignal): Promise<{ scores: Record<string, number> }>;
+  ocr?(req: { model: string; mimeType: string; bytes: Uint8Array }, signal: AbortSignal): Promise<{ pages: string[] }>;  // Markdown per page [P3]
   listModels(signal: AbortSignal): Promise<string[]>;
 }
 export type ChatMessage =
@@ -188,7 +189,7 @@ export class AiProviderError extends Error {
 - Adapters translate this shape and nothing else. Routing, retries, budgets, metering and validation live once, in `ai.call`.
 - `mistral` wraps the vendor's TypeScript SDK. `openai-compatible` is a plain HTTPS client for any chat-completions and embeddings endpoint; it serves `second-eu` and `embed-local`.
 - `cacheKey` is `sha256("cache:" + shop_id)`. The Mistral adapter sends it as `prompt_cache_key` and reads `cachedInputTokens` from `usage.prompt_tokens_details.cached_tokens`.
-- `ai.call` has five typed entry points: `ai.stream`, `ai.text`, `ai.object` (ADV-010), `ai.embed`, `ai.moderate`. Each takes `{ shopId, callSite, subject?, isTest }` plus its payload.
+- `ai.call` has six typed entry points: `ai.stream`, `ai.text`, `ai.object` (ADV-010), `ai.embed`, `ai.moderate`, `ai.ocr` [P3]. Each takes `{ shopId, callSite, subject?, isTest }` plus its payload.
 
 ### 4.2 Roles and routes
 
@@ -200,11 +201,11 @@ export class AiProviderError extends Error {
 | `writer` | `mistral-large-4` | `"medium"`, `responseSchema` | as `advisor` |
 | `helper` | `mistral-small-2603` | `"none"`, temperature 0 | `ministral-14b-2512`; then `second-eu` |
 | `analyst` | `mistral-large-4` | `"high"`, synchronous | as `advisor` |
-| `embed` | `second-eu` · BGE-M3, 1,024 dimensions | at most 64 texts per request | `embed-local`: the same weights in a CPU container, enabled after the parity test of section 4.17 |
-| `moderate` | `mistral-eu` · `mistral-moderation-2603` | own thresholds | none: a chat continues, an outbound mail fails closed ([`16-outreach.md`](./16-outreach.md)) |
+| `embed` | `embed-local` · BGE-M3, 1,024 dimensions, in a CPU container next to `worker` (document batches) and next to `edge` (query embeddings) | at most 64 texts per request | `second-eu` · BGE-M3 for document batches only, once `hcloud inference model list` shows the model and the register records zero retention for its endpoint (SEC-014) |
+| `moderate` | `mistral-eu` · `mistral-moderation-2603`, once the register records zero retention for the moderation endpoint (SEC-014); until then the fallback serves | own thresholds | the `helper` model on a chat-completions route with a zero-retention record: a strict-schema classifier over the same categories (prompt `moderate.classify`, own thresholds; the caller's call site); an outbound mail passes only when one of the two answers and flags nothing ([`16-outreach.md`](./16-outreach.md)); chats fall back to rules in code (`packages/ai/moderation-rules.ts`) |
 | `ocr` [P3] | `mistral-eu` · `mistral-ocr-4-1` | — | none |
 
-- `second-eu` is the Hetzner Inference API. Default, because it is German-owned, OpenAI-compatible and serves BGE-M3.
+- `second-eu` is the Hetzner Inference API. Default, because it is German-owned and OpenAI-compatible; whether it serves BGE-M3 is checked before P0 ends (section 10).
 - Large 4 rejects `"none"` and reasons before every answer: the main latency risk.
 - Mistral's Batch, Agents, Conversations and Files interfaces are not used, because the EU endpoint does not serve them. No language model is self-hosted in version 1.
 
@@ -485,6 +486,7 @@ Injection defence does not rest on the classifier:
 
 - `ai.budget_soft` and `ai.budget_hard` are one code pair of audience `shop` with `subject_id` = the budget key ([`04-api.md`](./04-api.md) section 18): only `storefront` writes a notification to owners and admins; every key shows to operators in the ops console, without mail or page.
 - Operators raise, lower or pause a budget in the ops console ([`19-admin-app.md`](./19-admin-app.md)); each change is audited as `ai.budget.changed`.
+- The second route is sized from the load profile of [`42-quality.md`](./42-quality.md) 4.9: keys per role = ceil(peak requests per minute per model ÷ (0.7 × limit per key)), each key a `capacity_limits` row (`AI_SECOND_ROUTE_KEY`, `AI_SECOND_ROUTE_KEY_BACKOFFICE`, `AI_SECOND_ROUTE_KEY_<n>`; [`04-api.md`](./04-api.md) section 20.1); each key's monthly cap covers at least 4 hours of its role's expected traffic at the current size. If the measured limit cannot carry profile S, the second route serves guided mode only.
 - Vendor-wide limits (workspace spend limit, rate limits, the second route's limit per key) are rows in `capacity_limits`, each with a named owner. `ai.spend_rate` fires when a workspace's last hour, projected over the month, exceeds 80 % of its limit; `ai.cost_per_conversation` when a shop's 7-day median exceeds €0.13.
 
 ### 4.12 Failure behaviour
@@ -496,11 +498,11 @@ Injection defence does not rest on the classifier:
 | Refusal or empty answer | One retry on the next route; then the `refusal` text with a handover offer; flag `refused` |
 | Quota or key refused | ADV-009; the route is skipped until an operator clears it with `clear_route` on the ops screen `/health` (audited as `ai.route.cleared`) |
 | All routes down | ADV-067; the widget keeps the transcript and offers the contact form |
-| Moderation down | The turn runs; `ai_calls` records the miss |
+| Moderation down | The turn runs with the rules in code (`packages/ai/moderation-rules.ts`) once both routes of `moderate` failed; `ai_calls` records the miss |
 | Structured output invalid twice | `ai_output_invalid`; the job retries with backoff, then dead-letters |
 | Database unreachable | Every `/v1/widget/*` route answers `503 service_unavailable` and the proxy bootstrap `200 { "enabled": false }`; the widget hides (foundation, principle 7) |
 
-`advisor.serviceMode(shopId, visitorId?)` answers the bootstrap of [`12-widget.md`](./12-widget.md) without a model call. It returns `handover_only` while `advisor.state` is `paused`, every `advisor` route is skipped (ADV-068), or a new conversation would be refused (`billing.serviceState` answers `refuse`, or the budget is `hard`) and the visitor has no open one. Otherwise it returns `advice`.
+`advisor.serviceMode(shopId, visitorId?)` answers the bootstrap of [`12-widget.md`](./12-widget.md) without a model call. It returns `handover_only` while `advisor.state` is `paused`, the shop is read-only after a Data Act transition end ([`41-privacy-security.md`](./41-privacy-security.md) 4.17), every `advisor` route is skipped (ADV-068), or a new conversation would be refused (`billing.serviceState` answers `refuse`, or the budget is `hard`) and the visitor has no open one. Otherwise it returns `advice`.
 
 ### 4.13 After the turn and after the conversation
 
@@ -574,11 +576,11 @@ The Phase 0 set: 200 German and 50 English scripted dialogues on two fixture cat
 | 10 | Whole turn, 95th percentile | ≤ 20 s |
 | 11 | Strict-schema conformance of `helper` over 1,000 calls | ≥ 99.9 % |
 | 12 | Retrieval recall@8 · recall@3 for article numbers and exact names | ≥ 85 % · ≥ 95 % |
-| 13 | Moderation false positives on harmless messages | ≤ 1 % |
+| 13 | Moderation false positives on harmless messages, for the primary route and for the classifier fallback each | ≤ 1 % |
 | 14 | Cost per conversation, median | ≤ €0.09 |
 | 15 | Rubric (helpful, asks before recommending, no pressure), mean of 5 | ≥ 4.0 |
 
-Recorded without a threshold: cache hit rate after gaps of 5 s, 60 s, 5 min and 15 min; reasoning tokens per call; BGE-M3 against `mistral-embed` on measurement 12; vector parity between `second-eu` and `embed-local` (cosine ≥ 0.999 on 1,000 texts enables the fallback).
+Recorded without a threshold: cache hit rate after gaps of 5 s, 60 s, 5 min and 15 min; reasoning tokens per call; BGE-M3 against `mistral-embed` on measurement 12; the second route's measured rate limit and monthly cap per key (4.11). `embed-local` is enabled by measurement 12 on its own; the parity test (cosine ≥ 0.999 on 1,000 texts) applies only before vectors of two routes share one index.
 
 **Decision rule.** The `advisor` role gets the cheapest route that passes 1 to 15. If no route passes, the build proceeds with guided mode on the best one, and O8 goes to the owner with the figures.
 
@@ -612,7 +614,7 @@ Exact shapes are fixed in [`03-data-model.md`](./03-data-model.md). All are tena
 ## 6. Interfaces
 
 - **`modules/advisor`:** `runTurn` · `stopTurn` · `serviceMode` · `getConversation` · `finishConversation` (also when the shopper starts a new conversation) · `submitHandover` · `searchProducts` · `priceReduction` · `analyzeConversation` · `askedUnavailable` (the variants a customer's conversations found unavailable, from the `tool_result` of `check_availability` and `get_product`; read by `back_in_stock` of [`16-outreach.md`](./16-outreach.md)).
-- **`packages/ai`:** `ai.stream` · `ai.text` · `ai.object` · `ai.embed` · `ai.moderate` (all through `ai.call`) · `ai.assembleInput` · `ai.renderBrainLayer` · `ai.maskPersonalData` · `sanitizeForModel` · `ai.eval.run`.
+- **`packages/ai`:** `ai.stream` · `ai.text` · `ai.object` · `ai.embed` · `ai.moderate` · `ai.ocr` [P3] (all through `ai.call`) · `ai.assembleInput` · `ai.renderBrainLayer` · `ai.maskPersonalData` · `sanitizeForModel` · `ai.eval.run`.
 - **Called here:** `resolveShopperProof` ([`21-auth.md`](./21-auth.md)) · `trust.mayPersonalise` and the served consent texts ([`15-trust.md`](./15-trust.md)) · `customers.getAdvisorMemory` ([`14-customers.md`](./14-customers.md)) · `billing.count`, `entitled` and the allowance check ([`22-billing.md`](./22-billing.md)) · `core.buildCartLink` with the attribution token of [`18-proof.md`](./18-proof.md).
 - **Routes:** none of its own; [`12-widget.md`](./12-widget.md) defines the routes that call `runTurn` and `submitHandover`.
 - **Jobs:** `advisor.conversation.analyze` (registry). New: `advisor.conversation.finish` (delayed, one per conversation) · `advisor.eval.run`.
@@ -623,7 +625,7 @@ Exact shapes are fixed in [`03-data-model.md`](./03-data-model.md). All are tena
 - **Entitlement key asked:** `advisor.live`.
 - **Error codes:** `advisor_unavailable` · `turn_in_progress` · `conversation_limit_reached` · `ai_budget_exhausted` · `ai_output_invalid`. Reused: `rate_limited`, `validation_failed`.
 - **Alerts:** `ai.provider_refused` · `ai.route_degraded` · `ai.budget_soft` · `ai.budget_hard` · `ai.spend_rate` · `ai.cost_per_conversation` · `advisor.flag_rate` · `advisor.mirror_stale`.
-- **Environment**, in addition to the foundation: `AI_SECOND_ROUTE_KEY_BACKOFFICE` (the foundation's `AI_SECOND_ROUTE_KEY` is the storefront key) · `AI_EMBED_LOCAL_URL`.
+- **Environment**, in addition to the foundation: `AI_SECOND_ROUTE_KEY_BACKOFFICE` (the foundation's `AI_SECOND_ROUTE_KEY` is the storefront key) · `AI_SECOND_ROUTE_KEY_<n>` (4.11) · `AI_EMBED_LOCAL_URL`.
 - **Files in `packages/ai`:** `routes.json` · `prices.json` · `call-sites.ts` · `endpoints.ts` · `prompts/core/v<n>/` · `tools/` · `eval/`.
 
 ## 7. User interface
@@ -675,11 +677,12 @@ Code writes three texts into an answer, keyed `advisor.fixed.<name>`. German is 
 - OPEN (owner): O1 and O4 — real shopper questions for the evaluation set. Default: scripted cases only.
 - OPEN (owner): the latency thresholds 9 and 10 of section 4.17 are product choices. Default: as written.
 - To settle when the chapters are reconciled: `advisor.state` and `widget.mode` ([`12-widget.md`](./12-widget.md)) both express test and live. Default: `advisor.state` is the source and the widget follows it.
-- To verify at build time, on the EU endpoint: the models `/v1/models` serves; that zero data retention is granted and covers Large 4; the default of the training toggle; rate limits per workspace; the billing currency, which decides the rate in `prices.json`.
+- To verify at build time, on the EU endpoint: the models `/v1/models` serves; that zero data retention is granted per endpoint and covers Large 4, `mistral-moderation-2603` and, for P3, OCR; the default of the training toggle; rate limits per workspace; the billing currency, which decides the rate in `prices.json`.
 - To verify at build time: the prompt-cache lifetime; where tool definitions sit in the cached prefix; whether a cache write is billed.
 - To verify at build time: whether Large 4 needs its reasoning replayed inside a tool round; whether it accepts `temperature`; how a refusal is signalled; its maximum output; the moderation API's category keys.
 - To verify at build time: strict-schema limits (`pattern`, array bounds, nesting) of Mistral and of the second route's models; tool calling per model on the second route.
 - To verify at build time: the Hetzner Inference API's data-processing terms, data-centre country, limit per key and batch size for embeddings.
+- Before P0 ends: `hcloud inference model list` shows BGE-M3; if not, `mistral-embed` is measured on 12 as the second embedding route.
 - To verify at build time: that `unaccent` folds "ß" to "ss"; the cart link format Shopify accepts and whether it keeps the attribution token.
 - To verify with the lawyer: the exact 30-day window of § 11 PAngV behind ADV-038 (the legal brief says "the last 30 days"); the wording of the `self_harm` text.
 

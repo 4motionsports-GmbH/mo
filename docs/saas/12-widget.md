@@ -87,7 +87,7 @@ The widget is the advisor's face in the storefront. It must work in any Online S
 - **WGT-031** [P1] On `429` the widget must lock sending for `Retry-After` seconds (30 if absent) and show the remaining time.
 - **WGT-032** [P1] On `service: handover_only` or the error `advisor_unavailable` the panel must offer the hand-over form and must not mention plans, allowances or technical causes.
 - **WGT-033** [P1] A contact or hand-over card must be restored in the state the server reports, never as a fresh form.
-- **WGT-034** [P1] The footer must show the shop's privacy link and a product mark of at most 24 × 24 px, hidden only by the entitlement `widget.branding.removable`. The mark links to `https://www.{{domain}}/` (`/en/` for an English widget) with `utm_source=widget&utm_medium=mark` and nothing that names the shop or the visitor, in a new tab with `rel="noopener noreferrer"`.
+- **WGT-034** [P1] The footer must show the shop's privacy link and a product mark of at most 24 × 24 px, hidden only by the entitlement `widget.branding.removable`. The mark links to `https://www.{{domain}}/` (`/en/` for an English widget) with `utm_source=widget&utm_medium=mark` and nothing that names the shop or the visitor, in a new tab with `rel="noopener noreferrer"`; the host is declared in `allowed_navigation_hosts` ([`10-shopify-app.md`](./10-shopify-app.md) 4.1).
 
 ### 3.6 Entry points and page context
 
@@ -195,7 +195,6 @@ Grant, token, proof levels, limits and errors are owned by [`21-auth.md`](./21-a
 | `config` | Section 5.3 |
 | `flags` | At least `proactive` (from `billing.serviceState`: true only while new conversations are `allow`, [`22-billing.md`](./22-billing.md)) and `nudges` |
 | `brand_probe` | `true` only in a test bootstrap while a brand probe is due (section 4.10, [`17-messaging.md`](./17-messaging.md)) |
-| `experiment` [P2] | `{ key, control_share, ends_at }` of a running launcher experiment, or `null` (section 4.9, [`18-proof.md`](./18-proof.md) 4.6) |
 
 - Only the bootstrap goes through the App Proxy; every other call goes to `api_base` directly (SHP-049).
 - The widget bootstraps at the first interaction and every 8 minutes while the panel is open. It also does so when it needs a grant and the last one is older than 90 seconds. A closed panel never polls.
@@ -293,7 +292,7 @@ Page context is `{ page_type, product_id?, variant_id?, collection_id?, template
 The cart is the shopper's own, in the same tab. The PoC opened a checkout link in a new tab: the chat tab went stale and the link carried no stamp. The `cart_url` of a cart card is built by `core.buildCartLink` (chapter 11). It is the fallback: the widget navigates to it in the same tab when the cart endpoints cannot be reached.
 
 - `POST /v1/widget/attribution` returns `{ cart_attributes: { "<key>": "<token>" }, line_properties: { "<key>": "<token>" }, mode }`, or `204` when no token may be minted. Key, token and the default `mode` belong to [`18-proof.md`](./18-proof.md).
-- A running launcher experiment arrives in the bootstrap configuration as `experiment: { key, control_share, ends_at }`. In the control arm the loader shows no launcher, nudge or entry block, while deep links (`adv.open`) still open the panel.
+- A running launcher experiment arrives in `$app.widget_config` (section 5.3) as `experiment: { key, control_share, ends_at }`. In the control arm the loader shows no launcher, nudge or entry block, while deep links (`adv.open`) still open the panel.
 - Moment A, after a widget cart action: in mode `consent_or_requested_cart` always, in mode `consent` only with the analytics signal.
 - Moment B, once per page view when a product card was shown: only with the analytics signal. A card restored from an earlier page does not count; in the PoC it stamped carts on page load.
 - The widget posts `{ attributes }` to the cart-update path. The PoC observed that Shopify merges attributes and drops one set to an empty string.
@@ -378,8 +377,9 @@ In memory only: grant, token, typed address, conversation, consent texts. When s
 | `launcher` | `position`, `offset_x`, `offset_y`, `icon`, `label` per locale |
 | `tokens` | `primary`, `on_primary`, `surface`, `on_surface`, `radius`, `font`, `scheme` |
 | `nudge` [P2] | `delay_s`, text per locale, or `null` |
+| `experiment` [P2] | `{ key, control_share, ends_at }` of the running `launcher_test` or `standing_holdout`, or `null` (section 4.9, [`18-proof.md`](./18-proof.md) 4.6) |
 
-The bootstrap `config`, for the request's locale: `shop_name`, `persona` (`name`, `avatar_url`), `greeting`, `starters[]`, `address_form`, `legal` (`privacy_url`, `imprint_url`), `limits.message_chars` (2,000, ADV-021), `branding`, and `tokens` with derived shades for hover, border and muted text.
+The bootstrap `config`, for the request's locale: `shop_name`, `persona` (`name`, `avatar_url`), `greeting`, `starters[]`, `address_form`, `legal` (`privacy_url`, `imprint_url`), `limits.message_chars` (2,000, ADV-021), `branding`, and `tokens` with derived shades for hover, border and muted text. `persona.avatar_url` is null for `initial` and `icon:<key>` (drawn by the panel); for `logo` and `upload` it is the immutable, re-encoded copy that `edge` serves at `https://api.{{domain}}/widget/assets/<shop_id>/<sha256>.png` without cookies ([`17-messaging.md`](./17-messaging.md) 4.7), so the panel loads nothing from a host outside `[network_access]` (WGT-010).
 
 ## 6. Interfaces
 
@@ -393,7 +393,7 @@ The bootstrap `config`, for the request's locale: `shop_name`, `persona` (`name`
 | `POST /v1/widget/turns` · `POST …/turns/{turn_id}/stop` | Section 4.6 (`advisor.runTurn`, `advisor.stopTurn`) |
 | `GET /v1/widget/conversation` | The visitor's open conversation or `null` (`advisor.getConversation`) |
 | `POST /v1/widget/conversation/finish` | Ends it (`advisor.finishConversation`); the next turn starts a new one |
-| `GET /v1/widget/consent-texts?surface=&locale=&country=` | `consent_text_id`, labels, footer, links (chapter 15); `404 consent_text_missing` means the form shows no consent control at all, never a default text |
+| `GET /v1/widget/consent-texts?surface=&locale=&country=` | `consent_text_id`, labels, footer, links, for `capture_service` also `period` (chapter 15); `404 consent_text_missing` means the form shows no consent control at all, never a default text |
 | `POST /v1/widget/consent` [P2] | The answer to the consent card of chapter 15 (`consent_text_id`, `answer`: `yes` or `no`); `trust.applyConsent` decides |
 | `POST /v1/widget/captures` | Takes address, `purpose` (`contact`, `summary`), `marketing`, `consent_text_id`, `locale`, proof-of-work; returns `marketing.status`: `pending`, `confirmed`, `none` |
 | `POST /v1/widget/handovers` | Takes the form fields and proof-of-work (`advisor.submitHandover`) |
@@ -505,11 +505,11 @@ Keys live under `widget.*` in `packages/i18n`. German is shown in the formal for
 | `error.rate` | Zu viele Anfragen. Bitte warten Sie {seconds} Sekunden. | Too many requests. Please wait {seconds} seconds. |
 | `limit.conversation` | Dieses Gespräch ist sehr lang geworden. Starten Sie ein neues oder schreiben Sie unserem Team. | This conversation has become very long. Start a new one or write to our team. |
 | `handover.only` | Unser Berater ist gerade nicht erreichbar. Schreiben Sie uns – wir melden uns bei Ihnen. | Our advisor is not available right now. Leave us a message and we will get back to you. |
-| `handover.info` | Wir verwenden Ihre Angaben nur, um Ihre Anfrage zu beantworten. | We use your details only to answer your request. |
+| `handover.info` | Wir verwenden Ihre Angaben, um Ihre Anfrage zu beantworten. {shop} speichert Ihre Adresse mit der Anfrage und löscht sie spätestens {period} nach Ihrem letzten Kontakt, sofern Sie bis dahin nichts bestellen und keine E-Mails abonnieren. | We use your details to answer your request. {shop} keeps your address with the request and deletes it at the latest {period} after your last contact, unless you order or subscribe to e-mails by then. |
 | `capture.pending` | Fast geschafft: Bitte bestätigen Sie den Link in unserer E-Mail. | Almost done: please confirm the link in our e-mail. |
 | `capture.confirmed` · `capture.neutral` | Sie sind bereits angemeldet. · Vielen Dank. | You are already subscribed. · Thank you. |
 
-The neutral thank-you covers every other answer, so the widget never reveals whether an address is known or suppressed.
+The neutral thank-you covers every other answer, so the widget never reveals whether an address is known or suppressed. `handover.info` takes `{period}`, and its wording for a window of 0, from the `capture_service` text served by `consent-texts` ([`15-trust.md`](./15-trust.md) 4.4).
 
 ### 7.4 Accessibility checklist
 

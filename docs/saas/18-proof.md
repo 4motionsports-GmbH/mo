@@ -180,7 +180,7 @@ The web pixel [P1] runs only after analytics consent and sends to `POST /v1/pixe
 
 Browser assignment:
 
-1. The widget configuration carries the running experiment's key, control share and end date.
+1. The widget configuration carries the running experiment's key, control share and end date (`$app.widget_config.experiment`, [`12-widget.md`](./12-widget.md) 5.3). Starting, pausing or ending an experiment rebuilds `widget_config` with `buildWidgetConfig` and writes it through a `shopify_outbox` row in the same transaction.
 2. At the first page view with `analyticsProcessingAllowed()` true and no `adv.v`, the loader draws with `crypto.getRandomValues`. It writes `adv.x = { k, a, u, s }`: key, arm, a random 128-bit unit id, start day.
 3. Without the signal the browser stays outside the experiment and sees the normal widget. A unit never changes arm.
 4. The pixel's first `session` event of a unit creates its `experiment_assignments` row, keyed by `unit_hash`, the SHA-256 of the unit id `adv.x.u`.
@@ -341,7 +341,7 @@ Tenant tables with `shop_id` and the policy, except `benchmarks`. Each has `id` 
 | `shop_annotations` (new) | `day`, `text` (`content`), `created_by` (`identifier`) | Index `(shop_id, day)` | Life of the shop |
 
 - New columns elsewhere: `orders.attribution_markers` (chapter 14), `conversation_feedback.reason` and `conversations.source_message_id` (chapter 11).
-- **Erasure plan.** `proof.erasePersonData` deletes the person's tokens and sets `visitor_id`, `conversation_ids`, `recommendation_ids`, `outbound_message_id`, `signal_id` and `discount_code_id` of their `attributions` to null (Outreach deletes those rows); tier and amounts stay, as chapter 14 anonymises the order.
+- **Erasure plan.** `proof.erasePersonData` deletes the person's tokens and sets `visitor_id`, `conversation_ids`, `recommendation_ids`, `outbound_message_id`, `signal_id` and `discount_code_id` of their `attributions` to null (Outreach deletes those rows); tier and amounts stay, as chapter 14 anonymises the order. Their attributions include those of the orders that an erasure without a `customers` row names by Shopify id or order id ([`15-trust.md`](./15-trust.md) 4.11).
 - **Purge plan.** Every row of the shop in these tables, `pooled_contributions` included. Benchmarks name no shop and stay.
 
 ## 6. Interfaces

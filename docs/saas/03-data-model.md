@@ -133,19 +133,20 @@ One Shopify store: identity, Shopify-derived settings and lifecycle state. Owner
 | `shopify_plan` | text | yes | — | none | Shopify's plan name as reported |
 | `is_development` | boolean | no | `false` | none | Development store; read by billing ([`22-billing.md`](./22-billing.md)) |
 | `is_internal` | boolean | no | `false` | none | A platform shop: AI work without a merchant, platform alerts and notices, website requests, mails without a shop (01 §9) |
-| `status` | text | no | `'installing'` | none | CHECK `installing` (first upsert, before `shop.install` ran), `active`, `country_not_served`, `switching` (Data Act retrieval: read-only and free, 41 §4.17), `offboarding` (uninstalled, before the purge), `purged`. The job wrapper checks it before every step (10 §4.12). `installing` and `switching`: section 18 |
+| `status` | text | no | `'installing'` | none | CHECK `installing` (first upsert, before `shop.install` ran), `active`, `country_not_served`, `switching` (Data Act switch: `active` until `switching_transition_ends_at`, then read-only and free, 41 §4.17), `offboarding` (uninstalled, before the purge), `purged`. The job wrapper checks it before every step (10 §4.12). `installing` and `switching`: section 18 |
 | `slug` | text | yes | — | none | Set once by `shop.install`: the myshopify subdomain, lower case, reduced to `[a-z0-9-]`, at most 30 characters including a number appended on collision; the reserved slugs of 10 §5 are refused. Names the link host `<slug>.{{link_domain}}`; null after the purge |
 | `token_epoch` | integer | no | `0` | none | Raised by 1 to kill every bootstrap token of the shop within 30 seconds (21 §4.6) |
 | `storefront_origins` | text[] | no | `'{}'` | none | `https://` origins of the shop's storefront domains (myshopify, primary and further domains Shopify reports), refreshed by `shop.install` and `shop/update`; the widget API refuses any other `Origin` (AUT-059) |
 | `holdout_salt` | bytea | no | — | none | 32 random bytes written at the first upsert, never changed; buckets of `holdout_assignments` (16 §4.13) |
-| `switching_notice_at` | timestamptz | yes | — | none | Time of the merchant's switching notice under the Data Act; with it `status` is `switching` for at least 30 days (41 §4.17). Section 18 |
+| `switching_notice_at` | timestamptz | yes | — | none | Time of the owner's switching notice under the Data Act (`announce_switch`); with it `status` is `switching` until a withdrawal or the uninstall (41 §4.17). Section 18 |
+| `switching_transition_ends_at` | timestamptz | yes | — | none | End of the transition the owner chose with the notice, at most 30 days after it; set and cleared with `switching_notice_at` (41 §4.17) |
 | `purge_due_at` | timestamptz | yes | — | none | The purge order: set to uninstall + 28 days by `shop/redact` or, after 72 hours without it, by 10 (SHP-054); cleared by a reinstall. Section 18 |
 | `domain_hash` | bytea | yes | — | none | Written by the purge: SHA-256 of the lower-case `myshopify_domain` (a public business name, so no key is needed) |
 | `purged_at` | timestamptz | yes | — | none | Set by `trust.purgeShop` |
 | `created_at` | timestamptz | no | `now()` | none | |
 | `updated_at` | timestamptz | no | `now()` | none | |
 
-Keys and indexes: primary key (`id`); unique (`myshopify_domain`) where not null; unique (`shopify_shop_id`) where not null; unique (`slug`) where not null; foreign keys (`organization_id` -> `organizations.id`, on delete restrict); indexes (`status`), (`purge_due_at`) where not null; checks: `is_internal` or `myshopify_domain` is not null or `status = 'purged'`; `slug ~ '^[a-z0-9-]{1,30}$'`; `purged_at` is not null exactly when `status = 'purged'`. A purged slug may be taken by a later shop, because every link token names its shop and a purged shop answers 410 `shop_gone` (TRU-061).
+Keys and indexes: primary key (`id`); unique (`myshopify_domain`) where not null; unique (`shopify_shop_id`) where not null; unique (`slug`) where not null; foreign keys (`organization_id` -> `organizations.id`, on delete restrict); indexes (`status`), (`purge_due_at`) where not null; checks: `is_internal` or `myshopify_domain` is not null or `status = 'purged'`; `slug ~ '^[a-z0-9-]{1,30}$'`; `purged_at` is not null exactly when `status = 'purged'`; `switching_notice_at` and `switching_transition_ends_at` are both null or both set. A purged slug may be taken by a later shop, because every link token names its shop and a purged shop answers 410 `shop_gone` (TRU-061).
 
 ### `shop_installations`
 The app installation of one shop: granted scopes and the encrypted Shopify token pair with its lease. Owner: [`10-shopify-app.md`](./10-shopify-app.md) (token columns: [`21-auth.md`](./21-auth.md) 4.8). Tenant table. Retention class: `fixed`: until purge; the token columns are nulled at uninstall (SHP-052). On erasure of a person: not personal. Phase: [P0].
@@ -726,7 +727,7 @@ A write to Shopify, stored as the target state so that retries and reordering ar
 | --- | --- | --- | --- | --- | --- |
 | `shop_id` | uuid | no | — | none | Tenant key |
 | `id` | uuid | no | `uuidv7()` | none | |
-| `kind` | text | no | — | none | CHECK `metafield.set`, `pixel.ensure` [P1]; `customer.consent`, `customer.ensure`, `customer.tags`, `customer.erasure`, `discount.code` [P2]; `flow.trigger` [P3] (one row per event, 04 §10) |
+| `kind` | text | no | — | none | CHECK `metafield.set`, `pixel.ensure` [P1]; `customer.consent`, `customer.ensure`, `customer.tags`, `discount.code` [P2]; `customer.erasure` [P3] (TRU-051); `flow.trigger` [P3] (one row per event, 04 §10) |
 | `subject_key` | text | no | — | identifier | The object written, e.g. `customer:<customers.id>`, `metafield:<namespace>.<key>`, `pixel`, `discount:<discount_codes.id>`; for `flow.trigger` the `outbox_events` id, so two events never collapse; one row per subject is pushed at a time |
 | `target` | jsonb | no | — | identifier | The target state of the kind (10 §4.9): ids, states and values, never an address or a name; `flow.trigger`: `{ handle, properties }` |
 | `status` | text | no | `'pending'` | none | CHECK `pending`, `blocked` (scope missing or token not usable; released by `app/scopes_update` or a new token), `done`, `dead`, `cancelled` |
@@ -1035,6 +1036,8 @@ A suspected or confirmed security incident, with its scope and notification deci
 | `notifiable` | boolean | yes | — | none | Null until decided |
 | `decision_reason` | text | yes | — | none | |
 | `authority_notified_at` | timestamptz | yes | — | none | Where the platform is controller (Art. 33(1)) |
+| `persons_notified_at` | timestamptz | yes | — | none | Where the platform is controller: affected staff users, operators or website requesters informed with `incident_person_notice` (Art. 34, 41 §4.11 step 6) |
+| `persons_notice_reason` | text | yes | — | none | The decision on informing those persons and its reason, also when Art. 34(3) applies |
 | `closed_at` | timestamptz | yes | — | none | |
 | `lessons` | text | yes | — | none | Final report within 30 days |
 | `created_at` | timestamptz | no | `now()` | none | |
@@ -1248,7 +1251,7 @@ One variant of a mirrored product, with its inventory item and summed stock. Own
 Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `shopify_variant_id`); foreign keys ((`shop_id`, `product_id`) -> `products`, on delete cascade); indexes ((`shop_id`, `product_id`, `position`), (`shop_id`, `shopify_inventory_item_id`)).
 
 ### `collections`
-One mirrored Shopify collection. Owner: [`13-brain.md`](./13-brain.md). Tenant table. Retention class: `mirror` (deleted when the reconcile no longer finds it in Shopify; no webhook topic exists). On erasure of a person: not personal. Phase: [P0].
+One mirrored Shopify collection. Owner: [`13-brain.md`](./13-brain.md). Tenant table. Retention class: `mirror` (deleted by `collections/delete` through `catalog.collection.sync`, or when the reconcile no longer finds it in Shopify). On erasure of a person: not personal. Phase: [P0].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -2707,7 +2710,7 @@ One data-subject request from Shopify, the `/d` page or a member, with deadline,
 | `email_hash` | bytea | yes | — | identifier | |
 | `shopify_customer_id` | bigint | yes | — | identifier | From Shopify's payload |
 | `received_at` | timestamptz | no | `now()` | none | |
-| `due_at` | timestamptz | no | — | none | `received_at` + the policy's `request_deadline_days` (30) |
+| `due_at` | timestamptz | no | — | none | The earlier of `received_at` + the policy's `request_deadline_days` (30) and the same date one calendar month later, end of day Europe/Berlin (TRU-040) |
 | `status` | text | no | `'open'` | none | CHECK `open`, `waiting`, `done`, `rejected`, `failed` |
 | `identity_check` | text | no | — | none | CHECK `shopify`, `mailed_link`, `member_confirmed` (15 §4.10). Section 18 |
 | `export_id` | uuid | yes | — | none | The person export of an access request |
@@ -2719,7 +2722,7 @@ One data-subject request from Shopify, the `/d` page or a member, with deadline,
 Keys and indexes: primary key (`shop_id`, `id`); foreign keys (`shop_id`, `customer_id`) -> `customers`, on delete set null (`customer_id`); (`shop_id`, `export_id`) -> `exports`, on delete set null (`export_id`); indexes (`shop_id`, `status`, `due_at`); (`shop_id`, `email_hash`); checks: `status` in (`done`, `rejected`, `failed`) exactly when `closed_at` is not null.
 
 ### `erasure_tombstones`
-The hashed trace of an erased person that stops every sync and import from re-creating them (TRU-050). Owner: [`15-trust.md`](./15-trust.md). Tenant table. Retention class: `fixed: 30 days after Shopify confirmed the erasure, else until purge`. On erasure of a person: keep hashed (this row is written by the erasure; none for trigger `retention`, section 17 R46). Phase: [P2].
+The hashed trace of an erased person that stops every sync and import from re-creating them (TRU-050). Owner: [`15-trust.md`](./15-trust.md). Tenant table. Retention class: `fixed: 30 days after Shopify confirmed the erasure, else until purge`. On erasure of a person: keep hashed (this row is written by the erasure; none for trigger `retention`, section 17 R46). Phase: [P1] (CUS-054 reads it; forwarding to Shopify [P3]).
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -2730,8 +2733,8 @@ The hashed trace of an erased person that stops every sync and import from re-cr
 | `shopify_customer_id` | bigint | yes | — | identifier | |
 | `erased_at` | timestamptz | no | — | none | The resolver blocks every act not newer than it |
 | `trigger` | text | no | — | none | CHECK `shopify`, `page`, `member`, `operator` (the internal shop's `site_requests`). Section 18 |
-| `shopify_state` | text | no | `'not_requested'` | none | CHECK `not_requested`, `requested`, `confirmed` (TRU-051) [P3] |
-| `shopify_confirmed_at` | timestamptz | yes | — | none | |
+| `shopify_state` | text | no | `'not_requested'` | none | CHECK `not_requested`, `requested`, `confirmed` (TRU-051) [P3]; `confirmed` is set by the `customers/redact` or `customers/delete` that follows a forwarded erasure (15 §4.11) |
+| `shopify_confirmed_at` | timestamptz | yes | — | none | Set with `confirmed`; anchor of the 30-day retention [P3] |
 | `created_at` | timestamptz | no | `now()` | none | |
 | `updated_at` | timestamptz | no | `now()` | none | |
 
@@ -3031,7 +3034,7 @@ Every mail a shop sends: one row per message and recipient, from insertion (`que
 | `stream` | text | no | — | none | CHECK `transactional`, `marketing` |
 | `kind` | text | no | — | none | Gate kind: CHECK `marketing`, `service`, `transactional`. Section 18 |
 | `source` | text | yes | — | none | CHECK `play`, `campaign`, `manual`; null for a transactional mail |
-| `template_key` | text | yes | — | none | Transactional key of 17 §4.8: CHECK `doi_confirm`, `conversation_summary`, `handover_team`, `digest_weekly`, `digest_desk`, `staff_notice`, `data_request_notice`, `export_ready`, `invitation`, `reply_address_confirm`, `dns_handoff`, `test_mail`, `onboarding_welcome`, `onboarding_draft_ready`, `onboarding_reminder`, `onboarding_live`, `support_received`, `support_forward`, `incident_notice`, `site_request_ack`, `site_request_team`; null for a mail built from a draft |
+| `template_key` | text | yes | — | none | Transactional key of 17 §4.8: CHECK `doi_confirm`, `conversation_summary`, `handover_team`, `digest_weekly`, `digest_desk`, `staff_notice`, `data_request_notice`, `export_ready`, `invitation`, `reply_address_confirm`, `dns_handoff`, `test_mail`, `onboarding_welcome`, `onboarding_draft_ready`, `onboarding_reminder`, `onboarding_live`, `support_received`, `support_forward`, `incident_notice`, `security_incident_notice`, `incident_person_notice`, `switching_notice`, `site_request_ack`, `site_request_team`; null for a mail built from a draft |
 | `delivery_class` | text | no | — | none | CHECK `critical`, `standard`, `digest`, `marketing` (`marketing`: section 18) |
 | `is_test` | boolean | no | `false` | none | MSG-044 |
 | `desk_item_id` | uuid | yes | — | none | |
@@ -3053,6 +3056,7 @@ Every mail a shop sends: one row per message and recipient, from insertion (`que
 | `subject` | text | yes | — | content | Set at render |
 | `html` | text | yes | — | content | Stored on acceptance; never for a secret template |
 | `text` | text | yes | — | content | As `html` |
+| `link_token_hashes` | bytea[] | no | `'{}'` | identifier | SHA-256 of each link token the mail carried; the stored `html` and `text` show `[entfernt]` in its place (17 §8) |
 | `bytes` | integer | yes | — | none | Size of the HTML part |
 | `status` | text | no | `'queued'` | behaviour | CHECK `queued`, `sending`, `accepted`, `delivered`, `bounced`, `refused`, `failed`, `uncertain`, `cancelled`; ladder of 17 §4.10 |
 | `refusal_code` | text | yes | — | none | Set with `refused`, `failed` or `cancelled`: a refusal code of 17 §6 (`needs_own_domain`, `sending_domain_not_ready`, `sender_identity_invalid`, `recipient_suppressed`, `gate_stale`, `mail_content_changed`, `mail_footer_incomplete`, `mail_header_missing`, `mail_too_large`, `mail_lint_failed`, `link_target_not_allowed`); `provider_rejected:<reason>` (`recipient_invalid`, `recipient_blocked`, `sender`, `content`, `quota`, `auth`), `provider_suppressed`, `provider_failed`; for `cancelled` `gate:<code>`, `withdrawn`, `shop_offboarded`, `plan_changed`. Section 18 |
@@ -3333,7 +3337,7 @@ A mail without a shop: a sign-in link or an operator notice to an account or ope
 | --- | --- | --- | --- | --- | --- |
 | `id` | uuid | no | `uuidv7()` | none | Idempotency key `msg_<id>` |
 | `user_id` | uuid | yes | — | identifier | `auth.users.id`; null for an address without account |
-| `template_key` | text | no | — | none | CHECK `signin_link`, `staff_notice`. Section 18 |
+| `template_key` | text | no | — | none | CHECK `signin_link`, `staff_notice`, `incident_person_notice`. Section 18 |
 | `delivery_class` | text | no | — | none | CHECK `critical`, `standard`, `digest` |
 | `recipient` | text | no | — | contact | Plain (staff contact, 41 §4.2) |
 | `email_hash` | bytea | no | — | identifier | |
@@ -3388,7 +3392,7 @@ Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `provider`, 
 
 ## 16. Erasure and purge plan
 
-`trust.erasePerson` ([`15-trust.md`](./15-trust.md) 4.11) resolves the person (customer row, identities, Shopify id, every address hash, linked visitors) and runs, in one transaction, the `erasePersonData` entry of every module below; the customer row is deleted last. After commit it deletes the person's objects, calls `forgetRecipient` per mail provider and [P3] queues Shopify's consent off and `customerRequestDataErasure`. `trust.purgeShop` (15 §4.14) runs every module's `purgeShopData`, deletes the objects under `shops/<shop_id>/`, the provider tenant, domains and zone records, and deletes the shop's data key last. CI fails when a table with a personal `pii:` column lacks either entry (TRU-046). Treatments: **delete**; **anonymise** (named columns set to null, the row stays); **keep hashed** (the row holds only keyed hashes and stays); **retain** (kept with a stated reason); **—** (no personal data of shoppers, or a platform row the step does not touch). "Staff only" marks a table whose personal data are staff identifiers or staff contact: staff are not erased by `erasePerson` but by the account rules of [`21-auth.md`](./21-auth.md). Entries this part had to complete are marked (D) and listed in section 18.
+`trust.erasePerson` ([`15-trust.md`](./15-trust.md) 4.11) resolves the person (customer row, identities, Shopify id, every address hash, linked visitors) and runs, in one transaction, the `erasePersonData` entry of every module below; the customer row is deleted last. After commit it deletes the person's objects, calls `forgetRecipient` per mail provider and [P3] queues Shopify's consent off and `customerRequestDataErasure`. `trust.purgeShop` (15 §4.14) runs every module's `purgeShopData`, deletes the objects under `shops/<shop_id>/`, the provider tenant, domains and zone records, asks every mail provider that carried the shop's mail to delete its records of them (`mail.forgetShop`, ids kept under `platform/mail-forget/` until done or confirmed), and deletes the shop's data key last. CI fails when a table with a personal `pii:` column lacks either entry (TRU-046). Treatments: **delete**; **anonymise** (named columns set to null, the row stays); **keep hashed** (the row holds only keyed hashes and stays); **retain** (kept with a stated reason); **—** (no personal data of shoppers, or a platform row the step does not touch). "Staff only" marks a table whose personal data are staff identifiers or staff contact: staff are not erased by `erasePerson` but by the account rules of [`21-auth.md`](./21-auth.md). Entries this part had to complete are marked (D) and listed in section 18.
 
 | Table | Area | Personal data | `erasePerson` | `purgeShop` | Retention class |
 | --- | --- | --- | --- | --- | --- |
@@ -3508,7 +3512,7 @@ Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `provider`, 
 | `suppressions` | 13 | Identifier (`email_hash`) | Keep hashed; add reason `erasure` (not for trigger `retention`) | Delete | `fixed: until purge; lifted rows 30 days` |
 | `jurisdiction_policies`ᴾ | 13 | Operator identifier | — | — | `fixed: never deleted` |
 | `dsr_requests` | 13 | Identifier, content (`note`) | Anonymise `customer_id`; retain the row with `email_hash` and `shopify_customer_id` as proof of fulfilment | Delete | `dsr` |
-| `erasure_tombstones` [P2] | 13 | Identifier (hashes, Shopify id) | Keep hashed: written by the erasure (not for trigger `retention`) | Delete | `fixed: 30 days after Shopify confirmed, else until purge` |
+| `erasure_tombstones` [P1] | 13 | Identifier (hashes, Shopify id) | Keep hashed: written by the erasure (not for trigger `retention`) | Delete | `fixed: 30 days after Shopify confirmed, else until purge` |
 | `retention_policies` | 13 | Staff identifier | — | Delete | `fixed: until purge` |
 | `retention_runs` | 13 | No | — | Delete | `fixed: 24 months` |
 | `exports` | 13 | Identifier (`subject_id`); the files hold everything | Anonymise `subject_id`, `storage_path`; delete the file after commit | Delete (and the files) | `dsr` (rows); files 7 days |
@@ -3624,7 +3628,7 @@ What no chapter defined and this chapter defined minimally.
 | N2 | Retention class `mirror` | Rows follow Shopify and erasure, and go with the purge | 15 §4.12 ("Mirror tables follow Shopify and erasure") |
 | N3 | `organizations` columns | `id`, `name` (copied from the first shop), timestamps; the purge of its last shop sets `name` to null | 01 §6, 21 §4.5 |
 | N4 | `shops.contact_email` | The shop contact address from Shopify, written by `shop.install` and `shop/update` | 21 §4.7 and 17 §4.4 use "the shop contact address chapter 10 stores" |
-| N5 | `shops.status` values `installing` and `switching`; `shops.switching_notice_at` | `installing` from the first upsert until `shop.install`; `switching` for the read-only, free retrieval period after a switching notice | 10 §4.3; 41 §4.17; 01 §9 (Data Act) |
+| N5 | `shops.status` values `installing` and `switching`; `shops.switching_notice_at` | `installing` from the first upsert until `shop.install`; `switching` after a switching notice: a transition on the current plan, then read-only, free retrieval (41 §4.17 owns both) | 10 §4.3; 41 §4.17; 01 §9 (Data Act) |
 | N6 | `shops.purge_due_at` | The purge order: uninstall + 28 days, cleared by a reinstall | SHP-054; 15 §4.14 |
 | N7 | `shops.domain_hash` | SHA-256 of the lower-case myshopify domain, written by the purge | 15 §4.14 ("a domain hash") |
 | N8 | `shops.storefront_origins` content; slug after purge | The `https://` origins of the shop's storefront domains, refreshed by `shop.install` and `shop/update`; a purged slug may be reused, because link tokens name their shop | AUT-059; TRU-061 |

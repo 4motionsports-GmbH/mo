@@ -59,7 +59,7 @@ The PoC had 224 pure modules, 210 of them with a unit test of the same name, and
 - **QA-019** [P1] Recorded Shopify and mail-provider webhooks must pass signature check, deduplication, out-of-order handling and mapping; forged signatures must fail.
 - **QA-020** [P3] The OpenAPI document must fail CI on a breaking change against the last published version (DOC-018).
 - **QA-021** [P1] The journeys of section 4.6 must run on pull requests that change an app, the widget or an extension, and nightly in full, failing on an undeclared host or a console or page error.
-- **QA-022** [P1] Every widget state and admin screen a journey reaches must pass axe without violations (WGT-052, ADM-036).
+- **QA-022** [P1] Every widget state, admin screen, link page and rendered shopper mail a journey reaches must pass axe without violations (WGT-052, ADM-036, TRU-069, MSG-055).
 - **QA-023** [P1] A visual difference above the threshold of section 4.7 must fail until a person approves the new baseline.
 - **QA-024** [P1] The QA matrix must run on the schedule of section 4.7, and no minor or major panel version may reach `stable` without a complete record.
 - **QA-025** [P1] Every change to `apps/site` must pass the site checks of section 4.7, and a missed budget must fail the build (WEB-036, WEB-037, WEB-039, WEB-040).
