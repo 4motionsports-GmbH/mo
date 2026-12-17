@@ -80,3 +80,6 @@ are not chosen yet; the files use the tokens `{{product_name}}`, `{{domain}}`, `
   this folder replaces it.
 - The repository around this folder is the proof of concept built for one shop. It is not ported.
   [`90-poc-reference.md`](./90-poc-reference.md) says where it is worth reading.
+- Links that leave this folder (to the business plan and to the proof of concept's rollout list) are
+  background, not part of the specification. When the folder moves into the new repository they no
+  longer resolve; nothing in the specification depends on them.
