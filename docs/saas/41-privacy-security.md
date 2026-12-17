@@ -121,7 +121,7 @@ Every personal column is classified, every outbound host is a registered sub-pro
 | Connector the merchant switches on (Klaviyo, P3) | Controller | Transmits on instruction | The tool: the merchant's processor |
 | Advisor and writer under the AI Act | Deployer | Provider of the AI system | Mistral: provider of the general-purpose model |
 
-The platform is controller, with its own privacy notice and Art. 30(1) record, for: website visitors; staff accounts, memberships and sign-in; operators; billing state; support correspondence; security logs, audit and abuse control. Assessed bases: Art. 6(1)(b) for accounts and billing, 6(1)(f) for security and the website. Pooled figures would be own use; the lawyer decides that role first (L13).
+The platform is controller, with its own privacy notice and Art. 30(1) record, for: website visitors; website requests; staff accounts, memberships and sign-in; operators; billing state; support correspondence; security logs, audit and abuse control. Assessed bases: Art. 6(1)(b) for accounts and billing, 6(1)(f) for security and the website. Pooled figures would be own use; the lawyer decides that role first (L13). Website requests (the demo and contact forms of [`30`](./30-site.md)) are a record of their own: name, address, message and shop details; Art. 6(1)(b) for steps before a contract, 6(1)(f) for other questions; deleted 12 months after the last activity (WEB-035).
 
 ### 4.2 `pii:` classes
 
@@ -167,7 +167,7 @@ Shopper ─▶ api.{{domain}} (Hetzner DE) ─▶ PostgreSQL (Hetzner DE, standb
 Staff ─▶ app.{{domain}} (Hetzner DE); standalone shell: scripts from Shopify's CDN
 ```
 
-The statement, verbatim, on the website, in the agreement and in the app; its wording changes only through this chapter, and only after every entry it names has `verified_at`:
+The statement, verbatim, on the website, in the agreement and in the app. It is held once, as the catalog key `compliance.eu_statement` (`de`, `en`), which the site, the agreement render of [`15`](./15-trust.md), the wizard and the docs read instead of restating it. Its wording changes only through this chapter, and only after every entry it names has `verified_at`:
 
 > **DE** „Wir speichern und verarbeiten die personenbezogenen Daten Ihres Shops in der Europäischen Union. Unsere Server betreibt Hetzner in Deutschland; Sicherungskopien liegen auch in Finnland. KI-Anfragen verarbeiten Mistral AI, ein französischer Anbieter, und Hetzner in Rechenzentren in der EU und den EFTA-Staaten, ohne sie zu speichern und ohne damit zu trainieren. E-Mails versenden europäische Anbieter. Manche dieser Rechenzentren gehören europäischen Tochtergesellschaften US-amerikanischer Konzerne; unsere Liste der Unterauftragsverarbeiter nennt jedes Unternehmen der Kette. Nicht in unserer Hand sind: was Sie mit Shopify austauschen, was Sie selbst an andere Werkzeuge senden, und E-Mails auf dem Weg ins Postfach der Empfänger.“
 >
@@ -177,9 +177,11 @@ If both German locations are lost, compute is restored in Helsinki (Finland, [`4
 
 The honest exceptions are exactly these: Shopify as the merchant's platform; recipients' mailbox providers; connectors the merchant enables (SEC-016); EU data centres of US groups in Mistral's chain (O9); Shopify's CDN for the standalone shell; source-code hosting at GitHub, which holds no personal data (SEC-020).
 
+A website sentence outside the statement that names a place, the EU or a server (WEB-012) needs an entry in `apps/site/claims-allow.json` with reviewer and date. The reviewer is the person who keeps the register (default: the founder); an entry that makes a legal claim also needs the lawyer.
+
 ### 4.5 Sub-processor register
 
-Each entry holds `key`, legal entity and seat, role (`subprocessor`, `merchant_processor`, `own_controller`, `recipient_side`, `no_personal_data`), locations, purpose, data classes, subjects, agreement, chain, hosts, status (`planned`, `active`, `retired`), `zdr_confirmed_at` and `verified_at`. The site, Annex 3 and `platform.region.assert` read the same file.
+Each entry holds `key`, legal entity and seat, role (`subprocessor`, `merchant_processor`, `own_controller`, `recipient_side`, `no_personal_data`), locations, purpose, data classes, subjects, agreement, chain, hosts, status (`planned`, `active`, `retired`), `zdr_confirmed_at`, `verified_at` and `certificates` (name, holder, scope, valid until, the date we checked it; the trust page shows them as the provider's, never as ours). The site, Annex 3 and `platform.region.assert` read the same file. The provider of the mailboxes `hello@`, `support@`, `security@` and `privacy@{{domain}}` (O36 b) gets its entry, with a signed agreement, before the first message reaches them; so does any scheduler or help desk before its first use ([`31-docs.md`](./31-docs.md) 4.16).
 
 | Key | Entity · seat | Where | Purpose · data | Agreement · state |
 | --- | --- | --- | --- | --- |
@@ -211,6 +213,8 @@ The agreement follows Art. 28(3) GDPR. 15 renders it per shop and version; accep
 Annexes: (1) description of processing (SEC-007); (2) the measures of 4.7; (3) the register version; (4) standing instructions: request mode, retention windows, pooling opt-in, connectors, support access; (5) AI transparency: model roles, providers, what never enters a model.
 
 ### 4.7 Technical and organisational measures
+
+The table is kept once, as the versioned data file `packages/platform/compliance/measures.json` (`version`; per measure id, control and implementation in `de` and `en`, check); Annex 2 of the agreement and the site's measures page render it.
 
 | Id | Control | Implementation | Check |
 | --- | --- | --- | --- |
@@ -438,7 +442,7 @@ Questions for the lawyer (O6), with the default used until answered (SEC-050):
 - **L16** Is the theme extension a product under the Cyber Resilience Act? Default: yes; exploited vulnerabilities are reported.
 - **L17** Soft opt-in per country after C-654/23 (brief Q4)? Default: off unless attested; never in Poland.
 - **L18** Our AI Act role (brief Q9); generated product images as deep fakes (Q8)? Default: provider of the system, no model duties; images always labelled.
-- **L19** Is the widget the merchant's service under the BFSG, and what do we warrant (brief Q11)? Default: yes; WCAG 2.2 AA.
+- **L19** Is the widget the merchant's service under the BFSG, and what do we warrant (brief Q11)? Default: yes; WCAG 2.2 AA. The lawyer also reviews the wording of the published conformance statements ([`31-docs.md`](./31-docs.md) 4.14).
 - **L20** Liability for advisor statements (brief Q13)? Default: the merchant answers for its Brain, we for the system.
 
 OPEN (owner): the seat of `{{company}}`, which fixes our authority (O5); the support-mailbox provider; the penetration tester (O18). Default: the first EU option that signs an agreement.

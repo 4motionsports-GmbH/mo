@@ -272,7 +272,7 @@ Soft opt-in stays off until the lawyer confirms the conditions of § 7(3) UWG an
 Default: `trust.requests.mode` is `automatic`, under the agreement's standing instruction; `review` holds page requests for a member's click within the deadline. Rectification happens in Shopify or on the customer; transcripts are records and are not rewritten.
 
 1. Every mail carries `/d/<token>` (ref: its `outbound_messages` row). `/d` without a token takes an address and mails `data_request_notice` with a link; the answer is always „Falls wir Daten zu dieser Adresse haben, erhalten Sie eine E-Mail.“
-2. `GET` shows the options; `POST` creates the request. Access: `trust.export.build` writes JSON Lines with a readable HTML index in the person's language; `data_request_notice` links to it (ref: the `dsr_requests` row), 7 days, 3 downloads.
+2. `GET` shows the options; `POST` creates the request. Access: `trust.export.build` writes JSON Lines with a readable HTML index in the person's language and the file `schema.json` (the export schema of `packages/contracts/export/` with its `schema_version`, [`31-docs.md`](./31-docs.md)); `data_request_notice` links to it (ref: the `dsr_requests` row), 7 days, 3 downloads.
 3. Erasure needs a second confirmation on the page and finishes within one hour.
 
 Unsubscribe: `GET /u/<token>` (ref: its `outbound_messages` row) shows the shop and one button; the page `POST` or the one-click `POST` (RFC 8058) applies `unsubscribed` at once, during offboarding too. No mail confirms it. A token whose message no longer exists shows the unsubscribed page, because that person is already suppressed or gone.
@@ -336,7 +336,7 @@ The purge deletes per purge plan (`<module>.purgeShopData`), the objects under `
 | `email_tool_klaviyo` · `soft_opt_in` | owner | 16 · per country | P3 |
 | `autopilot_policy` | owner | 16 | P4 |
 
-A new text version, a passed `valid_until` or a revocation ends the coverage; `trust.deadlines.check` warns 14 days ahead. A lawyer's answer that changes platform behaviour becomes a policy version with `lawyer_ref`, not an attestation.
+A new text version, a passed `valid_until` or a revocation ends the coverage; `trust.deadlines.check` warns 14 days ahead. For a new version of a contract document it also sends the 30-day notice of TRU-063 from the version's `meta.json` (`announced_on`, `summary`; [`31-docs.md`](./31-docs.md) 4.13). A lawyer's answer that changes platform behaviour becomes a policy version with `lawyer_ref`, not an attestation.
 
 ### 4.16 AI disclosure and legal-centre documents
 
@@ -351,6 +351,8 @@ Documents are rendered by Gotenberg from the shop's configuration, versioned, in
 | Sub-processor list | Full chain with purpose and region, public on the website ([`30-site.md`](./30-site.md)) |
 | Privacy-policy block | Per active module: advisor, AI notice, profiling and objection right, mail, the widget's storage keys |
 | Art. 30(2) record · impact-assessment template | Processor record; pre-filled assessment for the advisor with profiles |
+
+The website's `/avv` and `/en/dpa` show the generic agreement: the same template rendered without a shop by the pure `renderAgreement(version, locale)` (`packages/core/trust`), with the annexes from the register and the measures file of [`41`](./41-privacy-security.md), so the published text and the accepted text cannot drift ([`30-site.md`](./30-site.md)).
 
 **PoC reference:** `docs/CONSENT_FLOW.md`, `docs/DATA_RETENTION.md`, `docs/ANWALTSDOSSIER.md`, `docs/frontend/CONSENT_CONTRACT.md`, `src/lib/consent-core.mjs`, `src/lib/retention-options.mjs`, `src/lib/customer-erasure-core.mjs`, `src/lib/customer-erasure.ts`.
 

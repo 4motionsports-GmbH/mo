@@ -314,11 +314,18 @@ Mails to shoppers follow PRD-023 and `brand.address_form`; mails to staff use th
 | `reply_address_confirm` | An identity is saved | The reply address | standard, secret | external | 3 a day | P2 |
 | `dns_handoff` | The wizard | The address typed | standard | external | 5 a day per shop | P2 |
 | `test_mail` | Wizard or preview | The requesting member | standard | as the template tested | 20 a day per shop | P1 |
+| `support_received` | `platform.support_request.created` ([`31`](./31-docs.md)) | The requesting member | standard | staff | — | P1 |
+| `support_forward` | `platform.support.forward` (31) | `SUPPORT_MAILBOX` | standard | staff | — | P1 |
+| `incident_notice` | A `critical` status post (31 4.15) | Owners and admins of every affected shop | critical | staff | 1 per post | P1 |
+| `site_request_ack` | `site.request.notify` ([`30`](./30-site.md)) | The address typed in the website form | standard | service | 1 per address per 24 hours | P1 |
+| `site_request_team` | `site.request.notify` (30) | `hello@{{domain}}` | standard | staff | — | P1 |
 
 - `doi_confirm` has a plain layout: shop name as text, the consent text of chapter 15, one button, the footer. When the provider accepts it, the send step reports the acceptance to Trust in the same transaction, so the `doi_requests` row turns `sent` and the consent `pending` (TRU-010); a refusal or failure reports `failed`. Its `outbound_messages` row belongs to the retention class `consent_evidence` of chapter 15, not to the class of other mails.
 - `conversation_summary` holds the transcript and the products recommended in it; no offer, no further product.
 - Default: no mail confirms an unsubscribe, because a further mail to someone who just left is unwelcome.
 - Mails without a shop (sign-in link, operator notices) are recorded in `platform_messages`.
+- `support_forward` carries the redacted text of the request (DOC-042) and the subject `[S-<number>] <category> · <shop domain>`; `incident_notice` uses the subject „Störung bei {component} – aktueller Stand“ / "Disruption affecting {component} – current state" ([`31`](./31-docs.md) 7).
+- `site_request_ack` and `site_request_team` are sent under the internal shop (`shops.is_internal`); the team mail carries only the request's reference, its kind and a link to `/requests` in the ops console, never the sender's details.
 
 ### 4.9 Links and images
 

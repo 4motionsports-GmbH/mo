@@ -87,7 +87,7 @@ The widget is the advisor's face in the storefront. It must work in any Online S
 - **WGT-031** [P1] On `429` the widget must lock sending for `Retry-After` seconds (30 if absent) and show the remaining time.
 - **WGT-032** [P1] On `service: handover_only` or the error `advisor_unavailable` the panel must offer the hand-over form and must not mention plans, allowances or technical causes.
 - **WGT-033** [P1] A contact or hand-over card must be restored in the state the server reports, never as a fresh form.
-- **WGT-034** [P1] The footer must show the shop's privacy link and a product mark of at most 24 × 24 px, hidden only by the entitlement `widget.branding.removable`.
+- **WGT-034** [P1] The footer must show the shop's privacy link and a product mark of at most 24 × 24 px, hidden only by the entitlement `widget.branding.removable`. The mark links to `https://www.{{domain}}/` (`/en/` for an English widget) with `utm_source=widget&utm_medium=mark` and nothing that names the shop or the visitor, in a new tab with `rel="noopener noreferrer"`.
 
 ### 3.6 Entry points and page context
 
@@ -118,7 +118,7 @@ The widget is the advisor's face in the storefront. It must work in any Online S
 ### 3.9 Accessibility and performance
 
 - **WGT-052** [P1] Every state of section 7.2 must pass the checklist of section 7.4 and an automated axe run with zero violations.
-- **WGT-053** [P1] Each stable release must produce a conformance statement (WCAG 2.1 AA, EN 301 549) from the checklist results; [`31-docs.md`](./31-docs.md) publishes it.
+- **WGT-053** [P1] Each stable release must produce a conformance statement (WCAG 2.1 AA, EN 301 549) from the checklist results, written as `a11y-report.json` (checks of 7.4, axe summary, standard versions); [`31-docs.md`](./31-docs.md) publishes it.
 - **WGT-054** [P1] The budgets of section 4.11 must be checked in CI, and a release that exceeds one must not be promoted.
 
 ### 3.10 Theming and languages
@@ -348,7 +348,7 @@ Used here, owned elsewhere: `brand_tokens`, `shop_settings`; `visitors`, `conver
 
 ### 5.2 Storage in the browser
 
-The complete list. It follows section 2 of the legal brief: nothing before the interaction, the conversation key as part of the requested service, everything else behind the shop's consent signal.
+The complete list, kept as the registry file `packages/widget/storage-keys.ts` from which the end-to-end test of WGT-041 and the help page `trust/browser-storage` ([`31-docs.md`](./31-docs.md)) are generated. It follows section 2 of the legal brief: nothing before the interaction, the conversation key as part of the requested service, everything else behind the shop's consent signal.
 
 | Key | Store | Content | Written when | Category | Lifetime |
 | --- | --- | --- | --- | --- | --- |
@@ -437,6 +437,8 @@ The widget shows its own catalog text per code, and `error.generic` for a code i
 `brand_tokens` holds `primary`, `on_primary`, `surface`, `on_surface`, `radius` (0–24), `font` (`theme`, `system`), `scheme` (`light`, `dark`, `auto`) and `avatar`. No new job and no new outbox event.
 
 ### 6.4 Public JavaScript API
+
+The one source of `window.ShopAdvisor` and the `shopadvisor:*` event details is `packages/contracts/widget/public-api.ts`; the developer docs are generated from it, and the major of `ShopAdvisor.version` is the API version ([`31-docs.md`](./31-docs.md) 4.9).
 
 ```ts
 window.ShopAdvisor = {

@@ -89,7 +89,7 @@ The empty shell on both hostnames is built in Phase 0.
 ### 3.7 Keyboard, accessibility, performance, help
 
 - **ADM-035** [P1] Every function must work by keyboard alone with visible focus; the target is WCAG 2.2 level AA.
-- **ADM-036** [P1] Every screen must pass the axe check in both languages and both colour schemes.
+- **ADM-036** [P1] Every screen must pass the axe check in both languages and both colour schemes; each release's keyboard and axe results are the source of the app's conformance statement, which [`31-docs.md`](./31-docs.md) publishes at `trust/app-accessibility` (WEB-030).
 - **ADM-037** [P1] Status must never be shown by colour alone; an icon-only button must have an accessible name and a tooltip, not a `title` attribute.
 - **ADM-038** [P1] Focus must return to the opening control when a dialog or workspace closes.
 - **ADM-039** [P3] A single-key shortcut must act only while focus is in the app, outside text fields, dialogs and menus, with no modifier held.
@@ -234,6 +234,7 @@ A subscriber in `packages/platform/notifications` turns domain events and shop-s
 | `trust.request` | A data request arrives (`trust.request.received`); again 7 days before its deadline | critical | O A | yes | P1 |
 | `onboarding.progress`, `onboarding.owner_action` | A set-up step done or waiting; a step that needs the owner | info, warning | O A | no | P1 |
 | `security.incident` | An incident notice for the shop (`incident_notices`); an in-app banner stays until a member chooses „Gelesen“ / "Acknowledge" | critical | O A | yes | P1 |
+| `platform.incident` | A `major` or `critical` status post (`platform.status_incident.posted`, [`31-docs.md`](./31-docs.md) 4.15); a banner with the next update time stays until the incident is resolved | warning (`major`), critical (`critical`) | O A, only for `critical` | for `critical` | P1 |
 | alert code of a module | A health check of section 7.3 fails | by check | O A | no | P1 |
 | `advisor.handover` | `advisor.handover.requested` | info | O A E | no | P1 |
 | `support.view` | A support view started | — | O | no | P1 |
@@ -262,7 +263,8 @@ The registry is `packages/ui/shortcuts.ts`; the sheet (`?`) is generated from it
 - An InfoTip opens on hover, focus and tap and closes with `Esc`. Its text is the catalog key `<label key>.help`, at most 60 words, and may end with „Mehr erfahren“ / "Learn more".
 - Every page has the secondary action „Hilfe“ / "Help": this screen's help page, the shortcut sheet, and „Support kontaktieren“ / "Contact support" with the shop and the last `request_id` attached.
 - The help panel shows an owner the state of support access with „Support-Zugriff für 7 Tage erlauben“ / "Allow support access for 7 days" and „Beenden“ / "End" (rule: chapter 21, section 4.4).
-- Help pages are `www.{{domain}}/hilfe/<slug>` and `/help/<slug>`; `packages/ui/help.ts` maps each screen to its slug.
+- Help pages are `www.{{domain}}/hilfe/<slug>` and `/help/<slug>`; `packages/ui/help.ts` maps each screen to the slug of [`31-docs.md`](./31-docs.md) 4.2. An InfoTip's „Mehr erfahren“ opens the anchor in the catalog key `<label key>.help_anchor`.
+- „Support kontaktieren“ opens the support form of [`31-docs.md`](./31-docs.md) 4.16 in the help panel and posts to `/app/api/support-requests`; „Gemeinsam einrichten“ (ONB-005) creates the same row with channel `setup`.
 
 ### 4.10 Further rules learned in the PoC
 
@@ -285,7 +287,7 @@ The merchant app reads through the public interfaces of the modules. It owns thr
 ## 6. Interfaces
 
 - **Screen routes:** sections 7.2, 7.4 and 7.5. Reads are loaders; writes are actions of the same route.
-- **Resource routes** under `/app/api/`: `GET jobs/:id` (progress), `POST preferences`, `POST vitals` (route id, shell, metric, value; no actor; recorded as OpenTelemetry histograms), `GET blocks/customer/:id` and `GET blocks/order/:id` (P3).
+- **Resource routes** under `/app/api/`: `GET jobs/:id` (progress), `POST support-requests` (a `support_requests` row, [`31-docs.md`](./31-docs.md) 4.16; bucket `support.request`), `POST preferences`, `POST vitals` (route id, shell, metric, value; no actor; recorded as OpenTelemetry histograms), `GET blocks/customer/:id` and `GET blocks/order/:id` (P3).
 - **Error codes shown by screens:** `forbidden`, `stepup_required`, `not_entitled`, `not_found`, `conflict`, `validation_failed`.
 - **Jobs:** `platform.notification.send` (new); `outreach.digest.send` (registry).
 - **Events consumed:** `billing.allowance.threshold_reached`, `billing.plan.changed`, `billing.trial.ending`, `billing.topup.charged`, `billing.topup.failed`, `trust.request.received`, `trust.attestation.required`, `advisor.handover.requested`, `proof.experiment.concluded`.
@@ -404,6 +406,8 @@ Hostname `ops.{{domain}}`; routes below it.
 | Capacity | `/capacity` | `capacity_limits` (ADM-049) · edit limit and threshold, record a manual check |
 | Onboarding | `/onboarding` | Shops by set-up step, mode and waiting time; the shop tab „Einrichtung“ · set mode, record an assist, copy a pilot's Brain from its preview store (`operator_admin`) |
 | Incidents | `/incidents` | `security_incidents`: status, kind, severity, scope per shop · open, record containment, notify affected shops with confirmation ([`41-privacy-security.md`](./41-privacy-security.md) 4.11) |
+| Support | `/support` | `support_requests` by `due_at`: reference, shop, category, level, age, state · open, record the first response, create a request from a member's mail, close with a resolution ([`31-docs.md`](./31-docs.md) 4.16) |
+| Requests | `/requests` | Website demo and contact requests ([`30-site.md`](./30-site.md)): reference, kind, locale, country, status and age, without personal data · open the detail behind a typed reason (ADM-046, audited as `data.personal.read`), set the status, add a note without personal data |
 | Versions | `/versions` | Shopify API version and end date; runtime, Shopify packages, model ids with retirement dates; `platform_deadlines` · add or close a deadline |
 | Audit | `/audit` | Platform audit log and support views · filter, export |
 | Operators | `/operators` | Operator accounts · create, disable (`operator_admin` only) |

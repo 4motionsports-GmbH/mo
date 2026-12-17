@@ -48,8 +48,8 @@ are not chosen yet; the files use the tokens `{{product_name}}`, `{{domain}}`, `
 | [`21-auth.md`](./21-auth.md) | Authentication and authorisation for every kind of identity; keys and secrets; web security |
 | [`22-billing.md`](./22-billing.md) | Plans as data, entitlements, metering, top-ups, the trial, billing through Shopify |
 | [`30-site.md`](./30-site.md) | The public website: landing page and pricing page with copy in German and English, trust and legal pages |
-| [`31-docs.md`](./31-docs.md) | Help centre for merchants, developer documentation, internal documentation, support process |
-| [`40-infrastructure.md`](./40-infrastructure.md) | Hetzner topology, network, deploys, PostgreSQL operations, backups, observability, runbooks, cost |
+| [`31-docs.md`](./31-docs.md) | Help centre for merchants, developer documentation, internal documentation (ADR and runbook templates, the required runbook list), legal document versions, status communication, support process |
+| [`40-infrastructure.md`](./40-infrastructure.md) | Hetzner topology, network, deploys, PostgreSQL operations, backups, observability, infrastructure runbooks, cost |
 | [`41-privacy-security.md`](./41-privacy-security.md) | The GDPR framework: roles, data inventory, data flows, sub-processors, measures, AI Act, security programme, launch checklists |
 | [`42-quality.md`](./42-quality.md) | Test layers, fakes, AI evaluation, CI/CD, release process, performance budgets |
 | [`50-build-plan.md`](./50-build-plan.md) | Milestones and work packages in build order, each with dependencies, requirement ids and acceptance |

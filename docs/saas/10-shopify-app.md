@@ -358,7 +358,7 @@ Stores are created with `shopify store create dev`. A shop on a development plan
 10. Storefront: a deep link that switches on the app embed; attribution of at most 24 × 24 px; storefront-collected customer data returned to the merchant's admin; a Lighthouse drop of at most 10 points ([`12-widget.md`](./12-widget.md), [`20-onboarding.md`](./20-onboarding.md)).
 11. Billing through Shopify; plan changes without support ([`22-billing.md`](./22-billing.md)).
 12. Test credentials without two-factor sign-in; an English screencast.
-13. A listing claiming only fully supported languages (German, English); install eligibility limited to the served countries (B15).
+13. A listing claiming only fully supported languages (German, English); install eligibility limited to the served countries (B15). Its text lives in `apps/site/src/content/listing/{en,de}.md` ([`30-site.md`](./30-site.md) 4.16); its address `https://apps.shopify.com/{{app_handle}}` becomes the site's `install_url` (WEB-008).
 14. A clean `shopify app security check` and App Store self-review.
 
 **Gate 2 — access requests (Dev Dashboard → Settings → Access requests), before the Phase 2 go-live.** Shopify requires:

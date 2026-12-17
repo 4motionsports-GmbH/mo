@@ -462,7 +462,7 @@ The merchant's own tool keeps sending the bulk mail; the route gives it what thi
 
 - Both paths are off until an owner or admin switches them on, because tags are visible to every app the merchant gave customer access.
 - `personal_mail_sent` lets the tool's own flows pause. `signal_detected` is not pushed for a held-out run.
-- A Flow trigger carries ids and keys only and stays under Shopify's limit of 50,000 bytes.
+- A Flow trigger carries ids and keys only and stays under Shopify's limit of 50,000 bytes. The app defines no Flow actions; the developer docs document the triggers only ([`31-docs.md`](./31-docs.md)).
 - The Klaviyo connection needs a key stored envelope-encrypted in `integration_connections` and an attestation that names Klaviyo as the merchant's own processor outside the EU.
 
 ### 4.16 Autopilot [P4]

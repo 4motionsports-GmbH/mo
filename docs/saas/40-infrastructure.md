@@ -182,8 +182,9 @@ The `_acme-challenge` record of every wildcard is a CNAME into `acme.{{domain}}`
 3. From M on, Caddy shares certificates and ACME state through storage, so a challenge reaching another node succeeds. Default: bucket `prod-tls` in `prod-acme`; fallback: a PostgreSQL storage module.
 4. On `api.{{domain}}` Caddy flushes at once, without write timeout; the load balancer's idle timeout must exceed the 30-second keep-alive of [`12`](./12-widget.md).
 5. The health check is `GET /healthz` on port 8081, forwarded to `edge`, never `/readyz`.
-6. `www.{{domain}}/a/*` forwards to Umami, the only public path to `mon-1`.
+6. `www.{{domain}}/a/*` forwards to Umami, the only public path to `mon-1`; Caddy answers a request with `Sec-GPC: 1` or `DNT: 1` there with 204 and forwards nothing ([`30`](./30-site.md)).
 7. Reserved shop slugs for the generator of [`10`](./10-shopify-app.md): `acme`, `api`, `app`, `dns`, `ingress`, `mail`, `mx`, `ops`, `staging`, `status`, `www`.
+8. `{{domain}}` answers 301 to `https://www.{{domain}}` with path and query; every staging host sends `X-Robots-Tag: noindex, nofollow`.
 
 The ops console is a second service of the same image, `admin-ops` (`ADMIN_SURFACE=ops`), outside kamal-proxy. Caddy publishes it only on the private address, port 8443, with an internal-CA certificate; `mon-1` forwards `ops.{{domain}}` there. The public `admin` (`ADMIN_SURFACE=app`) never mounts ops routes.
 
@@ -350,6 +351,7 @@ Codes read `<module>.<condition>`. The registry `packages/platform/alerts/regist
 | `platform.clock_skew`, `platform.probe_down`, `platform.infra_drift`, `platform.egress_denied`, `platform.deploy_failed` | As named → warning |
 | `platform.capacity_high`, `platform.capacity_unchecked` | Usage at threshold → warning, at 90 % → critical; manual row past `review_before` → warning |
 | `platform.error_spike` | New error group above 50 events in 10 minutes → warning |
+| `site.state_mismatch` | `/site-state.json` has differed from the database for 24 hours (checked hourly, WEB-009) → warning |
 | `platform.monitoring_heartbeat_missing` | Heartbeat missing 5 minutes → critical |
 
 **On-call reality.** One founder carries every page. Targets: acknowledge within 15 minutes between 07:00 and 23:00 Europe/Berlin, within 60 minutes at night; recovery times count from acknowledgement. Away periods in `infra/oncall.yaml` send pages to the stand-in. Without a named stand-in (open point 1) holidays and illness have no cover.
@@ -376,7 +378,7 @@ Move to the next size 4 weeks ahead, never in November. Triggers over 7 days: no
 
 ### 4.14 Runbooks
 
-Each `docs/runbooks/<name>.md` starts with trigger and first five steps; every incident ends with a note of the cause.
+Each `docs/runbooks/<name>.md` follows the template of [`31-docs.md`](./31-docs.md) 4.10 and starts with trigger and first five steps; every incident ends with a note of the cause. Status posts go out with `pnpm ops:status-post` through Gatus on `probe-1` (31 4.15).
 
 | Runbook | Trigger | First five steps |
 | --- | --- | --- |
@@ -453,7 +455,7 @@ The ops console shows this chapter's data on `/health` and `/capacity` ([`19`](.
 
 | Element | DE | EN |
 | --- | --- | --- |
-| Status-page components | „Website“, „Händler-App“, „Shop-Widget und API“, „Links in E-Mails“ | "Website", "Merchant app", "Shop widget and API", "Links in e-mails" |
+| Status-page components | „Website“, „Händler-App“, „Shop-Widget und API“, „Links in E-Mails“; from P2 „E-Mail-Versand“ | "Website", "Merchant app", "Shop widget and API", "Links in e-mails"; from P2 "E-mail sending" |
 | Maintenance answer | „Wartung – wir sind in wenigen Minuten zurück.“ | "Maintenance – we will be back in a few minutes." |
 | Incident note | „Störung – wir arbeiten daran. Aktueller Stand: status.{{domain}}“ | "Disruption – we are working on it. Current state: status.{{domain}}" |
 

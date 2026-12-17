@@ -329,24 +329,27 @@ Counters live in `rate_limit_buckets` (two fixed windows, weighted) behind an in
 | `auth.invite.create`, `export.resend` | shop | 20 per day; 3 per day | 429; page says so |
 | `link.invalid`, `webhook.invalid` | `ip_hash` | 30 invalid tokens per 10 minutes; 20 invalid signatures per minute | 429 for 10 minutes; alert |
 | `api.key` [P3] | key; `ip_hash` for invalid keys | 120 per minute; 10 invalid per minute | 429 |
+| `support.request` | shop | 10 per hour | 429; the form says so |
+| `site.challenge` | `ip_hash` | 30 per hour | 429 |
+| `site.request`, `site.request.email` | `ip_hash`; `email_hash` | 5 per hour and 20 per day; 3 per day | 429 `rate_limited`; the form says so ([`30`](./30-site.md)) |
 
 - **Challenge.** `challenge_required` carries a proof-of-work challenge (ALTCHA). The widget solves it without user action and repeats the exchange. A missing or automation user agent always gets one. The sign-in form carries a honeypot field.
 - **No lock-out of the owner.** The owner enters through Shopify, where none of these limits apply. Passkey sign-in does not depend on the e-mail buckets. No counter ever sets `disabled_at` or a membership status.
 
 ### 4.11 Web security
 
-| Header | Embedded app | Standalone console, sign-in, ops | Widget and public API | Link hosts |
-| --- | --- | --- | --- | --- |
-| `Content-Security-Policy` | `default-src 'self'; script-src 'self' 'nonce-<n>' https://cdn.shopify.com; style-src 'self' 'unsafe-inline' https://cdn.shopify.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'` plus AUT-056 | The same; ops without `cdn.shopify.com` | `default-src 'none'` | `default-src 'self'; img-src 'self' data:; form-action 'self'` |
-| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` | same | same | `max-age=63072000` |
-| `Referrer-Policy` | `strict-origin-when-cross-origin` | `no-referrer` under `/auth/*` | — | `no-referrer` |
-| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` | plus `publickey-credentials-get=(self), publickey-credentials-create=(self)` | — | as embedded |
-| Cookies | None | `__Host-session` with `SameSite=Lax`; ops: `__Host-ops_session` with `SameSite=Strict` | None | None |
+| Header | Embedded app | Standalone console, sign-in, ops | Widget and public API | Link hosts | Website (`www`) |
+| --- | --- | --- | --- | --- | --- |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self' 'nonce-<n>' https://cdn.shopify.com; style-src 'self' 'unsafe-inline' https://cdn.shopify.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'` plus AUT-056 | The same; ops without `cdn.shopify.com` | `default-src 'none'` | `default-src 'self'; img-src 'self' data:; form-action 'self'` | `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.{{domain}}; worker-src 'self' blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'` ([`30`](./30-site.md)) |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` | same | same | `max-age=63072000` | same |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | `no-referrer` under `/auth/*` | — | `no-referrer` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` | plus `publickey-credentials-get=(self), publickey-credentials-create=(self)` | — | as embedded | `camera=(), microphone=(), geolocation=()` |
+| Cookies | None | `__Host-session` with `SameSite=Lax`; ops: `__Host-ops_session` with `SameSite=Strict` | None | None | None, never `Set-Cookie` |
 
 All surfaces send `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store` on every authenticated, token-bearing or personal response.
 
 - **CSRF.** Embedded requests, the widget API and the public API carry a bearer token and no ambient credential. Cookie surfaces apply AUT-058 and also refuse a non-`GET` request whose `Sec-Fetch-Site` is `cross-site`. A `GET` never changes state.
-- **CORS.** The widget API's preflight has no token, so it is answered for any `https` origin: methods `GET, POST`; headers `Authorization, Content-Type, Idempotency-Key, Last-Event-ID`; max age 600. The real request is checked against `shops.storefront_origins` (AUT-059) and answered with that one origin and `Vary: Origin`. The bearer token is the access control; CORS is not. The proxy route, the public API, webhooks and link hosts send no CORS header.
+- **CORS.** The widget API's preflight has no token, so it is answered for any `https` origin: methods `GET, POST`; headers `Authorization, Content-Type, Idempotency-Key, Last-Event-ID`; max age 600. The real request is checked against `shops.storefront_origins` (AUT-059) and answered with that one origin and `Vary: Origin`. The bearer token is the access control; CORS is not. The website forms' `/v1/site/*` carry no token, so preflight and request are answered only for `https://www.{{domain}}` (methods `GET, POST`, header `Content-Type`, max age 600, `Vary: Origin`). The proxy route, the public API, webhooks and link hosts send no CORS header.
 
 ### 4.12 PoC reference
 

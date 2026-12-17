@@ -34,7 +34,7 @@ A shop owner who has never heard of us must reach a live advisor alone, in their
 - **ONB-002** [P1] Every screen must ask for at most one decision, in the member's language (`de` or `en`), and show the progress and the minutes left.
 - **ONB-003** [P1] A step must count as done only when its check passes, and a failed check must say in plain words what to do next.
 - **ONB-004** [P1] Progress must be saved on the server after every screen, so that any member resumes on any device at the first unfinished screen.
-- **ONB-005** [P1] Every screen must offer „Gemeinsam einrichten“ / "Set it up with us", which reaches the platform team with shop, step and last `request_id`.
+- **ONB-005** [P1] Every screen must offer „Gemeinsam einrichten“ / "Set it up with us", which reaches the platform team with shop, step and last `request_id` as a `support_requests` row with channel `setup` ([`31-docs.md`](./31-docs.md) 4.16).
 - **ONB-006** [P1] Every effect must go through its owner module's function or route action, and `modules/onboarding` must write only its own tables.
 
 ### 3.2 Install and country
@@ -276,7 +276,7 @@ Screens: 6.0 agreement, if postponed; 6.1 imprint; 6.2 privacy policy; 6.3 servi
 3. `/app/plan/confirm` with `ACTIVE` returns to `/app/setup`; the check runs again; on pass 11's setter writes `live` and screen 8.2 follows; on fail the screen lists what is missing.
 4. Declined: back to 8.1. Already entitled: only „Live schalten“.
 
-`recommendPlan(revenue60dMinor, currency, plans)` is pure (`packages/core/onboarding`): the 60-day revenue × 365/60, converted from minor units to whole euros, against the plans' `revenue_band_eur` (yearly revenue, [`22-billing.md`](./22-billing.md) 4.2) gives the lowest self-service plan whose band holds it; below every band, without orders or in a currency other than EUR it gives Start; above Scale, Scale with „Enterprise anfragen“.
+`recommendPlan(revenue60dMinor, currency, plans)` is pure (`packages/core/onboarding`): it annualises the 60-day revenue (× 365/60) and calls `planForYearlyRevenue` of `packages/plans` ([`22-billing.md`](./22-billing.md) 4.2), which compares it, in whole euros, with the plans' `revenue_band_eur` and gives the lowest self-service plan whose band holds it; below every band, without orders or in a currency other than EUR it gives Start; above Scale, Scale with „Enterprise anfragen“.
 
 ### 4.11 Outreach wizard [P2]
 
@@ -387,7 +387,7 @@ Keys are `onboarding.<screen>.<element>`; copy of 13, 14, 15, 17 and 22 is reuse
 | Country | {{product_name}} ist in {country} noch nicht verfügbar. Wir beraten derzeit in: {countries}. · Benachrichtigen, wenn verfügbar | {{product_name}} is not yet available in {country}. We currently serve: {countries}. · Notify me when available |
 | Reading | Wir lesen Ihren Shop: {done} von {total} Produkten. Sie können die Seite verlassen. | Reading your shop: {done} of {total} products. You can leave this page. |
 | AI literacy | So arbeitet Ihr KI-Berater · Verstanden | How your AI advisor works · Understood |
-| Agreement | Ihr Berater verarbeitet Daten Ihrer Kunden in Ihrem Auftrag; dafür ist dieser Vertrag. Die Daten bleiben in der EU. · Ich bin berechtigt, für {company} Verträge abzuschließen. · Vertrag annehmen · Später: bis dahin lesen wir nur Ihren Katalog. | Your advisor processes your customers' data on your behalf; this agreement covers that. The data stays in the EU. · I am authorised to sign contracts for {company}. · Accept agreement · Later: until then we only read your catalog. |
+| Agreement | Ihr Berater verarbeitet Daten Ihrer Kunden in Ihrem Auftrag; dafür ist dieser Vertrag. Wo die Daten verarbeitet werden, steht in unserer EU-Erklärung (`compliance.eu_statement`, [`41`](./41-privacy-security.md) 4.4). · Ich bin berechtigt, für {company} Verträge abzuschließen. · Vertrag annehmen · Später: bis dahin lesen wir nur Ihren Katalog. | Your advisor processes your customers' data on your behalf; this agreement covers that. Where the data is processed is set out in our EU statement. · I am authorised to sign contracts for {company}. · Accept agreement · Later: until then we only read your catalog. |
 | Detections | Das haben wir gefunden · Stimmt so · Ändern | What we found · That's right · Change |
 | Pack | Ihr Sortiment passt zu „{pack}“ ({share} % der Produkte). · Anderes Paket · Allgemein | Your range fits "{pack}" ({share} % of products). · Another pack · General |
 | X-ray | Sehen Sie, wie Ihre Kunden wiederkaufen. Shopify fragt Sie gleich, ob wir Kunden und Bestellungen lesen dürfen. · Kundenanalyse starten | See how your customers buy again. Shopify will ask whether we may read customers and orders. · Start Customer X-ray |
@@ -412,12 +412,14 @@ Keys are `onboarding.<screen>.<element>`; copy of 13, 14, 15, 17 and 22 is reuse
 
 ### 7.3 The integration in five sentences (website)
 
+The five sentences are the catalog keys `onboarding.integration.s1` to `s5` (`de`, `en`); the website renders them ([`30-site.md`](./30-site.md)) and never restates them.
+
 | German | English |
 | --- | --- |
 | Sie installieren {{product_name}} aus dem Shopify App Store – ohne Code und ohne Änderung an Ihrem Theme. | You install {{product_name}} from the Shopify App Store – no code, no change to your theme. |
 | Noch am selben Tag zeigt Ihnen die Kundenanalyse, wie Ihre Kunden wiederkaufen. | The same day, the Customer X-ray shows you how your customers buy again. |
 | Ihr Berater lernt aus Katalog, Richtlinien und einer kurzen Einarbeitung; Sie prüfen ihn in Probeberatungen und im eigenen Shop, bevor ein Kunde ihn sieht. | Your advisor learns from your catalog, your policies and a short interview; you test it in rehearsals and in your own shop before any customer sees it. |
-| Vertrag, Impressum und Datenschutz-Baustein erledigen Sie in der App, verständlich erklärt; alle Daten bleiben in der EU. | Agreement, legal notice and privacy text are done in the app, explained in plain words; all data stays in the EU. |
+| Vertrag, Impressum und Datenschutz-Baustein erledigen Sie in der App, verständlich erklärt; wo Ihre Daten verarbeitet werden, sagt unsere EU-Erklärung. | Agreement, legal notice and privacy text are done in the app, explained in plain words; our EU statement says where your data is processed. |
 | Ein Klick im Theme-Editor schaltet den Berater ein, und persönliche Mails gehen erst nach Ihrer Freigabe hinaus. | One click in the theme editor switches the advisor on, and personal mails go out only after your approval. |
 
 ## 8. Privacy, security and failure behaviour

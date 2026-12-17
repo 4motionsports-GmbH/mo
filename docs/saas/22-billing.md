@@ -137,12 +137,13 @@ Support hours and languages follow O14.
 
 ### 4.2 `plans.json`
 
-The file lives in `packages/plans/` with `schema.ts` (Zod schema `PlansFile`; `plans.schema.json` is generated from it for the site) and `index.ts` (`loadPlans`, `getPlan`, `lowestPlanWith`, `featureRegistry`). Schema rules:
+The file lives in `packages/plans/` with `schema.ts` (Zod schema `PlansFile`; `plans.schema.json` is generated from it for the site) and `index.ts` (`loadPlans`, `getPlan`, `lowestPlanWith`, `featureRegistry`, and the pure helpers `comparisonTable(plans, { phase, interval })`, `planForYearlyRevenue(revenueMinor, currency, plans)` and `planForConversations(perPeriod, plans)`, which the pricing page, the plan screen, the help centre and [`20`](./20-onboarding.md)'s `recommendPlan` share; rules: [`30-site.md`](./30-site.md) 4.5). Schema rules:
 
 - Money is in minor units per currency; prices are net. A plan's `prices` hold `every_30_days` and `annual`, or `every_30_days_from` when `negotiable` (then allowances are defaults for an offer).
 - An allowance is a non-negative integer; `null` means unlimited.
 - A plan's features are its own list plus all features of the plan in `inherits`. Every key exists in `features`; every currency in `currencies` has a price everywhere a price exists; `capped_amount` equals the sum of the maximal top-ups per period (CI recomputes it).
 - `comparison` orders the rows that the pricing page, the plan screen and the help centre render.
+- `allowance_features` names, per allowance, the feature key whose phase decides when the allowance is shown; an allowance without one is shown from P1. The pricing page, the plan screen and the help centre hide an allowance whose feature belongs to a later phase (WEB-014, WEB-019).
 - No text in the file: names and descriptions are in `packages/i18n/<lang>/billing.json` under `billing.plans.<id>`, `billing.features.<key>`, `billing.allowances.<key>`.
 
 Version 1, shown compact:
@@ -163,6 +164,8 @@ Version 1, shown compact:
     "platform.dedicated_database":"P3"},
   "allowances":{"conversations":"period", "ai_mails":"period", "rehearsal_conversations":"period",
     "customer_profiles":"limit", "plays":"limit", "guided_selling_flows":"limit", "seats":"limit", "shops":"limit"},
+  "allowance_features":{"conversations":"advisor.live", "ai_mails":"desk.enabled", "customer_profiles":"customers.list",
+    "plays":"desk.enabled", "guided_selling_flows":"advisor.finders"},
   "top_ups":{
     "conversations_250":{"meter":"conversations", "units":250, "price":{"EUR":4000}},
     "ai_mails_250":{"meter":"ai_mails", "units":250, "price":{"EUR":7500}}},
@@ -325,6 +328,7 @@ When `advisor.live` is lost, billing sets `advisor.state` from `live` or `paused
 3. At a cap, „Testphase beenden und Tarif jetzt starten“ creates a subscription without trial days that replaces the trial after approval.
 4. A switch to another paid plan keeps the remaining days; a switch to Free ends the trial at once, uncharged.
 5. `billing.trial.ending` fires 7 days and 1 day before the end.
+6. During the trial the shop gets the support level of the plan in `features_of` ([`31-docs.md`](./31-docs.md) 4.16).
 
 Default: the trial starts with the go-live, because Free already covers the set-up (section 4.11).
 
