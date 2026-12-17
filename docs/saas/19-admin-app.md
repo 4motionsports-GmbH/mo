@@ -12,7 +12,7 @@ The merchant app is where shop staff see what the product did, decide what it ma
 | Capability | Phase |
 | --- | --- |
 | Embedded shell, navigation, screen states, URL state, German and English, formatting, permission matrix | P1 |
-| Home, Conversations, Brain, Proof (advisor figures, attributed orders), Settings, Trust, Health, Plan and usage | P1 |
+| Home, Conversations, Brain, Proof (advisor figures, attributed orders), Sign-ups (captured addresses), Settings, Trust, Health, Plan and usage | P1 |
 | Operator console: tenants, budgets, flags, dead letters, capacity register, version watch, support view | P1 |
 | Standalone shell; invitations | P2 |
 | Desk (list and review), Customers, Customer X-ray, Proof (tests, reports), sending settings, Desk digest | P2 |

@@ -368,7 +368,7 @@ Images are re-encoded with metadata stripped. `/m/` answers with `Cache-Control:
 
 ### 4.10 Events
 
-`POST /webhooks/mail/<provider>`: verify (AUT-038), find the shop of the echoed message id, else of the provider message id (`db.asPlatform('mail.event_match')`; an event of a `platform_messages` row or an unmatched event goes under the internal shop), insert into `webhook_inbox` under that shop with key `<provider>:<event id>` (or a body hash), answer `200`. `mail.event.process` maps each event with the adapter's table. An event is matched by the echoed message id, else the provider message id, never by address; an unmatched one is kept 30 days and counted.
+`POST /webhooks/mail/<provider>`: verify (AUT-038), then find the event's message inside `db.asPlatform('mail.event_match')` by the echoed message id (our row id, sent as the provider's reference), else by the provider message id stored at acceptance, on `outbound_messages` or `platform_messages`. A match on `outbound_messages` gives the shop; an event of a `platform_messages` row and an unmatched event go under the internal shop. Insert into `webhook_inbox` under that shop with key `<provider>:<event id>` (or a body hash), answer `200`. `mail.event.process` maps each event with the adapter's table; an event of a `platform_messages` row stays a platform row: it sets only that row's status and stamps, and writes no `message_events` row and no shop's suppression. An event is matched by the echoed message id, else the provider message id, never by address; an unmatched one is kept 30 days and counted. In the transaction that processes an event (an unmatched one at once), `mail.event.process` reduces its `webhook_inbox.payload` to ids: the provider's event id, the provider message id, our message id and the normalised event type; no address stays in the inbox.
 
 | Normalised event | On `outbound_messages` | Further effect |
 | --- | --- | --- |
@@ -452,7 +452,7 @@ Columns this chapter needs on tables of chapter 16:
 - `message_events`: `outbound_message_id`, `type`, `bounce_class`, `smtp_status`, `provider`, `provider_event_id`, `occurred_at`; unique per provider event.
 - `links`: `outbound_message_id` (null for a shared counter: one row per `(scope_key, target_url)`, kept until purge), `scope_key`, `position`, `kind`, `target_url`, `first_clicked_at` [behaviour], `click_count`, `scanner_count`.
 
-Also needed: `shops.slug` (chapter 10); the settings `legal.imprint` and `legal.privacy_url`, and the functions `trust.isSuppressed` and `trust.suppress` (chapter 15). Raw provider payloads in `webhook_inbox` hold addresses and are deleted 7 days after processing; erasure cannot find them, so only this window removes them.
+Also needed: `shops.slug` (chapter 10); the settings `legal.imprint` and `legal.privacy_url`, and the functions `trust.isSuppressed` and `trust.suppress` (chapter 15). Raw provider payloads in `webhook_inbox` hold addresses only until processing reduces them to ids (4.10), so erasure has no address to find there.
 
 ## 6. Interfaces
 

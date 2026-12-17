@@ -159,7 +159,7 @@ Unresolved markers are counted per reason under „ohne Zuordnung“ / "not attr
 
 ### 4.5 Storefront counts
 
-`POST /v1/widget/events` takes the closed list of chapter 12. Unknown names are dropped and counted; a repeated `event_id` within 24 hours is ignored (`storefront_event_receipts`); events of test visitors are not counted; time is the server's.
+`POST /v1/widget/events` takes the closed list and payload of chapter 12 (4.10). Unknown names are dropped and counted; a repeated `event_id` within 24 hours is ignored (`storefront_event_receipts`); events of test visitors are not counted; time is the server's.
 
 | Event | Effect |
 | --- | --- |
@@ -294,7 +294,7 @@ The first set: `advisor.purchase_rate`, `advisor.need_unmet_rate`, `advisor.unme
 
 ### 4.13 Cost, usage and pay-back
 
-- `cost.ai_eur` sums non-test `ai_calls.cost_micro_eur` per area: `advice`, `analysis`, `mails`, `knowledge`, `reports`; default: the area `tests` sums the `is_test` calls (rehearsal, „Ausprobieren“ / "Try it", test sends), because they cost money although they are no shop activity. Each call site names its area in `packages/ai/call-sites.ts`. Rounding to cents is half up, once per figure.
+- `cost.ai_eur` sums every `ai_calls.cost_micro_eur`, test calls included, because they cost money although they are no shop activity (the one exception to PRF-036): the other calls per area `advice`, `analysis`, `mails`, `knowledge`, `reports`, and the `is_test` calls (rehearsal, „Ausprobieren“ / "Try it", test sends) in the area `tests`, shown separately. `cost.ai_per_conversation` uses only `advice` and `analysis`. Each call site names its area in `packages/ai/call-sites.ts`. Rounding to cents is half up, once per figure.
 - Allowances and their use are read from `billing.getAllowance` and shown unchanged ([`22-billing.md`](./22-billing.md)). `cost.charges_net` comes from `billing.chargesForPeriod(shopId, from, to)`.
 - `payback.ratio` = `proof.gross_margin` × `revenue.credited_net` ÷ `cost.charges_net`; `payback.break_even_net` = charges ÷ margin. The margin defaults to 0.30 (0.05 to 0.90); at a €449 plan that gives €1,497.
 - Both read „berechnet aus der Zuordnung, nicht gemessen“ / "computed from attribution, not measured", with the verdicts of the shop's experiments beside them.

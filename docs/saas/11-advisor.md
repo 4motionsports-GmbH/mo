@@ -399,9 +399,15 @@ with q as (
 ), cand as materialized (
   select d.id, d.product_id, d.embedding, d.embedding_model, d.tsv, d.search_text
   from product_documents d join products p on p.id = d.product_id
+  join lateral (                                               -- current prices in the shopper's market
+    select min(vp.amount_minor) as lo, max(vp.amount_minor) as hi
+    from product_variants v
+    join variant_prices vp on vp.variant_id = v.id and vp.market_id = $10 and vp.valid_to is null
+    where v.product_id = p.id
+  ) m on m.lo is not null                                      -- sold in that market (BRN-009)
   where d.locale = $4 and d.state = 'active' and p.status = 'active' and p.advisor_visible
-    and ($6::bigint is null or p.price_min_minor <= $6)        -- the cheapest variant fits the upper bound
-    and ($7::bigint is null or p.price_max_minor >= $7)
+    and ($6::bigint is null or m.lo <= $6)                     -- the cheapest variant fits the upper bound
+    and ($7::bigint is null or m.hi >= $7)
     and (not $8::boolean or p.available)
 ), vec as (
   select id, row_number() over (order by embedding <=> (select vec from q)) as r
@@ -426,7 +432,7 @@ group by c.product_id order by score desc limit $9;
 - Default: no vector index in P1. Exact search has full recall and cannot return another shop's rows. Phase 0 benchmarks it at 2,000, 20,000 and 40,000 documents; target: 80 ms at the 95th percentile for 20,000.
 - Above the measured limit a shop gets its own partial HNSW index, decided by an ADR.
 - `search_knowledge` runs the same statement shape over the published Brain items and `shop_pages`.
-- Default for the market (ADV-050, BRN-009): `cand` also requires a current `variant_prices` row of the shopper's market, and the price bounds compare with the lowest and highest current price in that market instead of `price_min_minor` and `price_max_minor`, which hold the primary market's range.
+- The market (ADV-050, BRN-009): `$10` is the shopper's market from `catalog.resolveMarket`; `cand` keeps a product only with a current `variant_prices` row in that market, and the price bounds compare with the lowest and highest current price there, never with `price_min_minor` and `price_max_minor`, which hold the primary market's range.
 - The GIN indexes on `tsv` and `search_text` do not lead with `shop_id` (the exception of [`01-foundation.md`](./01-foundation.md) section 6); the row-level policy and the B-tree index `(shop_id, locale, state)` that builds `cand` keep the statement inside the shop.
 - A query vector is cached in process for 10 minutes, keyed by shop and normalised text.
 
@@ -608,7 +614,7 @@ Exact shapes are fixed in [`03-data-model.md`](./03-data-model.md). All are tena
 - **Cost unit.** One call costs fractions of a cent, so AI cost is stored as `*_micro_eur bigint` (millionths of a euro). Screens and billing convert sums to minor units.
 - **No shop, no call.** Work without a merchant (pack evaluation, platform golden sets) runs under an internal shop (`shops.is_internal`), so `ai_calls.shop_id` is never null.
 - **Columns needed on tables of chapter 13.** `product_documents`: `product_id`, `locale`, `need_summary`, `attributes` jsonb, `search_text`, `tsv` (generated), `embedding vector(1024)`, `embedding_model`, `content_hash`; a GIN index on `tsv` and a GIN trigram index on `search_text`. `products`: `status`, `advisor_visible`, `available`, `price_min_minor`, `price_max_minor`, `currency`. `brain_versions`: `prompt_layer`, `prompt_layer_hash`. `eval_sets`: `scope`, `kind`. `eval_cases`: `script`, `assertions`. `eval_runs`: `release`, `status`. `eval_results`: `passed`, `flags`, `scores`.
-- **Provenance ids.** Default: `messages.source_document_ids` keeps the ids as recorded, without foreign key; an id whose Brain item BRN-049 deleted or whose document a candidate swap replaced stays and is shown as removed, while the pinned Brain version, its layer 3 text and its change log stay.
+- **Provenance ids.** `messages.source_document_ids` keeps ids only, as recorded, without foreign key; an id whose Brain item BRN-049 deleted or whose document a candidate swap replaced stays as a dangling id, and the transcript view shows it as „Quelle nicht mehr vorhanden“ ("source no longer available"), while the pinned Brain version, its layer 3 text and its change log stay.
 - **Erasure and purge.** `trust.erasePerson` calls `advisor.erasePersonData`, which deletes a person's conversations with messages, need profiles, analyses, recommendations, handovers and feedback, and the handovers whose `contact_email_hash` matches one of the person's addresses; their `ai_calls` rows keep the counts and lose `conversation_id` and any `subject_id` that names the person or one of their deleted rows. The person's visitors stay without `customer_id` (`customers.unlinkVisitor`, end reason `erased`), because a browser can hold another customer's conversations. `advisor.purgeShopData` deletes every advisor table of the shop. An objection to profiling (`trust.recordObjection`) deletes the person's need profiles at once and stops new ones; conversations stay. Both functions are registered in the erasure and purge plans of [`15-trust.md`](./15-trust.md).
 
 ## 6. Interfaces

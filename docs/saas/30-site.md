@@ -449,7 +449,7 @@ The PoC had no public site. Rules it taught: format numbers and dates through on
 
 ## 5. Data
 
-**`site_requests`** — a tenant table whose rows belong only to the internal shop, so encryption, RLS and erasure work unchanged: `shop_id`, `id`, `ref` (8 characters), `kind` (`demo`, `contact`), `locale`; `name`, `email`, `message`, `sells`, `preferred_times` (pii, encrypted); `email_hash`, `shop_url`, `country_code`, `revenue_band`, `email_tool`, `interest`, `call_language`, `topic`; `status` (`new`, `answered`, `closed`, `spam`); `operator_note` (no personal data); `created_at`, `last_activity_at`. Retention (WEB-035) runs in the nightly `site.retention.run`; `erasePerson` finds rows by `email_hash`. Counters: `rate_limit_buckets` ([`21`](./21-auth.md)). All else is files (section 4.15).
+**`site_requests`** — a tenant table whose rows belong only to the internal shop, so encryption, RLS and erasure work unchanged: `shop_id`, `id`, `ref` (8 characters), `kind` (`demo`, `contact`), `locale`; `name`, `email`, `message`, `sells`, `preferred_times` (pii, encrypted); `email_hash`, `shop_url`, `country_code`, `revenue_band` (`below`, `start`, `grow`, `scale`, `enterprise`), `email_tool` (`klaviyo`, `shopify_email`, `mailchimp`, `brevo`, `cleverreach`, `rapidmail`, `other`, `none`; both the default of section 10, O43 h), `interest`, `call_language`, `topic`; `status` (`new`, `answered`, `closed`, `spam`); `operator_note` (no personal data); `created_at`, `last_activity_at`. Retention (WEB-035) runs in the nightly `site.retention.run`; `erasePerson` finds rows by `email_hash`. Counters: `rate_limit_buckets` ([`21`](./21-auth.md)). All else is files (section 4.15).
 
 ## 6. Interfaces
 
