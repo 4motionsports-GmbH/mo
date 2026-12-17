@@ -160,7 +160,7 @@ One rule set for every caller: staff in the Shopify admin, people with an accoun
 ### 4.2 Shopify staff
 
 1. Shopify's package verifies the session token (AUT-007).
-2. The claim `dest` selects the shop by `shops.myshopify_domain` (cached 60 seconds; a miss or a row that is not active is never cached). No row, or status `offboarding` or `purged`: the install flow of [`10-shopify-app.md`](./10-shopify-app.md) 4.3 runs (token exchange under the lease, then the upsert). A reinstall sets `shop_installations.installed_at`, clears `uninstalled_at` and `shops.purge_due_at` and sets status `installing`; after the purge the upsert creates a new row, because the purge nulls the domain. A staff request gets `403 shop_inactive` only when Shopify refuses that token exchange; status `country_not_served` renders the screen of PRD-025.
+2. The claim `dest` selects the shop by `shops.myshopify_domain` (cached 60 seconds; a miss or a row that is not active is never cached). No row, or status `offboarding` or `purged`: the install flow of [`10-shopify-app.md`](./10-shopify-app.md) 4.3 runs (step 3 there: the upsert first, then the token exchange under the lease). A reinstall sets `shop_installations.installed_at`, clears `uninstalled_at` and `shops.purge_due_at` and sets status `installing`; after the purge the upsert creates a new row, because the purge nulls the domain. A staff request gets `403 shop_inactive` only when Shopify refuses that token exchange; status `country_not_served` renders the screen of PRD-025.
 3. No usable offline token: the token service runs a token exchange (4.8).
 4. The staff-user claim selects `memberships (shop_id, shopify_user_id)`. AUT-009 fills `display_name`, `contact_email`, `locale`, `is_shopify_owner` and `profile_checked_at`.
 5. `status = 'suspended'`: page `auth.blocked` (403). Otherwise the principal is `{ kind: shopify_staff, role, assurance: strong }`.
@@ -279,16 +279,17 @@ Role intent (matrix: chapter 19): `owner` everything, including billing, legal a
 
 ### 4.8 The Shopify token service
 
-`shopify.getAccessToken(shopId)`:
+`shopify.getAccessToken(shopId, { sessionToken? })`:
 
-1. Read `shop_installations`. An access token valid for more than 120 seconds is decrypted and returned.
+1. Read `shop_installations`. An access token valid for more than 120 seconds is decrypted and returned. No usable pair (token state `none`, `reauth_required` or `revoked`) and no `sessionToken`: fail with `shopify_reauth_required`.
 2. Otherwise take the lease: one `UPDATE` sets `token_lease_until = now() + 30 seconds` where the lease is free or expired. No row updated: re-read every 200 ms for at most 10 seconds, then fail with `shopify_token_busy`.
-3. Outside any transaction call Shopify: a refresh, or a token exchange (`expiring=1`) when no pair exists and a session token is at hand.
-4. In one short transaction store the new pair, both expiry times from the response and `token_state = 'ok'`; release the lease.
+3. Outside any transaction call Shopify: a refresh, or, when no usable pair exists, a token exchange (`expiring=1`) of the `sessionToken`.
+4. In one short transaction store the new pair under the shop's data key, both expiry times from the response and `token_state = 'ok'`; release the lease. After an exchange the same transaction enqueues `shop.install` (SHP-012).
 5. A crash between steps 3 and 4 is harmless: Shopify keeps the previous refresh token valid until the new one is used.
 
 | `token_state` | Entered when | Effect | Leaves when |
 | --- | --- | --- | --- |
+| `none` | The install flow created the row (chapter 10, 4.3 step 3); no pair yet | Shopify work waits | The first stored pair (`ok`) |
 | `refresh_failing` | 3 refreshes in a row failed on network or 5xx | Retries with backoff; alert | Next success (`ok`) |
 | `reauth_required` | Shopify rejects the refresh token, or it expired | Shopify jobs pause with `shopify_reauth_required`; after 24 hours a mail asks the owners to open the app | The next embedded request exchanges a new pair |
 | `revoked` | `app/uninstalled` | Pair deleted | Reinstall |
@@ -318,7 +319,7 @@ Material: Ed25519 for the two token purposes, 32 random bytes for all others.
 | `SHOPIFY_APP_<RECORD>_SECRET` | Verifies Shopify's tokens, webhooks and proxy signatures of the shops installed under that app record (AUT-067); token exchange | all | When Shopify rotates; `SHOPIFY_APP_<RECORD>_SECRET_PREVIOUS` verifies for 24 hours |
 
 - **Value format.** `<state>:<base64 material>`, state `active` or `verify`; exactly one `active` per purpose. A `verify` entry of an Ed25519 key holds the public key only.
-- **Envelope.** One DEK per shop (`shop_keys`), wrapped by the active KEK with XChaCha20-Poly1305 (libsodium), associated data `shop_id ‖ dek_id`. A stored secret is `v1.<dek id>.<nonce>.<ciphertext>`, kept in a `bytea` column like every encrypted column, with associated data `shop_id ‖ table ‖ column ‖ row id`, so a ciphertext copied elsewhere does not decrypt. Stored secrets: Shopify token pairs, provider credentials per shop, signing secrets of merchant webhook endpoints [P3].
+- **Envelope.** One DEK per shop (`shop_keys`), created by the install transaction (chapter 10, 4.3 step 3), wrapped by the active KEK with XChaCha20-Poly1305 (libsodium), associated data `shop_id ‖ dek_id`. A stored secret is `v1.<dek id>.<nonce>.<ciphertext>`, kept in a `bytea` column like every encrypted column, with associated data `shop_id ‖ table ‖ column ‖ row id`, so a ciphertext copied elsewhere does not decrypt. Stored secrets: Shopify token pairs, provider credentials per shop, signing secrets of merchant webhook endpoints [P3].
 - **Where the master key lives.** All keys are entries of the SOPS files under `infra/deploy/`, encrypted with age and injected as environment at deploy (chapter 40). age identities: one per operator, one on the CI runner, one offline copy sealed in two places. The database, its backups and object storage never hold a KEK, so a stolen dump cannot be decrypted.
 - **Routine rotation.** (1) `pnpm keys:new <PURPOSE>` adds new material with a new id as `verify`. (2) Deploy. (3) Swap the states and deploy; audit `auth.key.rotated`. (4) After the time in the table remove the old entry and deploy.
 - **KEK rotation.** Add the new KEK as `active`, run `platform.keys.rewrap`, check that no row names the old id, remove it.
