@@ -430,6 +430,12 @@ The five sentences are the catalog keys `onboarding.integration.s1` to `s5` (`de
 - **Fails soft.** Scan, policy read, proxy ping, reminders and metrics log and continue; a failing owner module leaves its step `waiting` with that module's message and „Erneut versuchen“.
 - **Declined approval, uninstall mid-way.** `advisor.state` stays `test` and nothing is charged; `shop.offboard` stops the jobs, and the state row keeps the step reached.
 
+**Runbook** (template of [`31-docs.md`](./31-docs.md) 4.10; codes in [`04-api.md`](./04-api.md) section 18.4):
+
+| Runbook | Trigger | First five steps |
+| --- | --- | --- |
+| `onboarding-follow-up` | `onboarding.stalled`, `onboarding.dropoff` [P3] | Open `/onboarding` and the shop's tab „Einrichtung“: step, mode, waiting time, `blocked_code`; read the step's checks and the set-up mails sent (4.12) to find the blocker; contact the owner (the concierge call of ONB-034 or a mail) and record it with `record_assist`; remove a platform-side blocker: re-run the failed check, goodwill units for rehearsal re-runs ([`22-billing.md`](./22-billing.md)), `copy_brain` for a pilot (`operator_admin`); `onboarding.dropoff`: compare the step's measures (ONB-076), open a defect or a copy change for the step and record the cause |
+
 ## 9. Acceptance checks
 
 1. A German development store sees the wizard before `shop.install` ends; the catalog import runs; the order import waits for the agreement.

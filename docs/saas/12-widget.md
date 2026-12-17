@@ -402,7 +402,7 @@ The bootstrap `config`, for the request's locale: `shop_name`, `persona` (`name`
 | `POST /v1/widget/attribution` | Section 4.9 |
 | `DELETE /v1/widget/visitor` | Ends the key |
 | `POST /v1/widget/brand-probe` | Owned by chapter 17 |
-| `POST /v1/widget/errors` | No token; takes `{ shop, loader, panel, code, page_type }` by `sendBeacon` |
+| `POST /v1/widget/errors` | No token; takes `{ shop, loader, panel, code, page_type }` by `sendBeacon`; counted only under the rule of [`04-api.md`](./04-api.md) section 2 (AUT-002) |
 | `GET api.{{domain}}/widget/<version>/<file>` | Static panel files, immutable, readable from any origin |
 | Cart add, update and read on the shop's origin | Shopify's own endpoints |
 

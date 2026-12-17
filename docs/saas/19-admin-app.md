@@ -241,6 +241,7 @@ A subscriber in `packages/platform/notifications` turns domain events and shop-s
 | `digest.weekly` | Monday: the weekly digest of chapter 02, section 4.2 | — | O A E | no | P1 |
 | `digest.desk` | Daily: drafts waiting per play, items expiring today | — | E | no | P2 |
 | `proof.report`, `proof.test` | Monthly report ready (`proof.report.ready`) · `proof.experiment.concluded` | info | O A | no | P2 |
+| `brain.answer_unpublished` | An erasure re-check unpublished a published answer ([`13-brain.md`](./13-brain.md) BRN-070) | warning | O A E | no | P3 |
 | `customers.xray` | „Kundenanalyse fertig“ / "Customer X-ray ready" (`customers.xray.ready`, [`14-customers.md`](./14-customers.md) 4.1 step 5) | info | O A | no | P2 |
 | `mail.domain` | The sending domain is still unverified 24 hours and 7 days after its records were shown ([`17-messaging.md`](./17-messaging.md) 4.4 step 7) | warning | O A | no | P2 |
 
@@ -450,7 +451,7 @@ Product terms and their German words are in the glossary of chapter 02. Navigati
 
 - **Masking** happens in the loader, never in the browser. A masked e-mail reads `m•••@example.com`.
 - **Logs** record the route id, never the raw URL, because `q` can hold a name.
-- **Shopper-written text** renders as text with a small Markdown subset, never as HTML.
+- **Shopper-written text** renders as text with a small Markdown subset, never as HTML: the subset of [`12-widget.md`](./12-widget.md) 4.7 without links, so URLs and Markdown links render as plain, non-clickable text and no remote content loads. Merchant- and model-written text keeps its links, opened with `rel="noopener noreferrer"`.
 - **Scripts.** The merchant app loads Shopify's two scripts and nothing else from a third party. The standalone shell's use of Shopify's CDN is an entry in the sub-processor register of [`41-privacy-security.md`](./41-privacy-security.md).
 
 | Failure | Behaviour |
@@ -462,6 +463,12 @@ Product terms and their German words are in the glossary of chapter 02. Navigati
 | `403 stepup_required` (standalone) | The passkey prompt opens; on success the action repeats once |
 | `409 conflict` on an edit | The user's text stays in the editor; a notice offers to load the other version |
 | Worker backlog | Job progress shows „wartet“ / "queued" |
+
+**Runbook** (template of [`31-docs.md`](./31-docs.md) 4.10; codes in [`04-api.md`](./04-api.md) section 18.4):
+
+| Runbook | Trigger | First five steps |
+| --- | --- | --- |
+| `version-watch` | `platform.deadline_near` | Open `/versions`: the deadline row (vendor, subject, due date) and the version in use; read the vendor's notice and migration notes; plan the change as a release: an ADR when a library or model is replaced ([`31-docs.md`](./31-docs.md)), the upgrade in a pull request with its contract tests ([`42-quality.md`](./42-quality.md) 4.5); ship it before the due date through staging and the rings (42 4.12, 4.13); `close_deadline` naming the release, and record |
 
 ## 9. Acceptance checks
 

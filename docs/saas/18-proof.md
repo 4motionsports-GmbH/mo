@@ -245,6 +245,8 @@ The dialog shows weeks for minimum lifts of 10, 20 and 30 %. Above 180 days it r
 
 ### 4.10 Pooling and benchmarks
 
+The table `pooled_contributions`, the opt-in `proof.pooling_opt_in` (on `/app/trust/agreement`) and the switch `proof.pooling` are built in Phase 1 with `proof.pooling` off (PRD-035 to PRD-037 apply from then); rows are written from Phase 2.
+
 1. A member with `proof.pooling.decide` turns on `proof.pooling_opt_in`. Without an accepted agreement carrying the pooling clause this fails with `pooling_agreement_missing`.
 2. On day 4 of each month `proof.metrics.snapshot` writes the closed month's `pooled_contributions` for every poolable key while PRD-035 holds. Rows below a denominator of 30, or below the measurement's own minimum base, are skipped; earlier months are never back-filled.
 3. On day 5 `proof.benchmarks.compute` runs under `db.asPlatform('benchmarks')` over the last three complete months, per pack, key and dimension, when five shops contributed and none holds over half the summed denominators.

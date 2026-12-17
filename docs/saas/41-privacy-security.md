@@ -153,7 +153,7 @@ Legal bases are those the merchant relies on, as assessed (Art. 6(1) GDPR). Acce
 | Measurement | Widget events, clicks, assignments, cart stamps | Attribution, experiments · (f); device storage per 4.14 | `attribution_tokens`, `experiment_assignments`, `holdout_assignments`, `metric_snapshots` | Aggregated | [`18`](./18-proof.md) | No |
 | Data requests | Shopify, `/d` page, members | Fulfil rights · (c) | `dsr_requests`, `exports` | O A | `dsr` | No |
 | Staff | Shopify, invitations | Accounts · platform as controller | `users`, `memberships`, `invitations`, `auth_*` | The person; O A; operators | [`21`](./21-auth.md) | Standalone shell loads Shopify's CDN |
-| Audit, security, telemetry | Changes, requests, reads, processes | Art. 32 · (f) | `audit_log`, `platform_audit_log`, access logs, `rate_limit_buckets`; logs and traces ([`40`](./40-infrastructure.md)) | O A (own shop); operators | `fixed`: 24 months; access logs 90 days | No |
+| Audit, security, telemetry | Changes, requests, reads, processes | Art. 32 · (f) | `audit_log`, `platform_audit_log`, access logs, `rate_limit_buckets`; logs and traces ([`40`](./40-infrastructure.md)) | O A (own shop); operators | `fixed`: 24 months; access logs 90 days; host and database access logs 12 months (OPS-094) | No |
 | AI metering | Every model call | Cost, budgets · (f) | `ai_calls`, `ai_budgets` | Operators; O A as cost | `metering` | No |
 | Billing | Shopify Billing API | Charge · contract | `subscriptions`, `usage_periods`, `usage_events`, `top_ups`, `trial_grants` | O A; operators | [`22`](./22-billing.md) | Shopify's path |
 
@@ -222,7 +222,7 @@ The table is kept once, as the versioned data file `packages/platform/compliance
 | C-02 | Rest | Encrypted volumes, WAL and backups; SSE-C on object storage (SEC-018) | Restore drill |
 | C-03 | Per-shop keys | Shop data key wraps tokens, contact data, objects (AUT-050, SEC-008, SEC-009) | Cross-shop decrypt test fails |
 | C-04 | Tenant isolation | Row-level security; `db.asPlatform(reason)` audited; 4.8 | Isolation suite ([`42`](./42-quality.md)) |
-| C-05 | Access | Roles; passkeys; operator TOTP; granted support view (AUT-022, AUT-023) | Permission tests; quarterly review |
+| C-05 | Access | Roles; passkeys; operator TOTP; granted support view (AUT-022, AUT-023); logged shell, database and secrets sessions (OPS-094) | Permission tests; quarterly review, the session logs of OPS-094 included |
 | C-06 | Records | Audit logs, `data.personal.read`, access logs (SEC-021, SEC-022) | Test per write path |
 | C-07 | Recovery | Point-in-time recovery, copy in Finland, journal replay | Monthly drill (SEC-023) |
 | C-08 | Pseudonymisation | Keyed hashes per purpose, `KEY_SEARCH_TOKEN` included | Rotation test ([`21`](./21-auth.md)) |
@@ -274,7 +274,7 @@ Staff and website visitors write to `privacy@{{domain}}`; the same deadlines app
 Signals: alerts ([`40`](./40-infrastructure.md)), isolation or redaction failures, `platform.region_violation`, reports to `security@{{domain}}`, provider notices, merchant or shopper reports.
 
 1. Open the row within 1 hour (SEC-032); contain by revoking or rotating the affected keys and tokens ([`21`](./21-auth.md)).
-2. Within 12 hours run `pnpm ops:incident-scope`. It reads `audit_log`, `platform_audit_log`, access logs, `ai_calls` and `message_events`, and stores per shop the persons, data classes, first and last time.
+2. Within 12 hours run `pnpm ops:incident-scope`. It reads `audit_log`, `platform_audit_log`, access logs, the host and database access logs of OPS-094, `ai_calls` and `message_events`, and stores per shop the persons, data classes, first and last time.
 3. On confirmation, `pnpm ops:incident-notify <id>` sends the notice of section 7 and writes `incident_notices`. The merchant decides on Art. 33 and 34; the notice attaches drafts for the authority and the persons, pre-filled with the scope.
 4. Updates follow at least every 72 hours; a final report with causes and lessons follows within 30 days.
 5. Where the platform is controller, it notifies its own supervisory authority within 72 hours of awareness, unless a risk is unlikely (Art. 33(1)); the authority follows the seat (O5).

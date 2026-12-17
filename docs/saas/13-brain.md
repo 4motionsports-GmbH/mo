@@ -113,7 +113,7 @@ The advisor may say only what the shop's data and the merchant's Brain support. 
 - **BRN-060** [P3] Publishing an answer must publish a version equal to the current published version plus that answer, so that unrelated draft changes stay unpublished.
 - **BRN-061** [P3] A product-linked published answer must be written to `$app.advisor_answers` through the Shopify outbox, at most 20 per product, newest first.
 - **BRN-062** [P3] A failed translation must not block publishing; the answer must be published in the languages present.
-- **BRN-063** [P3] A published answer must survive the erasure of the conversation it came from, with the link to that conversation removed.
+- **BRN-063** [P3] A published answer must survive the erasure of the conversation it came from, provided the check of BRN-070 passes, with the link to that conversation removed.
 
 ### 3.8 Guided selling
 
@@ -129,6 +129,7 @@ The advisor may say only what the shop's data and the merchant's Brain support. 
 ### 3.10 Change log
 
 - **BRN-069** [P1] A `change_log` row must name the version, the kind, the actor, and the keys and titles of the items added, changed and removed.
+- **BRN-070** [P3] A published question must never be the shopper's text: `brain.questions.collect` must store a generic rewrite by the `helper` (one question of at most 160 characters, without names, numbers longer than 4 digits, addresses or details about a person), and „Veröffentlichen“ ("Publish") must stay disabled until a member has confirmed or edited that question. Publishing must be refused when question or answer matches the personal-data check (the masks of ADV-058 plus names, order numbers and postal addresses). The erasure of a source conversation must re-run the check on the published question; a hit must unpublish the entry and notify the members.
 
 ## 4. Behaviour in detail
 
@@ -331,11 +332,11 @@ A pack version is one JSON file, validated by the Zod schema `packages/core/pack
 
 ### 4.13 Answer queue and published answers [P3]
 
-1. `brain.questions.collect` consumes `advisor.conversation.analyzed` (BRN-056) and takes at most three questions per conversation from `conversation_analyses.unanswered`, already masked.
+1. `brain.questions.collect` consumes `advisor.conversation.analyzed` (BRN-056) and takes at most three questions per conversation from `conversation_analyses.unanswered`, already masked, and stores the `helper`'s generic rewrite as the entry's question (BRN-070).
 2. Fingerprint match (BRN-057) appends the conversation id (last 20 kept); a dismissed match only counts. A new entry is `open`, linked to the product of the conversation's page context or analysis, if any.
 3. `brain.answer.draft` (call site `brain.answer`, role `helper`; at most 50 per shop and day) returns `{ found, answer, evidence, gap_summary }`; BRN-025 and BRN-026 apply.
 4. A member edits or writes the answer in one language (`answered`). Markdown: paragraphs, lists, bold, `https` links. One renderer serves preview and publish.
-5. „Veröffentlichen“ publishes (BRN-060), enqueues `brain.answer.translate` for the other advisor languages, and, for a product with `brain.answers.product_pages` on, `metafield.set` of `$app.advisor_answers` with the complete list: `{"v":1,"items":[{"id","q":{"de":…},"a_html":{"de":…},"ai_assisted":true,"updated_at"}]}`. `a_html` is pre-rendered, escaped HTML; `ai_assisted` marks text that began as a model draft.
+5. „Veröffentlichen“ (enabled once a member has confirmed or edited the question; refused with `answer_personal_data` on a hit of the personal-data check, BRN-070) publishes (BRN-060), enqueues `brain.answer.translate` for the other advisor languages, and, for a product with `brain.answers.product_pages` on, `metafield.set` of `$app.advisor_answers` with the complete list: `{"v":1,"items":[{"id","q":{"de":…},"a_html":{"de":…},"ai_assisted":true,"updated_at"}]}`. `a_html` is pre-rendered, escaped HTML; `ai_assisted` marks text that began as a model draft.
 6. Unpublish removes the entry by id from the version and the list; an empty list is written `[]`. Restoring a dismissed entry fails with `answer_duplicate` when an active entry has the same fingerprint.
 
 ### 4.14 Guided-selling flows [P3]
@@ -371,14 +372,14 @@ All tables are tenant tables with `shop_id`, `id`, timestamps and the row-level 
 - **`brain_sources`** — `kind` (`page`, `text`, `document`), `title`, `page_ref`, `storage_key`, `mime`, `page_count`, `text` (content), `status` (`pending`, `read`, `failed`), `content_hash`, `created_by` (identifier). The file is deleted after reading; the row lives while an item cites it.
 - **`interview_sessions`** — `status` (`open`, `finished`), `questions jsonb`, `started_by` (identifier), `finished_at`. **`interview_answers`** — `session_id`, `question_key`, `answer` (content), `follow_up`, `status` (`answered`, `skipped`). Life of the shop.
 - **`rehearsal_runs`** — `brain_version_id`, `items_hash`, `size`, `status` (`running`, `done`, `stale`, `stopped`), `mean_score`, `started_by` (identifier), `finished_at`, `signed_off_by` (identifier), `signed_off_at`, `gate_opened_at` (set when the advisor first went live with this run meeting condition 2). **`rehearsal_conversations`** — `run_id`, `conversation_id` (an `is_test` conversation), `shopper_key`, `flags text[]`, `scores jsonb`, `verdict` (`good`, `not_good`), `reviewed_by` (identifier). One year after `finished_at`; the run that opened the gate stays until purge.
-- **`answer_queue_items`** — `fingerprint`, `question` (content), `locale` (the question's language), `product_id` (null once the product is deleted), `status` (`open`, `answered`, `published`, `dismissed`), `asked_count`, `last_asked_at`, `conversation_ids uuid[]` (identifier), `draft jsonb` (content), `answer jsonb` (content), `ai_assisted`, `item_key`, `answered_by` (identifier), `dismissed_at`. Unique `(shop_id, fingerprint)` while not dismissed. Dismissed rows one year after `dismissed_at`.
+- **`answer_queue_items`** — `fingerprint`, `question` (content), `locale` (the question's language), `product_id` (null once the product is deleted), `status` (`open`, `answered`, `published`, `dismissed`), `asked_count`, `last_asked_at`, `conversation_ids uuid[]` (identifier), `draft jsonb` (content), `answer jsonb` (content), `ai_assisted`, `item_key`, `answered_by` (identifier), `question_confirmed_by` (identifier; the member who confirmed or edited the question, BRN-070), `dismissed_at`. Unique `(shop_id, fingerprint)` while not dismissed. Dismissed rows one year after `dismissed_at`.
 - **`finder_flows`** (new) — `key`, `title jsonb`, `status` (`off`, `on`), `rev`, `assortment jsonb`, `questions jsonb`, `check_errors jsonb`. Unique `(shop_id, key)`. Until purge.
 - **`packs`** (platform) — `pack_key`, `version`, `status` (`draft`, `released`, `retired`), `release_kind`, `content jsonb`, `file_hash`, `released_by`, `released_at`. Primary key `(pack_key, version)`. Kept for good.
 - **`shop_packs`** — `pack_key`, `pack_version`, `active`, `chosen_by` (identifier), `chosen_at`. One `active` row per shop.
 - **`eval_sets`** — `scope` (`platform`, `pack`, `shop`), `kind` (`dialogue`, `retrieval`, `injection`), `key`, `pack_key`, `title`; platform and pack sets belong to the internal shop. **`eval_cases`** — `set_id`, `key`, `locale`, `script jsonb`, `assertions jsonb`, `confirmed_by` (identifier), `confirmed_at`. **`eval_runs`** — `set_id`, `invocation_id` (groups the runs of one `pnpm eval` call or `advisor.eval.run` job across sets; the cost cap is summed over it), `trigger` (`smoke`, `sentinel`, `full`, `shadow`, `retrieval`, `manual`), `release`, `brain_version_id`, `status` (`running`, `passed`, `failed`, `error`), `metrics jsonb`, `started_at`, `finished_at`. **`eval_results`** — `run_id`, `case_id`, `attempt` (1 to 3, QA-036), `passed`, `flags text[]`, `scores jsonb`, `conversation_id`; unique `(shop_id, run_id, case_id, attempt)`. Runs and results one year.
 - **`change_log`** — `brain_version_id`, `kind`, `items_added`, `items_changed`, `items_removed`, `details jsonb`, `note` (content), `actor_type` (`shopify_staff`, `account`, `operator`, `system`), `actor_id` (identifier). Life of the shop.
 
-**Erasure and purge.** `trust.erasePerson` calls `brain.erasePersonData`, which removes the person's conversations from `answer_queue_items.conversation_ids` and nulls `brain_items.source_conversation_id` and `source_message_id`; question texts were masked before analysis. `trust.purgeShop` deletes every row above and the objects under `shops/<shop_id>/brain/`.
+**Erasure and purge.** `trust.erasePerson` calls `brain.erasePersonData`, which removes the person's conversations from `answer_queue_items.conversation_ids` and nulls `brain_items.source_conversation_id` and `source_message_id`; question texts were masked before analysis. For each published entry it touched, it re-runs the check of BRN-070; a hit unpublishes the entry (4.13 step 6) and sends the notification `brain.answer_unpublished`. `trust.purgeShop` deletes every row above and the objects under `shops/<shop_id>/brain/`.
 
 ## 6. Interfaces
 
@@ -400,7 +401,7 @@ All tables are tenant tables with `shop_id`, `id`, timestamps and the row-level 
 - **Settings.** `catalog.exclusions` (product ids, collection ids, product types, tags; default empty); [P3] `catalog.setup_rules` (default empty), `brain.answers.product_pages` (default `true`), `brain.answers.daily_drafts` (default 50). Read: `advisor.locales`, `brand.*`.
 - **Feature flags.** `brain.rehearsal.score_gate` (default off); [P3] `catalog.translations`, `brain.answer_queue`, `brain.finders`, `brain.documents`.
 - **Entitlement keys asked** ([`22-billing.md`](./22-billing.md) 4.3, through `entitled(ctx, key)`): `advisor.finders` when a guided-selling flow is switched on, and `brain.suggestions` for the improvement suggestions that [`18-proof.md`](./18-proof.md) owns. Self-service set-up, documents and published answers have no plan key; their phase flags switch them on (BIL-010). Meter `rehearsal_conversations`: `billing.checkAllowance(tx, shopId, 'rehearsal_conversations', { n: size })` before a run, then `billing.count` once per simulated conversation. Limit `guided_selling_flows`: the number of flows with `status = 'on'` in `finder_flows`.
-- **Error codes.** `brain_check_failed`, `brain_conflict`, `rehearsal_running`, `answer_duplicate`, `flow_invalid`, `source_unreadable`, `source_too_large`, `catalog_sync_running`, `pack_not_available`.
+- **Error codes.** `brain_check_failed`, `brain_conflict`, `rehearsal_running`, `answer_duplicate`, `answer_personal_data`, `flow_invalid`, `source_unreadable`, `source_too_large`, `catalog_sync_running`, `pack_not_available`.
 - **Alerts.** `catalog.import_failed`, `catalog.embed_refused`, `brain.draft_failed`, `brain.pack_upgrade_failed`.
 
 ## 7. User interface
@@ -422,7 +423,7 @@ Copy, German then English:
 
 - Catalog, pages and packs hold no personal data. Merchant texts may name staff and are class `content`.
 - Shop texts reach a model only through `sanitizeForModel`, as data, never as instructions (ADV-065). Interview answers and corrections pass `ai.maskPersonalData` first.
-- Uploads: PDF, PNG or JPEG by content sniffing, size limits of BRN-030, private bucket under `shops/<shop_id>/brain/sources/`. `admin` streams the body to storage with SSE-C without holding it in memory; the ingress allows 25 MB on the upload route `POST /app/api/brain/sources` only ([`40-infrastructure.md`](./40-infrastructure.md)). A browser never uploads to storage directly, because the SSE-C key must not leave the servers.
+- Uploads: PDF, PNG or JPEG by content sniffing, size limits of BRN-030, private bucket under `shops/<shop_id>/brain/sources/`. `admin` streams the body in chunks through libsodium `secretstream` under the shop's data key (SEC-009), then stores it with SSE-C; the body is never held in memory whole; the ingress allows 25 MB on the upload route `POST /app/api/brain/sources` only ([`40-infrastructure.md`](./40-infrastructure.md)). A browser never uploads to storage directly, because the SSE-C key must not leave the servers.
 - Forbidden-claim patterns use RE2, so a pattern cannot hang a check. Published answers are escaped HTML.
 - Failure: Shopify throttled → the mirror keeps serving, chapter 10 backs off. Embedding down → keyword search. Generation blocked → deterministic documents. Draft generation failed → an empty draft listing every gap, `brain.draft_failed`, the interview still works. Pack upgrade failed → retried; the shop keeps its pack version. Metafield write failed → outbox retries; `dead` rows appear on Health.
 

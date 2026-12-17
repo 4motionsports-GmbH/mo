@@ -254,7 +254,7 @@ A resource a sync job no longer finds in Shopify is handed to its module as dele
 
 ### 4.5 Intake and processing
 
-- Body limit: 5 MB. The HMAC is tried with the secret of each registered app record; the registry keeps the previous secret for 24 hours after a rotation.
+- Body limit: 5 MB. The HMAC is verified with the current and previous secret of the shop's own app record only (AUT-067); the registry keeps the previous secret for 24 hours after a rotation.
 - The shop is found by `X-Shopify-Shop-Domain` inside `db.asPlatform('shopify_webhook_intake')`; an unknown shop is answered `200` and logged. Stored headers: topic, webhook id (the deduplication key), `X-Shopify-Triggered-At`, API version.
 - The handler's own timeout is 3 seconds. The worker marks a row `processed`, `ignored` (unknown topic) or, after 5 failed attempts, `failed` (dead-letter view).
 - **Ordering.** Payload-applied topics are terminal (deletes, redactions) or compared by `X-Shopify-Triggered-At` (uninstall, scopes). Our own writes return as hints; handlers compare state, so an echo changes nothing.
@@ -323,7 +323,7 @@ Signature check, a pure function:
 
 1. Take every query parameter except `signature`; join repeated values with `,`.
 2. Sort by key; concatenate the `key=value` pairs without a separator.
-3. Compute HMAC-SHA256 with the client secret, lower-case hex; compare with `signature` in constant time.
+3. Compute HMAC-SHA256 with the client secret of the app record of `shop`'s installation (AUT-067), lower-case hex; compare with `signature` in constant time.
 4. Check `timestamp`, then that `shop` has an active installation.
 
 Errors: `401 proxy_signature_invalid`, `401 proxy_timestamp_stale`, `404 shop_not_installed`; the loader hides the widget on each. Shopify strips cookies; no route uses one. A valid bootstrap sets `last_bootstrap_at`, which proves the embed is active without a theme scope.
@@ -422,6 +422,12 @@ This chapter owns no screen. `getShopHealth` returns the conditions `import_runn
 - **Database down.** Intake answers `503`; Shopify retries for 4 hours; the reconcile repairs the rest.
 - **Shopify down or throttling.** Reads retry, jobs defer, the outbox holds; the storefront reads the mirror (staleness rules: [`13-brain.md`](./13-brain.md)).
 - **Wrong configuration.** A contract test asserts that the scopes and topics of both TOML files equal those of sections 4.2 and 4.4 whose phase is at most the constant `RELEASED_PHASE` in `packages/shopify` (required scopes in `scopes`, optional ones in `optional_scopes`), and that nothing else is declared.
+
+**Runbook** (template of [`31-docs.md`](./31-docs.md) 4.10; codes in [`04-api.md`](./04-api.md) section 18.4):
+
+| Runbook | Trigger | First five steps |
+| --- | --- | --- |
+| `shopify-sync` | The Shopify sync and token codes of [`04-api.md`](./04-api.md) section 18.4 | Open `/tenants/:shopId` (installation, token state, sync runs, errors by code) and Shopify's status page; token codes (`shopify.token_*`, `auth.token_exchange_rejected`, `auth.refresh_expiring`): check the app record and its secret (AUT-067), and leave a `reauth_required` shop to the owners' next embedded visit (SHP-017); sync codes (`shopify.reconcile_late`, `shopify.bulk_idle`, `advisor.mirror_stale`, `catalog.import_failed`, `customers.import_failed`): `rerun_job` a full `shopify.reconcile.run` or the import and read `/dead-letters` for the shop; `widget.not_visible`: check `last_bootstrap_at` and the theme embed with the merchant (ONB-047), and `shopify.api_version_mismatch`: compare the pinned version on `/versions` and plan the upgrade; `shopify.purge_trigger_missing`, `shopify.erasure_burst`: confirm the purge order (`shops.purge_due_at`) or the erasures in the shop's audit log, then record the cause |
 
 ## 9. Acceptance checks
 

@@ -179,7 +179,7 @@ export interface ProviderEvent {
 
 The registrable domain is derived from `shops.primary_domain` with the Public Suffix List. A shop whose only domain ends in `myshopify.com` cannot send marketing mail (`needs_own_domain`).
 
-**Mode `delegation`** (preferred): the merchant adds two `NS` records for `post` naming the platform's name servers. The platform hosts the zone `post.<merchant domain>` and writes every record itself.
+**Mode `delegation`** (preferred): the merchant adds two `NS` records for `post` naming the platform's name servers. The platform hosts the zone `post.<merchant domain>` and writes every record itself. After a removal or the purge the zone is parked, not deleted (section 8, Dangling DNS).
 
 **Mode `records`** (DNS hosts without subdomain delegation): eight records. `<dk>` is `sending_domains.dns_key`, 12 random base32 characters.
 
@@ -221,7 +221,7 @@ Target: 20 to 30 minutes at the DNS host, plus waiting. Screen `/app/settings/se
 8. **Diagnose.** A wrong record shows the value found and the value expected, with separate messages for the domain appended twice, a proxied CNAME and a missing underscore label.
 9. **Provider check** (`verifying`): poll `getDomain` until the provider reports the domain verified.
 10. **Loopback check** (`auth_check`): send a probe from the new domain to `<nonce>@probe.{{link_domain}}`, an inbound route at the provider that did not send it. Verify the raw message received with a DKIM, SPF and DMARC library and apply MSG-011. No arrival within 10 minutes fails the step.
-11. **Identity**: display name (default: shop name), local part (default `beratung`, English `hello`; never `noreply`), reply address (default: the shop contact address). `reply_address_confirm` is sent.
+11. **Identity**: display name (default: shop name), local part (default `beratung`, English `hello`; never `noreply`), reply address (default: the shop contact address). `reply_address_confirm` is sent; its link `/setup/reply/<token>` is valid 7 days and once.
 12. **Test mail** to the signed-in member, rendered like a customer mail. The screen shows the results and the warm-up plan in plain words. The domain is `ready`.
 
 `sending_domains.status`: `pending_dns` → `verifying` → `auth_check` → `ready` ⇄ `dns_failing`; `stalled` from `pending_dns`; `removed` on request or purge, after which the provider domain is deleted.
@@ -422,7 +422,7 @@ Default: the freeze and the pause of a provider account are its open operator al
 
 ### 4.13 Inbound mail and letters
 
-**P2.** Replies normally go straight to the reply address. Mail sent to the sending domain itself reaches the provider's inbound route; `mail.inbound.forward` re-wraps it (From `"<sender name> via <shop>" <forward@notify.{{domain}}>`, `Reply-To` the original sender) for the identity's reply address. Default: the raw message waits in `webhook_inbox.payload` only until the provider accepts the forward, when `mail.inbound.forward` nulls the payload; the row stays 30 days against duplicates, and nothing else is stored. At most 50 forwards a day per shop.
+**P2.** Replies normally go straight to the reply address. Mail sent to the sending domain itself reaches the provider's inbound route; `mail.inbound.forward` re-wraps it for the identity's reply address. It forwards only mail that passes SPF or DKIM aligned with its From domain and carries no spam or virus verdict where the provider supplies one; other mail is dropped, counted and not stored. Attachments are removed and listed by name and size. The display name is fixed, „Weitergeleitet über {{product_name}}“ ("Forwarded via {{product_name}}") in the shop's language; the original sender stands in the first body line and in `Reply-To`. Forwards leave from `forward@fwd.notify.{{domain}}`, a subdomain with its own DKIM key (records as for `notify.{{domain}}`, 4.3), so their reputation stays separate. Default: the raw message waits in `webhook_inbox.payload` only until the provider accepts the forward, when `mail.inbound.forward` nulls the payload; the row stays 30 days against duplicates, and nothing else is stored. At most 50 forwards a day per shop.
 
 **P4.** Inbound replies become Desk items (chapter 16). This chapter adds the table `inbound_messages` (the sender address encrypted, like `outbound_messages.recipient`), matching by MSG-054, HTML sanitising and a `mailto:` unsubscribe address.
 
@@ -437,13 +437,14 @@ pii class in brackets where it is not `none`. Exact shapes: [`03-data-model.md`]
 | Table | Columns | Keys, retention |
 | --- | --- | --- |
 | `sending_domains` | `shop_id`, `id`, `domain`, `label`, `dns_key`, `mode`, `dns_host_key`, `status`, `records` (jsonb: expected and found), `provider_refs` (jsonb), `provider_credentials` (encrypted), `auth_result` (jsonb), `handoff_token_hash`, `handoff_expires_at`, `dmarc_policy`, `warmup_stage`, `warmup_stage_since`, `daily_cap`, `failed_checks`, `verified_at`, `last_checked_at` | One not `removed` per shop; `domain` and `dns_key` unique across all shops; a `dns_key` is never reused; kept until purge |
-| `sender_identities` | `shop_id`, `id`, `sending_domain_id`, `local_part`, `display_name`, `reply_to` [contact; plain, the merchant's address], `reply_token_hash`, `reply_confirmed_at`, `is_default`, `status` (`pending`, `active`, `archived`) | Unique `(shop_id, local_part)` among active; archived, never deleted |
+| `sender_identities` | `shop_id`, `id`, `sending_domain_id`, `local_part`, `display_name`, `reply_to` [contact; plain, the merchant's address], `reply_token_hash` (cleared by the confirming `POST`), `reply_expires_at` (7 days), `reply_confirmed_at`, `is_default`, `status` (`pending`, `active`, `archived`) | Unique `(shop_id, local_part)` among active; archived, never deleted |
 | `link_hosts` | `shop_id`, `id`, `host`, `kind` (`platform`, `merchant`), `status` (`pending_dns`, `pending_certificate`, `active`, `retired`), `use_for_marketing` | `host` unique across all shops; looked up by `db.asPlatform('mail.link_host_lookup')`, cached 60 seconds |
 | `mail_templates` — a shop's version of a template | `shop_id`, `id`, `template_key`, `version`, `design_key`, `overrides` (jsonb: text slots per locale), `status` (`draft`, `active`, `archived`), `created_by` | Unique `(shop_id, template_key, version)`; one `active` per key; a save names the expected version, else `409 version_conflict`; never deleted. Without a row the platform default in code applies |
 | `brand_tokens` | `shop_id`, `tokens` (jsonb, groups `widget` and `mail`), `sources` (jsonb per token), `probed_at`, `probe_requested_at`, `version`, `updated_by` | One row per shop |
 | `mail_images` (new) — images mails reference | `shop_id`, `id`, `key`, `class`, `storage_path`, `width`, `height`, `bytes`, `last_referenced_at` | Unique `(shop_id, key)`; object under `shops/<shop_id>/mail/`; removed by `mail.image.sweep` |
 | `sending_pauses` (new) — pauses and halved caps | `shop_id`, `id`, `scope` (`shop`, `mailbox_group`), `mailbox_group`, `reason` (pause: `complaints`, `hard_bounces`, `policy_rejection`, `dns_failing`; halved cap: `single_complaint`, `unsubscribes`, `deferrals`), `evidence` (jsonb: counts only), `cap_before`, `started_at`, `ends_at` (a halved cap: 7 days on), `lifted_at`, `lifted_by`, `lifted_by_kind` (`member`, `operator`, `system`) | Kept 24 months |
 | `platform_messages` (new, platform table) — mails without a shop | `id`, `user_id`, `template_key` (`signin_link`, `staff_notice`), `recipient` [contact; plain, staff contact], `email_hash`, and the delivery columns below | On the allow-list because the recipient is an account or operator, not a shop's person; deleted after 30 days |
+| `parked_zones` (new, platform table) [P2] — parked delegation zones (section 8) | `domain`, `created_at`, `last_checked_at` | Primary key `domain`; on the allow-list because the row outlives the purge; deleted by `mail.domain.delegation_check` once the parent no longer delegates |
 
 Columns this chapter needs on tables of chapter 16:
 
@@ -462,7 +463,7 @@ Also needed: `shops.slug` (chapter 10); the settings `legal.imprint` and `legal.
 | Routes (registry) | `POST api.{{domain}}/webhooks/mail/<provider>`; on link hosts `GET /r/<token>`, `GET /m/<key>` |
 | Routes (new) | `POST api.{{domain}}/v1/widget/brand-probe` (bootstrap token); `GET app.{{domain}}/setup/dns/<token>`; `GET` and `POST app.{{domain}}/setup/reply/<token>` (random tokens, stored hashed); `GET /internal/tls/allow?domain=` on `edge` (Caddy's on-demand ask; `host` is accepted as an alias), private network only, `200` for a known `link_hosts` row |
 | Jobs (registry) | `mail.event.process`, `mail.domain.verify` |
-| Jobs (new) | `mail.message.send`, `mail.message.reconcile`, `mail.reputation.evaluate`, `mail.image.sweep`, `mail.inbound.forward`, `brand.logo.fetch` (4.7) |
+| Jobs (new) | `mail.message.send`, `mail.message.reconcile`, `mail.reputation.evaluate`, `mail.image.sweep`, `mail.inbound.forward`, `brand.logo.fetch` (4.7), `mail.domain.delegation_check` (section 8) |
 | Events (registry) | `mail.message.bounced`, `mail.message.complained` |
 | Events (new) | `mail.domain.verified`, `mail.sending.paused`, `mail.sending.resumed` |
 | Settings | `mail.reply_to` (default: the shop contact address), `mail.send_window`, `mail.link_allowed_hosts` (`[]`), `mail.design` (`classic`) |
@@ -508,13 +509,19 @@ The objection line (Art. 21(4) GDPR), in the `marketing` footer and in `doi_conf
 | Sub-processors | Scaleway, Lettermint and AhaSend are register entries before use. A provider sees address, subject and body of the mails it carries. |
 | Stored bodies | HTML and text of an accepted mail are evidence, kept under chapter 15's retention; a secret template's body is never stored. Before storing a body, the renderer replaces the token in every token-bearing URL (`/c/`, `/d/`, `/u/`, `/o/`, export downloads, sign-in and invitation links) with `[entfernt]` and stores the tokens' hashes in `outbound_messages.link_token_hashes`; the stored copy is the evidence copy "as sent". |
 | Abuse of sending | Test mails go to members only; mails to typed addresses are capped per address and shop (section 4.8). |
-| Dangling DNS | A removed domain's zone names resolve to nothing and its `dns_key` is never reused, so another shop cannot claim an abandoned merchant record. Default: after the purge, when no row holds the key any longer, its 60 random bits make a repeat negligible. |
+| Dangling DNS | A removed domain's zone names resolve to nothing and its `dns_key` is never reused, so another shop cannot claim an abandoned merchant record. Default: after the purge, when no row holds the key any longer, its 60 random bits make a repeat negligible. In mode `delegation`, removing the domain or purging the shop replaces the zone `post.<merchant domain>` by a parked zone (SOA, NS, `TXT "v=spf1 -all"`, null MX `0 .`, `_dmarc TXT "v=DMARC1; p=reject"`) and never deletes it while the parent still delegates to the platform; the platform table `parked_zones` keeps it and survives the purge. `mail.domain.delegation_check` (7 days after the removal, then monthly) reads the parent's `NS` records and deletes the parked zone only once the delegation is gone. The removal screen at `/app/settings/sending` and the `export_ready` mail at offboarding tell the merchant to delete the two `NS` records. |
 | Machine routes | Link hosts and webhook routes are exempt from the proof-of-work challenge and from limits that could block a mailbox provider's one-click request. |
 | DKIM rotation | By each provider through its second selector; no merchant action. |
 | Transactional provider down | Class `critical` fails over (section 4.1); other classes wait with back-off; alert `mail.provider_unavailable`. |
 | Marketing provider down or account suspended | Messages are held; nothing fails over by itself; the runbook of chapter 40 names who acts. |
 | Offboarding and purge | `trust.purgeShop` removes the provider tenant and domain, the zone records and the shop's images, and `mail.forgetShop` asks every provider that carried the shop's mail to delete its records of them (chapter 15 4.14); link hosts then answer the static page of chapter 15. |
 | Database down | `/m/` still serves: the edge keeps its host-to-shop cache while the database is unreachable. `/r/` answers a static page linking to the storefront. |
+
+**Runbook** (template of [`31-docs.md`](./31-docs.md) 4.10; codes in [`04-api.md`](./04-api.md) section 18.4):
+
+| Runbook | Trigger | First five steps |
+| --- | --- | --- |
+| `mail-delivery` | `mail.outcome_uncertain`, `mail.webhook_silent` | Find the provider and the rows: `uncertain` messages by id, or the provider whose events stopped (mail events on `/health`); read the provider's status page and its log for the message or the webhook; `mail.webhook_silent`: fix the webhook registration or signing secret at the provider and check that new events reach `mail.event.process`; `uncertain`: never send again until the provider's record shows the mail was not accepted (MSG-037), then the member decides; record the cause, and follow `provider-refused` ([`40-infrastructure.md`](./40-infrastructure.md) 4.14) when the provider is at fault |
 
 ## 9. Acceptance checks
 

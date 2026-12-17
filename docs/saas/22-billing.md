@@ -472,6 +472,12 @@ Layout and the `not_entitled` state: [`19-admin-app.md`](./19-admin-app.md). `bi
 | Cancellation to Free fails | Retry every 10 minutes; `billing.cancel_failed` |
 | Usage spike | `billing.usage_spike` opens when one hour's counted conversations exceed 50 and five times the shop's hourly mean of the previous 7 days; automatic top-ups wait until an operator resolves it, granting goodwill units for bot traffic |
 
+**Runbook** (template of [`31-docs.md`](./31-docs.md) 4.10; codes in [`04-api.md`](./04-api.md) section 18.4):
+
+| Runbook | Trigger | First five steps |
+| --- | --- | --- |
+| `cost-review` | `ai.cost_per_conversation`, `billing.usage_spike`, `billing.cost_ratio`, `auth.session_flood` | Open `/tenants/:shopId` and `/budgets`: plan, usage period, AI cost, spend against the cap; tell bot traffic from demand by the hourly conversation counts, `visitors.flagged_automated` and the bucket `widget.session.shop`; bot traffic: the challenge already applies (AUT-066), so `resolve_spike` with goodwill units for the bot conversations; real cost above the plan: read the call sites and model roles in `ai_calls`, and lower the shop's cap on `/budgets` or `pause_advisor` only when the cap cannot hold; record the cause, with an offer (`create_offer`, `operator_admin`) where the plan does not cover the shop |
+
 ## 9. Acceptance checks
 
 1. CI fails for an unknown or unused feature key, a non-monotonic plan, a wrong `capped_amount` and a plan-id literal outside `packages/plans` and `modules/billing`.

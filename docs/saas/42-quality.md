@@ -44,7 +44,7 @@ The PoC had 224 pure modules, 210 of them with a unit test of the same name, and
 - **QA-007** [P0] `pnpm db:check` must build the schema from an empty database and fail on any rule of section 4.4.
 - **QA-008** [P0] The isolation suite must call every exported repository function as shop A with A's ids and B's colliding ids, fail when B's rows appear or change, and fail CI for a function without a case.
 - **QA-009** [P0] The isolation suite must cover the carriers beyond the database that section 4.4 lists (SEC-019).
-- **QA-010** [P0] Integration tests must connect as `app_tenant` or `app_platform` through PgBouncer in transaction mode, never as the table owner.
+- **QA-010** [P0] Integration tests must connect as `app_tenant`, `app_platform` or `app_auth` through PgBouncer in transaction mode, never as the table owner.
 - **QA-011** [P0] A redaction test per sink must fail when a tracer marker reaches logs, metrics, traces, error reports, job payloads or event payloads (SEC-024).
 - **QA-012** [P0] Every automated test must use the fakes of section 4.3, and every GraphQL document in `packages/shopify/operations/` must have a handler in the fake.
 - **QA-013** [P1] Fake responses must match recorded vendor shapes in `packages/contracts/recorded/`, refreshed monthly and at every API version upgrade.
@@ -160,14 +160,14 @@ An unknown request gets `501 unmatched_request` and fails the test; `pnpm dev` u
 
 ### 4.4 Isolation suite and schema checks
 
-**Repository isolation.** `packages/db/repos/index.ts` registers each exported repository function with an argument builder. The suite checksums B's tenant rows as `app_platform`, then calls the function in `db.withShop(A)` with A's ids and with B's colliding ids. It fails when a result holds a B id or marker, B's checksum changed, or B's ids returned more than nothing or `not_found`. For `db.asPlatform` it asserts the audit row.
+**Repository isolation.** `packages/db/repos/index.ts` registers each exported repository function with an argument builder. The suite checksums B's tenant rows as `app_platform`, then calls the function in `db.withShop(A)` with A's ids and with B's colliding ids. It fails when a result holds a B id or marker, B's checksum changed, or B's ids returned more than nothing or `not_found`. For `db.asPlatform` it asserts the audit row. A function with a free-text argument gets one more case: a value containing SQL syntax returns the same rows as a harmless value.
 
 **Beyond the database** (SEC-019):
 
 | Carrier | Passes when |
 | --- | --- |
 | Caches | Filled as A and read as B with the same natural key, they miss |
-| Object keys | Every write starts with `shops/<context shop>/`; any other prefix throws |
+| Object keys | Every tenant write starts with `shops/<context shop>/`; a `platform/` write only under the prefixes and writers of [`40`](./40-infrastructure.md) 4.8; any other prefix or writer throws |
 | Queue payloads | Tenant jobs carry the context's `shop_id` and no tracer |
 | Rate-limit keys | A's exhausted bucket leaves B's untouched; the buckets of [`21`](./21-auth.md) section 4.10, `site.*` and `support.request` included, key as stated there |
 | Text and vector search | With identical documents, A never gets B's ids |
@@ -183,7 +183,7 @@ An unknown request gets `501 unmatched_request` and fails the test; `pnpm dev` u
 | --- | --- |
 | Tenancy (01 section 6) | A table lacks `shop_id`, forced row-level security or the policy, and is not allow-listed with a reason |
 | Tenant indexes | An index does not lead with `shop_id` and lacks `-- index-without-shop: <reason>` |
-| Roles | `app_tenant` owns a table or bypasses row-level security; a run-time role may update an audit log |
+| Roles | `app_tenant` owns a table or bypasses row-level security; a run-time role may update an audit log; a grant differs from the table in 01 section 6 |
 | Classes · plans | A column lacks a `pii:` class; a table lacks a data class, retention class, or erasure, purge or merge entry (SEC-005 to SEC-007, TRU-046, TRU-052, [`14`](./14-customers.md)) |
 | History | An applied migration changed; `migrate:down` is not empty; the order broke; 40's lint failed |
 | Drift | `schema.sql` or the generated types differ from the migrations |
@@ -194,7 +194,7 @@ An unknown request gets `501 unmatched_request` and fails the test; `pnpm dev` u
 | --- | --- |
 | Widget protocol ([`12`](./12-widget.md)) | `edge` replays every fixture; the panel runs on a mock built from the same fixtures; QA-018 |
 | Shopify Admin API | Recorded answers in `packages/contracts/recorded/shopify/<version>/` match the fake; mappers parse them, withheld fields included |
-| Shopify webhooks · App Proxy | Raw-body HMAC, `X-Shopify-Webhook-Id` deduplication, `X-Shopify-Triggered-At` ordering · signature |
+| Shopify webhooks · App Proxy · session tokens | Raw-body HMAC, `X-Shopify-Webhook-Id` deduplication, `X-Shopify-Triggered-At` ordering · signature; a webhook, proxy request or session token for shop A signed with another app record's secret is refused (AUT-067) |
 | Mail adapters and webhooks ([`17`](./17-messaging.md)) | Offline per adapter; nightly against the vendor's sandbox |
 | TOML | Topics and scopes equal in `shopify.app.toml` and `shopify.app.staging.toml`; one API version (SHP-044) |
 | Public API, merchant webhooks, Flow [P3] | Every route against its examples; QA-020 |
@@ -298,7 +298,7 @@ Pass: after a 5-minute ramp, 30 minutes at these rates keep the budgets and queu
 | --- | --- |
 | 1 Static | Frozen lockfile; release age and licences (SEC-043); Biome; `tsc`; dependency-cruiser; i18n and glossary lint; secret scan; GraphQL validation, `shopify app security check` (SHP-057), SHP-044; flag registry; `pnpm packs:check`; `pnpm eval:lint`; fixture lint; `pnpm docs:check`, `pnpm docs:spec-check`; `pnpm test:infra`; alert registry |
 | 2 Unit · 3 Integration | Coverage (QA-004) · `pnpm db:check`, isolation, redaction, call-site and fast failure cases |
-| 4 Contract · 5 Build | Section 4.5 · bundle budgets; image, SBOM, scans and signature of [`40`](./40-infrastructure.md) section 4.5 |
+| 4 Contract · 5 Build | Section 4.5 · bundle budgets; image, SBOM and scans of [`40`](./40-infrastructure.md) section 4.5; the signature only on `main` |
 | 6 Browser | Affected journeys, axe, visual, the matrix's pull-request scope, site checks; sharded |
 | 7 Evaluation | Harness self-test; smoke when triggered |
 
@@ -319,7 +319,7 @@ Target: 20 minutes at p90. Branches merge up to date, squashed; no merge queue a
 | Latency | A role's p95 twice baseline for 10 minutes |
 | Jobs | 20 failures in 15 minutes, and 3 times baseline |
 | Errors | `platform.error_spike` for a group first seen after the deploy |
-| Widget | Error beacons twice baseline for 15 minutes, with 500 bootstraps |
+| Widget | Counted error beacons ([`04`](./04-api.md) section 2) twice baseline for 15 minutes, with 500 bootstraps and beacons from at least 20 distinct `ip_hash` values |
 | Advisor | `advisor_unavailable` above 5 % of turns for 10 minutes, no route degraded |
 
 While a vendor or infrastructure alert fires, a breach pages instead of rolling back. A rollback runs `kamal rollback` per role, raises `platform.release_rolled_back` (critical), sets the hold and opens a `sev2`; `pnpm release:clear <version> --reason` ends the hold. Metrics unreadable for 5 minutes raise `platform.release_watch_failed` (critical) without rollback.
@@ -328,7 +328,7 @@ While a vendor or infrastructure alert fires, a breach pages instead of rolling 
 
 - `release.ring` is a per-shop flag: `internal` for internal and development shops, `canary` for pilots who agreed, else `stable`; `operator_admin` sets it with a reason. `widget.panel_ring` and `advisor.candidate` follow it unless set.
 - A release flag passes `off`, `internal` (24 hours at least), `canary` (48 hours at least) and `all`, and carries a `remove_by` date.
-- `platform.release.promote` (hourly) moves panel releases by the rate of error beacons per 1,000 bootstraps (`widget.bootstraps`, `widget.error_beacons`, labels `ring`, `release`):
+- `platform.release.promote` (hourly) moves panel releases by the rate of counted error beacons ([`04`](./04-api.md) section 2) per 1,000 bootstraps (`widget.bootstraps`, `widget.error_beacons`, labels `ring`, `release`); a stop or withdrawal also needs counted beacons from at least 20 distinct `ip_hash` values in the window:
 
 | Step | Condition |
 | --- | --- |
@@ -368,7 +368,7 @@ The reviewer works in a separate session and rates findings `blocker`, `major`, 
 | Area | The reviewer confirms |
 | --- | --- |
 | Specification | Requirement ids named; a deviation changed the specification first |
-| Tenancy | `db.withShop`; `asPlatform` with a reason; an isolation case |
+| Tenancy | `db.withShop`; `asPlatform` with a reason; an isolation case; no dynamic SQL (01 section 6) |
 | Personal data | `pii:` classes; nothing personal in logs, labels or model input beyond the allow-list |
 | Law and money | Gates fail closed; consent, erasure and charges only through their single write paths |
 | Reliability | Idempotency keys; bounded retries; no external call inside a transaction |
