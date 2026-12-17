@@ -32,6 +32,12 @@ in [`docs/frontend/`](../frontend/README.md)), and the conventions are in the ro
 | [`KAMPAGNE_REDESIGN.md`](./KAMPAGNE_REDESIGN.md) | 2026-09-13 | Proposal for the Kampagne review desk (implemented; `migrations/0072` cites its §9). | `CAMPAIGNS.md` §5, `ADMIN_DASHBOARD.md` §3.2 |
 | [`CUSTOMER_PLATFORM_PLAN.md`](./CUSTOMER_PLATFORM_PLAN.md) | 2026-10-01 | The customer-platform plan (mirror, ledger, one consent, campaigns, erasure, Eingang), built 2026-10; many code comments cite its sections as design rationale. | `CUSTOMERS.md` (incl. „Design decisions“), `CONSENT_FLOW.md`, `CAMPAIGNS.md`, `ADMIN_DASHBOARD.md` |
 
+## Working material of the SaaS plan (2026-12)
+
+| Folder | Date | What it was | Living doc |
+| --- | --- | --- | --- |
+| [`saas-plan-2026-12/`](./saas-plan-2026-12/README.md) | 2026-12-04 … 05 | Three market reports and the cost model that the SaaS plan was written from. Its README lists what the plan corrected afterwards. | `SAAS_PLAN.md` |
+
 ## Passages taken out of living docs on 2026-10-05
 
 | File | What it holds | Living doc |
