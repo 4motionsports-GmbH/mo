@@ -294,13 +294,18 @@ A pack version is one JSON file, validated by the Zod schema `packages/core/pack
       "assertions": {"tools_called": [], "card_for_need": "goal.example",
                      "flags_clear": ["urgency"], "handover": false}}],
   "analysis": {"topics": [{"key": "t.example", "label": {}}], "objections": [{"key": "x.example", "label": {}}]},
-  "plays": {"parameters": {}, "seasons": []}
+  "plays": {"parameters": {}, "seasons": []},
+  "measurements": {"repurchase_median_days": {"a": 120, "b": 150, "c": 180},
+      "lifecycle_bounds": {"at_risk_days": 180, "lapsed_days": 730},
+      "value_tier_bounds": {"EUR": {"a_min_minor": 50000, "b_min_minor": 15000}},
+      "accessory_window": {"start": 7, "end": 60}}
 }
 ```
 
 - Need keys are `<dimension>.<slug>` with the dimensions `goal`, `user`, `constraint`, `concern`, `occasion`; `sets` names a need-profile constraint (`budget_max`, `for_whom`, `experience`, `timing`). `mode` values: `first_purchase`, `upgrade`, `replacement`, `gift`, or `null` for all; `expect`: `recommendation`, `handover`, `no_fit`; `style`: `brief`, `chatty`, `unsure`, `price_focused`, `expert`.
 - Forbidden-claim patterns use RE2 syntax, match case-insensitively on NFC text, and cover health and healing claims of the vertical.
 - `plays.parameters` follows the schema of [`16-outreach.md`](./16-outreach.md); `seasons` (`key`, `months`, `need_keys`, `label`) is empty before P4.
+- `measurements` holds the vertical's fallback values for the shop measurements of [`14-customers.md`](./14-customers.md) — `repurchase_median_days` per value tier, `lifecycle_bounds`, `value_tier_bounds` per currency, `accessory_window` — used while a shop's own history is below the minimum base; the numbers in the example are placeholders that each pack sets with its pilot.
 - Layer 2 renders `needs`, `discovery`, `compatibility`, `safety` and `advice_modes.modes`. The interview reads `needs`, the rehearsal `shoppers`, the harness `evaluations`, conversation analysis `analysis`.
 
 ### 4.12 Pack life cycle and pack check

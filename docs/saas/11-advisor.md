@@ -501,7 +501,7 @@ Injection defence does not rest on the classifier:
 
 ### 4.13 After the turn and after the conversation
 
-- **Need profile.** The `helper` receives the conversation so far and the pack's taxonomy. It returns need keys and the closed constraint fields `budget_max`, `for_whom`, `experience`, `timing`. Code drops unknown keys and keeps a need outside the taxonomy as `other_note`.
+- **Need profile.** The `helper` receives the conversation so far and the pack's taxonomy. It returns need keys and the closed constraint fields `budget_max`, `for_whom` (`self`, `partner`, `child`, `gift`, `other`, `""`), `experience` (`beginner`, `intermediate`, `advanced`, `""`), `timing` (`now`, `weeks`, `months`, `""`); [`14-customers.md`](./14-customers.md) reads `experience` with this value set. Code drops unknown keys and keeps a need outside the taxonomy as `other_note`.
 - **Finish.** `advisor.conversation.finish` marks the conversation and emits the event (ADV-023).
 - **Analysis.** The job sends the masked transcript and the pack's analysis categories to the `helper` with one strict schema. Output: `assessment` and `unmet_reason` from the lists of [`02-product.md`](./02-product.md) section 4.6, final need keys, `unmet_need_key`, topics, objections, unanswered questions, and a summary of at most 140 characters without names. It emits `advisor.conversation.analyzed`, which the answer queue of [`13-brain.md`](./13-brain.md) consumes.
 - The job is idempotent per conversation and `analysis_version`, retries three times, and never changes an outcome label.
@@ -603,7 +603,7 @@ Exact shapes are fixed in [`03-data-model.md`](./03-data-model.md). All are tena
 - **Cost unit.** One call costs fractions of a cent, so AI cost is stored as `*_micro_eur bigint` (millionths of a euro). Screens and billing convert sums to minor units.
 - **No shop, no call.** Work without a merchant (pack evaluation, platform golden sets) runs under an internal shop (`shops.is_internal`), so `ai_calls.shop_id` is never null.
 - **Columns needed on tables of chapter 13.** `product_documents`: `product_id`, `locale`, `need_summary`, `attributes` jsonb, `search_text`, `tsv` (generated), `embedding vector(1024)`, `embedding_model`, `content_hash`; a GIN index on `tsv` and a GIN trigram index on `search_text`. `products`: `status`, `advisor_visible`, `available`, `price_min_minor`, `price_max_minor`, `currency`. `brain_versions`: `prompt_layer`, `prompt_layer_hash`. `eval_sets`: `scope`, `kind`. `eval_cases`: `script`, `assertions`. `eval_runs`: `release`, `status`. `eval_results`: `passed`, `flags`, `scores`.
-- **Erasure.** `trust.erasePerson` deletes a person's conversations with messages, need profiles, analyses, recommendations, handovers and feedback. Their `ai_calls` rows keep the counts and lose `conversation_id`.
+- **Erasure and purge.** `trust.erasePerson` calls `advisor.erasePersonData`, which deletes a person's conversations with messages, need profiles, analyses, recommendations, handovers and feedback; their `ai_calls` rows keep the counts and lose `conversation_id`. `advisor.purgeShopData` deletes every advisor table of the shop. An objection to profiling (`trust.recordObjection`) deletes the person's need profiles at once and stops new ones; conversations stay. Both functions are registered in the erasure and purge plans of [`15-trust.md`](./15-trust.md).
 
 ## 6. Interfaces
 

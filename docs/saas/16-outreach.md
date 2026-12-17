@@ -190,7 +190,7 @@ Figures in brackets are parameter defaults stored in the definition. Measurement
 | `accessory_gap` | The last order holds a product with measured accessories (`accessory_pairs`) the customer does not own; days since the order lie inside `accessory_window` | `order:<id>` | Accessories by measured attach rate, at most 3 · `product` | End of the window | 60 |
 | `second_purchase` | Exactly one valid order; days since it lie between `repurchase_median_days` of the value tier minus `lead_days` (7) and plus `tail_days` (14) | `order:<id>` | `next_purchase`, at most 3 · `shop` | Median plus tail | 55 |
 | `consumable_due` | A bought product has a measured `reorder_interval_days`; days since that purchase lie between 0.9 and 1.5 times the interval; not bought again | `order_product:<order>:<product>` | The same variant · `product` | 1.5 times the interval | 60 |
-| `high_value_quiet` | Top value tier; days since the last order exceed twice the customer's own median interval (three orders or more), else twice the tier median; at most `max_days` (730) | `order:<id>` | `next_purchase`, at most 3 · `advisor` | 30 days | 70 |
+| `high_value_quiet` | Top value tier; days since the last order exceed twice the customer's own median interval (`own_median_gap_days`, three purchase occasions or more), else twice the tier median (`repurchase_median_days` of the tier); at most `max_days` (730) | `order:<id>` | `next_purchase`, at most 3 · `advisor` | 30 days | 70 |
 | `setup_help` | `delay_days` (3) after delivery of a product flagged as needing set-up; without a delivery event, fulfilment plus `transit_days` (3) | `order:<id>` | None · `none` | Day 10 after delivery | 65 |
 | `back_in_stock` | A variant the customer asked about while it was unavailable, in a conversation of the last `lookback_days` (90), is available again with at least `min_stock` (3) units where stock is tracked, or its successor is listed; not bought since | `conversation_product:<conversation>:<product>` | That variant, or the successor named as such · `product` | 7 days, or when unavailable again | 75 |
 | `welcome` | Double opt-in confirmed at least `delay_hours` (2) ago; no order; the automation check of [`20-onboarding.md`](./20-onboarding.md) passed | `consent:<consent event id>` | Products of the need profile from the opt-in conversation, else none · `shop` | 14 days | 50 |
@@ -214,8 +214,8 @@ A play is switched on with `outreach.plays.configure`. The first failing precond
 
 One run of `outreach.signals.detect` for a shop:
 
-1. Stop if the shop is not active or the master approval is missing. No signal is created while outreach is not live.
-2. For each play that is on, a prefilter query selects customers in batches of 500; the rule decides per customer.
+1. Stop if the shop is not active, the master approval is missing or the plan lacks `desk.enabled`. No signal is created while outreach is not live.
+2. For each play that is on and entitled (`desk.play.<play_key>`), a prefilter query selects customers in batches of 500, skipping customers whose `customer_facts.in_profile_limit` is false (BIL-045, [`14-customers.md`](./14-customers.md)); the rule decides per customer.
 3. Each candidate is inserted into `signals` as `detected` with `on conflict do nothing`; a new row emits `outreach.signal.detected`.
 4. Every `detected` row, highest priority first, passes the gate chain at stage `audience`. A permanent refusal sets `blocked`; a temporary one leaves the row.
 5. Rows beyond the play's `daily_item_cap` for the shop's calendar day wait.
@@ -413,7 +413,7 @@ The **audience specification** is versioned JSON. Fields are optional and combin
 | Field | Type |
 | --- | --- |
 | `lifecycle_stage`, `value_tier`, `locale`, `country` | List of keys |
-| `orders_count`, `days_since_last_order`, `total_spent_minor` | `{ "min"?, "max"? }`; money in shop currency |
+| `orders_count`, `days_since_last_order`, `total_spent_minor` | `{ "min"?, "max"? }`; money in shop currency; `total_spent_minor` is `customer_facts.spend_gross_minor` |
 | `bought_any`, `bought_none` · `bought_collection_any` | Product ids, at most 50 · collection ids, at most 20 |
 | `need_any` · `advised` | Need keys of the shop's pack · boolean: has a conversation |
 | `tags_any`, `tags_none` | Shopify customer tags |
@@ -512,7 +512,7 @@ All tables are tenant tables with `shop_id` and the policy, except `plays`. Each
 ## 6. Interfaces
 
 - **Public interface of `modules/outreach`:** `send(messageId)`, `detect(shopId, scope?)`, `decide(itemId, decision, actor)`, `generateDraft(itemId)`, `evaluateChecks(draftId)`, `previewAudience(spec)`, `deskCounts(shopId)` (read only), `listMessagesForCustomer(customerId)`, `erasePersonData`, `purgeShopData`.
-- **Calls into other modules** (names assumed until their chapters fix them): `trust.checkGates({ customerId, kind, stage })` → `{ ok, code, permanent }`; `catalog.getSellable(ids, market)`; `customers.getWriterContext(customerId)`; `ai.call` (roles `writer`, `moderate`); `mail.deliver`, `mail.render`; `shopify.enqueueOutbox`; `billing.count(tx, { shopId, meter: 'ai_mails', subjectId, isTest, flaggedAutomated: false, aiGenerated })` once per accepted mail (the meter counts only mails with `ai_generated = true`); `billing.checkAllowance(tx, shopId, 'ai_mails', { pending })`, where `pending` is the approved, not yet accepted AI mails plus the open drafts of OUT-019 ([`22-billing.md`](./22-billing.md) 4.5).
+- **Calls into other modules** (as their owner chapters define them): `trust.checkGates({ customerId, kind, stage })` → `{ ok, code, permanent }`; `catalog.getSellable(ids, market)`; `customers.getWriterContext(customerId)`; `ai.call` (roles `writer`, `moderate`); `mail.deliver`, `mail.render`; `shopify.enqueueOutbox`; `billing.count(tx, { shopId, meter: 'ai_mails', subjectId, isTest, flaggedAutomated: false, aiGenerated })` once per accepted mail (the meter counts only mails with `ai_generated = true`); `billing.checkAllowance(tx, shopId, 'ai_mails', { pending })`, where `pending` is the approved, not yet accepted AI mails plus the open drafts of OUT-019 ([`22-billing.md`](./22-billing.md) 4.5).
 
 Writes are actions of the screens of chapter 19, selected by the field `intent`:
 
@@ -560,7 +560,7 @@ The offer block's wording belongs to chapter 17.
 - **Minimisation.** The writer sees no identifier of the person (OUT-014). Job payloads and events carry ids. Logs carry ids, check keys and refusal codes, never subject or prose.
 - **Human decision.** Until P4 a named member approves every mail; `approvals` records who, which version and which check results. No offer value is set per person (OUT-047).
 - **Provenance.** Each draft records model, prompt and Brain version. The message carries `ai_generated`, also when a member edited the text.
-- **Consent change.** The handler of `trust.consent.changed` blocks the person's open items, cancels `queued` messages and removes pushed values (OUT-062).
+- **Consent change.** The handler of `trust.consent.changed` (a withdrawal, or an `objection` to profiling or marketing) blocks the person's open items, cancels `queued` messages and removes pushed values (OUT-062).
 
 | Failure | Behaviour |
 | --- | --- |

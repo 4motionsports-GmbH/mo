@@ -412,7 +412,7 @@ Exact shapes are fixed in [`03-data-model.md`](./03-data-model.md). Tenant table
 
 Reserved for P4 (section 4.16): `partners`, `partner_ledger`. Columns read on other chapters' tables: `visitors.flagged_automated`, `conversations.counted_at` ([`11`](./11-advisor.md)); `outbound_messages.ai_generated` ([`16`](./16-outreach.md)); `shops.is_development` ([`10`](./10-shopify-app.md)); `memberships.role`, `is_shopify_owner`, `last_seen_at` ([`21`](./21-auth.md)).
 
-Erasure nulls `usage_events.visitor_id` for the person's visitors and keeps the counts. Purge deletes every billing tenant table; `trial_grants` joins the platform allow-list, because BIL-039 must outlive the shop.
+Erasure nulls `usage_events.visitor_id` for the person's visitors and keeps the counts. AI customer profiles are not a meter: generating or regenerating one counts nothing; the limit `customer_profiles` is enforced by `customer_facts.in_profile_limit` (BIL-045, [`14-customers.md`](./14-customers.md)), and a Free shop's mirror stores no contact data. Purge deletes every billing tenant table; `trial_grants` joins the platform allow-list, because BIL-039 must outlive the shop.
 
 ## 6. Interfaces
 
