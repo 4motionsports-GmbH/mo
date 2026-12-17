@@ -43,7 +43,7 @@ Every personal column is classified, every outbound host is a registered sub-pro
 
 - **SEC-005** [P0] Every column must carry exactly one `pii:` class of section 4.2, and the migration check must fail on a missing or unknown class.
 - **SEC-006** [P0] The migration check must fail on `pii:sensitive`, because no feature may store special-category data as a field.
-- **SEC-007** [P1] `packages/db/inventory.ts` must map every table with a personal column to a data class of section 4.3, with CI failing on a gap; Annex 1 is generated from it.
+- **SEC-007** [P1] `packages/db/inventory.ts` must map every table with a personal column to a data class of section 4.3, with CI failing on a gap; Annex 1 is generated from it and takes each table's window from its retention class in [`03-data-model.md`](./03-data-model.md), never from a row of section 4.3.
 - **SEC-008** [P1] Contact data of shoppers and customers must be stored only encrypted with the shop's data key, `handovers.contact_*` included, with keyed hashes for lookup.
 - **SEC-009** [P1] An object holding personal data (exports, evidence files, uploads) must be encrypted with the shop's data key before upload, so deleting the key at purge makes every copy unreadable.
 
@@ -138,24 +138,24 @@ Free text may hold special-category data a shopper volunteers; it stays `content
 
 ### 4.3 Data inventory
 
-Legal bases are those the merchant relies on, as assessed (Art. 6(1) GDPR). Access uses the roles O A E V and, for personal data, operators only inside a support view with the owner's grant (AUT-022). Retention classes: [`15-trust.md`](./15-trust.md) 4.12.
+Legal bases are those the merchant relies on, as assessed (Art. 6(1) GDPR). Access uses the roles O A E V and, for personal data, operators only inside a support view with the owner's grant (AUT-022). Retention classes: [`15-trust.md`](./15-trust.md) 4.12; each table's class and window: [`03-data-model.md`](./03-data-model.md), which the cells below follow.
 
 | Data class | Source | Purpose · basis | Tables | Access | Retention | Leaves the EU/EFTA |
 | --- | --- | --- | --- | --- | --- | --- |
 | Visit and conversation | Widget, from the first interaction | Requested advice · (f) (L1) | `visitors`, `conversations`, `messages`, `need_profiles`, `recommendations`, `conversation_analyses`, `conversation_feedback` | O A E V | `conversation` | No |
-| Typed contact | Capture, summary, hand-over forms | Reply, hand-over, double opt-in · (b) | `customers` (encrypted), `handovers`, `doi_requests` | O A E | `contact`, `conversation`, `consent_evidence` | No; mails reach the recipient's mailbox |
-| Customer identity | Shopify, capture, storefront sign-in | Know the customer, X-ray · (f) (L2) | `customers`, `customer_identities`, `identity_link_codes`, `merge_candidates` | O A E V; contact O A E | Mirror; leads `contact` | No; writes follow Shopify's path |
-| Orders | Shopify | Facts, X-ray, attribution · (f) | `orders`, `order_lines`, `refunds`, `customer_facts`, `attributions` | O A E V | Mirror; [`18`](./18-proof.md) | No |
+| Typed contact | Capture, summary, hand-over forms | Reply, hand-over, double opt-in · (b) | `customers` (encrypted), `handovers`, `doi_requests` | O A E | `customers` mirror, leads `contact`; `handovers` `conversation`; `doi_requests` `consent_evidence` | No; mails reach the recipient's mailbox |
+| Customer identity | Shopify, capture, storefront sign-in | Know the customer, X-ray · (f) (L2) | `customers`, `customer_identities`, `identity_link_codes`, `merge_candidates` | O A E V; contact O A E | `customers` mirror, leads `contact`; `customer_identities` `conversation`; `identity_link_codes` 30 days; `merge_candidates` 24 months after the decision, a kept-apart row while both customers exist | No; writes follow Shopify's path |
+| Orders | Shopify | Facts, X-ray, attribution · (f) | `orders`, `order_lines`, `refunds`, `customer_facts`, `attributions` | O A E V | Mirror; `attributions` 25 months after `processed_at` | No |
 | Profile and memory | Orders, conversations | Personal advice and mails · (a) with `personalisation`, impact assessment | `customer_profiles` | O A E V | Mirror; deleted on objection | No |
-| Consent evidence | Widget, links, Shopify, import | Prove consent, Art. 7(1) · (c) | `consent_events`, `doi_requests`, `consent_texts`, `attestations` | O A; state O A E V | `consent_evidence` | State written to Shopify |
-| Suppression, tombstone | Opt-out, complaint, erasure | Never mail or re-create · (c), (f) | `suppressions`, `erasure_tombstones`, `trust_journal` | O A | Until purge | No |
-| Mail work | Drafts, approvals, provider events | Personal mail · (a) marketing, (b) transactional | `desk_items`, `drafts`, `approvals`, `outbound_messages`, `message_events`, `links`, `discount_codes`, `signals` | O A E V | `outreach_work`, `outreach_history` | Recipient's mailbox |
-| Measurement | Widget events, clicks, assignments, cart stamps | Attribution, experiments · (f); device storage per 4.14 | `attribution_tokens`, `experiment_assignments`, `holdout_assignments`, `metric_snapshots` | Aggregated | [`18`](./18-proof.md) | No |
-| Data requests | Shopify, `/d` page, members | Fulfil rights · (c) | `dsr_requests`, `exports` | O A | `dsr` | No |
-| Staff | Shopify, invitations | Accounts · platform as controller | `users`, `memberships`, `invitations`, `auth_*` | The person; O A; operators | [`21`](./21-auth.md) | Standalone shell loads Shopify's CDN |
-| Audit, security, telemetry | Changes, requests, reads, processes | Art. 32 · (f) | `audit_log`, `platform_audit_log`, access logs, `rate_limit_buckets`; logs and traces ([`40`](./40-infrastructure.md)) | O A (own shop); operators | `fixed`: 24 months; access logs 90 days; host and database access logs 12 months (OPS-094) | No |
+| Consent evidence | Widget, links, Shopify, import | Prove consent, Art. 7(1) · (c) | `consent_events`, `doi_requests`, `consent_texts`, `attestations` | O A; state O A E V | `consent_events`, `doi_requests`: `consent_evidence`; `consent_texts`, `attestations`: until purge | State written to Shopify |
+| Suppression, tombstone | Opt-out, complaint, erasure | Never mail or re-create · (c), (f) | `suppressions`, `erasure_tombstones`, `trust_journal` | O A | `suppressions` until purge, a lifted row 30 days after lifting; `erasure_tombstones` 30 days after Shopify confirmed the erasure, else until purge; `trust_journal` until exported (objects: backup horizon plus 30 days) | No |
+| Mail work | Drafts, approvals, provider events | Personal mail · (a) marketing, (b) transactional | `desk_items`, `drafts`, `approvals`, `outbound_messages`, `message_events`, `links`, `discount_codes`, `signals` | O A E V | `outreach_work`; `discount_codes`, `signals` `outreach_history`; `doi_confirm` messages `consent_evidence`; shared-counter `links` until purge | Recipient's mailbox |
+| Measurement | Widget events, clicks, assignments, cart stamps | Attribution, experiments · (f); device storage per 4.14 | `attribution_tokens`, `experiment_assignments`, `holdout_assignments`, `metric_snapshots` | Aggregated | `attribution_tokens` 67 days after the last anchor; `experiment_assignments` 30 days after the conclusion; `holdout_assignments` `outreach_history`; `metric_snapshots` day rows 25 months, month rows until purge | No |
+| Data requests | Shopify, `/d` page, members | Fulfil rights · (c) | `dsr_requests`, `exports` | O A | `dsr`; export files 7 days after `ready` | No |
+| Staff | Shopify, invitations | Accounts · platform as controller | `users`, `memberships`, `invitations`, `auth_*` | The person; O A; operators | `users` 30 days after the last active membership, a disabled operator 24 months after `disabled_at`; `memberships` until purge; `invitations` 90 days after `closed_at`; `auth_sessions` 30 days and `auth_verifications` 24 hours after `expires_at`; factors with the user | Standalone shell loads Shopify's CDN |
+| Audit, security, telemetry | Changes, requests, reads, processes | Art. 32 · (f) | `audit_log`, `platform_audit_log`, access logs, `rate_limit_buckets`; logs and traces ([`40`](./40-infrastructure.md)) | O A (own shop); operators | `audit_log`, `platform_audit_log` 24 months; `rate_limit_buckets` 24 hours; access logs 90 days; host and database access logs 12 months (OPS-094) | No |
 | AI metering | Every model call | Cost, budgets · (f) | `ai_calls`, `ai_budgets` | Operators; O A as cost | `metering` | No |
-| Billing | Shopify Billing API | Charge · contract | `subscriptions`, `usage_periods`, `usage_events`, `top_ups`, `trial_grants` | O A; operators | [`22`](./22-billing.md) | Shopify's path |
+| Billing | Shopify Billing API | Charge · contract | `subscriptions`, `usage_periods`, `usage_events`, `top_ups`, `trial_grants` | O A; operators | Until purge; `usage_events` 13 months; `trial_grants` 24 months after `ends_at`, beyond the purge | Shopify's path |
 
 ### 4.4 Data flows and the EU-only statement
 
@@ -202,7 +202,7 @@ The agreement follows Art. 28(3) GDPR. 15 renders it per shop and version; accep
 2. **Instructions** — this agreement, the shop's settings (Annex 4) and written requests; we say so when an instruction seems unlawful.
 3. **Confidentiality** — staff and operators bound in writing; operators see personal data only in a granted support view.
 4. **Security** — Annex 2.
-5. **Sub-processors** — general written authorisation; Annex 3; notice per SEC-015; an objection allows termination without charge before the change.
+5. **Sub-processors** — general written authorisation; Annex 3; notice per SEC-015; an objection allows termination without charge before the change ([`15-trust.md`](./15-trust.md) TRU-071).
 6. **Assistance** — self-service requests ([`15-trust.md`](./15-trust.md)), the assessment kit (4.12), incident notices (4.11).
 7. **Deletion and return** — export at any time; purge 28 days after uninstall (O32); backups age out ([`40`](./40-infrastructure.md)).
 8. **Audits** — documents, certificates and the latest test summary on request; one on-site audit a year at the merchant's cost, 30 days' notice.
@@ -408,7 +408,7 @@ The incident notice goes by mail and as an in-app banner until acknowledged; its
 
 | Element | DE | EN |
 | --- | --- | --- |
-| Subject | „Sicherheitsvorfall mit Daten Ihres Shops (Vorgang {{id}})“ | "Security incident involving your shop's data (case {{id}})" |
+| Subject | „Sicherheitsvorfall mit Daten Ihres Shops (Vorgang {id})“ | "Security incident involving your shop's data (case {id})" |
 | Your steps | „Als Verantwortlicher entscheiden Sie über eine Meldung an die Aufsichtsbehörde (Art. 33 DSGVO, 72 Stunden ab Kenntnis) und an Betroffene (Art. 34 DSGVO). Entwürfe liegen bei.“ | "As controller you decide whether to notify the authority (Art. 33 GDPR, 72 hours from awareness) and the persons (Art. 34 GDPR). Drafts are attached." |
 | Button | „Gelesen“ | "Acknowledge" |
 
@@ -459,6 +459,7 @@ Questions for the lawyer (O6), with the default used until answered (SEC-050):
 - **L19** Is the widget the merchant's service under the BFSG, and what do we warrant (brief Q11)? Default: yes; WCAG 2.2 AA. The lawyer also reviews the wording of the published conformance statements ([`31-docs.md`](./31-docs.md) 4.14).
 - **L20** Liability for advisor statements (brief Q13)? Default: the merchant answers for its Brain, we for the system.
 - **L21** One consent with the purpose `personalisation` covers mail content, the advisor's memory in later visits and the evaluation of clicked and bought recommendations, each named in its text ([`15-trust.md`](./15-trust.md) 4.4). Does one checkbox suffice, or do memory and person-level measurement need consents of their own? Default: one checkbox that names every use.
+- **L22** May an owner who objects to a new agreement version or sub-processor end the contract free of charge before the change applies, and does the new version otherwise apply at `effective_on` without a new acceptance? Default: yes to both ([`15-trust.md`](./15-trust.md) TRU-071, through the switching path of 4.17).
 
 OPEN (owner): the seat of `{{company}}`, which fixes our authority (O5); the support-mailbox provider; the penetration tester (O18). Default: the first EU option that signs an agreement.
 

@@ -372,7 +372,7 @@ Every table has `shop_id`, a uuid v7 `id` unless a primary key is named, `create
 
 ## 6. Interfaces
 
-- **Public interface of `modules/customers`:** `ensureFromShopify`, `findOrCreateByEmail`, `linkVisitor`, `unlinkVisitor`, `attachCapture`, `getVisitorLink`, `getContact(customerId)` (decrypted address and first name for chapter 17), `getAdvisorMemory`, `getWriterContext`, `measurement(shopId, key, by?)`, `grossRevenueSince(shopId, days)` (order totals after refunds over valid orders placed in the last `days` days, gross of VAT, in minor units of the shop currency, with that currency; [`20-onboarding.md`](./20-onboarding.md)'s `recommendPlan` asks for 60 days), `dropProfile`, `merge`, `erasePersonData`, `purgeShopData`.
+- **Public interface of `modules/customers`:** `ensureFromShopify`, `findOrCreateByEmail`, `linkVisitor`, `unlinkVisitor`, `attachCapture`, `getVisitorLink`, `getContact(customerId)` (decrypted address and first name for chapter 17), `getAdvisorMemory`, `getWriterContext`, `measurement(shopId, key, by?)`, `netRevenueSince(shopId, days)` (order totals after refunds and net of VAT, derived per order as section 4.12 says, over valid orders placed in the last `days` days, in minor units of the shop currency, with that currency; [`20-onboarding.md`](./20-onboarding.md)'s `recommendPlan` asks for 60 days), `dropProfile`, `merge`, `erasePersonData`, `purgeShopData`.
 - **Calls into other modules:** `trust.applyConsent`, `trust.isErased`, `trust.mayPersonalise`, chapter 15's consent merge (name assumed); `ai.object`, `ai.call`, `ai.maskPersonalData`; `registerResource`, `runImport`, `enqueueOutbox`; `entitled`; `platform.audit`.
 
 | Route | Intents |

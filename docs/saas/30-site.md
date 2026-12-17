@@ -133,7 +133,7 @@ Paths are lower-case ASCII, words joined by `-`, umlauts transliterated (ä → 
 | Help centre, developers | `/hilfe/<slug>` | `/help/<slug>`, `/developers` | [`31`](./31-docs.md) | 31 |
 | Machine files | `/.well-known/security.txt`, `/robots.txt`, `/sitemap-index.xml`, `/site-state.json` | — | P1 | no |
 
-`{{domain}}` and `/en/help/*` answer 301 to `www.{{domain}}` and `/help/*`. Header: wordmark, „Produkt“ / "Product", „Preise“ / "Pricing", „Sicherheit“ / "Security", „Hilfe“ / "Help", language switch (same page, other language), „Anmelden“ / "Sign in" to `app.{{domain}}`, primary call to action. Footer: every legal page, „Kontakt“ / "Contact", „Status“ to `status.{{domain}}`.
+`{{domain}}` and `/en/help/*` answer 301 to `www.{{domain}}` and `/help/*`. Header: wordmark, „Produkt“ / "Product", „Preise“ / "Pricing", „Sicherheit“ / "Security", „Hilfe“ / "Help", language switch (same page, other language), „Anmelden“ / "Sign in" or „Zur App“ / "To the app" (4.3), primary call to action. Footer: every legal page, „Kontakt“ / "Contact", „Status“ to `status.{{domain}}`.
 
 ### 4.3 Site state and calls to action
 
@@ -147,6 +147,7 @@ Paths are lower-case ASCII, words joined by `-`, umlauts transliterated (ä → 
 | `served_merchant_countries` | `['DE', 'AT']` | Active `jurisdiction_policies` rows for merchants ([`15`](./15-trust.md)) | Country lines; the demo form's reply |
 | `billing_flags` | all `false` | `billing.self_service`, `billing.trial`, `billing.extra_shops`, `billing.annual` and later pricing flags ([`22`](./22-billing.md)) | Pricing page parts |
 | `conversations_per_1000_sessions` | `null` | The O4 export, later the measured rate of [`18`](./18-proof.md) | The helper's sessions input |
+| `standalone_console` | `false` | The flag `auth.standalone_console` ([`21`](./21-auth.md)) | The header's sign-in link |
 
 A change is a pull request. `/site-state.json` holds build id, commit and these values; `platform.alerts.evaluate` ([`40`](./40-infrastructure.md)) compares it hourly with the database. Reason: a static page cannot read flags, and selling a switched-off capability is worse than a stale page.
 
@@ -154,9 +155,11 @@ A change is a pull request. `/site-state.json` holds build id, commit and these 
 | --- | --- | --- |
 | Primary button | „Demo vereinbaren“ / "Book a demo" → demo page | „Im Shopify App Store installieren“ / "Install from the Shopify App Store" → `install_url` |
 | Secondary link | „So funktioniert es“ / "How it works" → the steps section | „Demo vereinbaren“ / "Book a demo" |
-| Line below | „Pilotphase: Shops aus {countries} erhalten nach dem ersten Gespräch einen Installationslink.“ / "Pilot phase: shops from {countries} receive an install link after the first call." | „Kostenloser Tarif ohne Enddatum. Bezahlte Tarife ab {price} je 30 Tage, zzgl. MwSt.“ / "Free plan with no end date. Paid plans from {price} per 30 days, excl. VAT." |
+| Line below | „Pilotphase für Shops mit Sitz in: {countries}. Den Installationslink erhalten Sie nach dem ersten Gespräch.“ / "Pilot phase for shops based in: {countries}. You receive the install link after the first call." | „Kostenloser Tarif ohne Enddatum. Bezahlte Tarife ab {price} je 30 Tage, zzgl. MwSt.“ / "Free plan with no end date. Paid plans from {price} per 30 days, excl. VAT." |
 
 `{countries}` uses the list formatter of `packages/platform/format`; `{price}` is the lowest paid price in `plans.json`. Default: our own button, not Shopify's badge, whose self-hosted use is to verify at build time.
+
+The header shows „Anmelden“ / "Sign in" to `app.{{domain}}` once `standalone_console` is `true`. Before that it shows „Zur App“ / "To the app", linking to `/hilfe/start/install#app-oeffnen` (`/help/…` in English), which tells the merchant to open the app in the Shopify admin ([`31`](./31-docs.md) 4.2).
 
 ### 4.4 Landing page
 
@@ -190,8 +193,8 @@ The P2 heading is the claim of [`02`](./02-product.md); it waits because the adv
 | --- | --- | --- | --- |
 | Heading | So funktioniert es | How it works | P1 |
 | 1 Verbinden · Connect | {{product_name}} liest Ihren Katalog und Ihre Richtlinien aus Shopify. | {{product_name}} reads your catalog and your policies from Shopify. | P1 |
-| 2 Einarbeiten · Teach | Sie beantworten eine kurze Einarbeitung und prüfen den Berater in Probeberatungen. | You answer a short interview and test the advisor in rehearsals. | P1 |
-| 3 Beraten · Advise | Der Berater beantwortet Fragen im Shop, empfiehlt passende Produkte und übergibt an Ihr Team, wenn ein Kunde das wünscht. | The advisor answers questions in your shop, recommends fitting products and hands over to your team when a shopper asks. | P1 |
+| 2 Einarbeiten · Teach | In einer kurzen Einarbeitung beantworten Sie einige Fragen; danach prüfen Sie den Berater in Probeberatungen. | In a short interview you answer a few questions; then you test the advisor in rehearsals. | P1 |
+| 3 Beraten · Advise | Der Berater beantwortet Fragen im Shop, empfiehlt passende Produkte und übergibt an Ihr Team, wenn ein Besucher das wünscht. | The advisor answers questions in your shop, recommends fitting products and hands over to your team when a shopper asks. | P1 |
 | 4 Nachfassen · Follow up | Der Eingang schlägt persönliche Mails vor; Sie geben jede einzeln frei. | The Desk drafts personal mails; you approve each one. | P2 |
 | Note, P1–P2 | In der Pilotphase richten wir das gemeinsam mit Ihnen ein. | During the pilot phase we set this up together with you. | P1 |
 
@@ -201,7 +204,7 @@ The P2 heading is the claim of [`02`](./02-product.md); it waits because the adv
 | --- | --- | --- | --- |
 | Berater · Advisor | Beantwortet Produktfragen in Ihrem Shop aus Ihrem Katalog und verlinkt passende Produkte. | Answers product questions in your shop from your catalog and links fitting products. | P1 |
 | Beratungswissen · Brain | Hält fest, was Ihr Berater weiß und wie er berät; jede Änderung sehen Sie, bevor sie gilt. | Holds what your advisor knows and how it advises; you see every change before it applies. | P1 |
-| Kunden · Customers | Zeigt jeden Kunden mit Bestellungen, Gesprächen und Mails; die Kundenanalyse zeigt, wer wiederkauft. | Shows every customer with orders, conversations and mails; the Customer X-ray shows who buys again. | P2 |
+| Kunden · Customers | Zeigt jeden Kunden mit Bestellungen, Gesprächen und Mails; die Kundenanalyse zeigt, wer erneut bei Ihnen kauft. | Shows every customer with orders, conversations and mails; the Customer X-ray shows who buys from you again. | P2 |
 | Eingang · Desk | Schlägt zum passenden Anlass eine persönliche Mail vor; nichts geht ohne Ihre Freigabe hinaus. | Drafts a personal mail when there is a reason; nothing goes out without your approval. | P2 |
 | Kampagnen · Campaigns | Schreibt jedem Empfänger einer Zielgruppe eine eigene Mail, nur an Kunden mit Einwilligung. | Writes each recipient of an audience their own mail, only to customers who consented. | P3 |
 | Wirkung · Proof | Zeigt, welche Bestellungen auf Beratung folgten, wie sicher die Zuordnung ist und was es gekostet hat. | Shows which orders followed advice, how certain that link is and what it cost. | P1 |
@@ -225,7 +228,7 @@ The P2 heading is the claim of [`02`](./02-product.md); it waits because the adv
 | Control group | Ob {{product_name}} Ihren Umsatz steigert, zeigt nur der Vergleich mit einer Kontrollgruppe. Ist Ihr Shop dafür zu klein, steht im Bericht: „Hier nicht in sinnvoller Zeit messbar“. | Whether {{product_name}} raises your revenue shows only in a comparison with a control group. If your shop is too small for that, the report says: "Not measurable here in useful time". | P2 |
 | Results, while `proof.json` is empty | Ergebnisse aus der Pilotphase veröffentlichen wir, sobald sie ein Urteil haben – mit Methode, Zeitraum und Kontrollgruppe. | We publish pilot results once they have a verdict – with method, period and control group. | P1 |
 
-Preview builds show the placeholders `[[ERGEBNIS: proof.json]]` and `[[ZITAT: testimonials.json]]`; production builds fail on them (WEB-011).
+Preview builds show the placeholders `[[ERGEBNIS: proof.json]]` and `[[ZITAT: testimonials.json]]`; production builds fail on them (WEB-011). While `testimonials.json` has no entry with written permission, a production build renders no quote block and no placeholder. From the first entry, one quote renders below the proof part with name, shop and role (WEB-013).
 
 **7 · Built for shops in Europe.** S1–S6 are the six sentences of the statement of [`41`](./41-privacy-security.md) 4.4, from `compliance.eu_statement`; all six always appear together.
 
@@ -239,7 +242,7 @@ Preview builds show the placeholders `[[ERGEBNIS: proof.json]]` and `[[ZITAT: te
 | Datenschutz eingebaut · Privacy built in | Den Auftragsverarbeitungsvertrag schließen Sie in der App ab. Löschungen, Auskünfte und Exporte erledigt {{product_name}} mit Nachweis. | You conclude the data processing agreement in the app. {{product_name}} handles erasures, access requests and exports with evidence. |
 | Was nicht in unserer Hand liegt · Outside our control | S5 and S6, with links „Alle Unterauftragsverarbeiter“ / "All sub-processors" and „Sicherheit im Detail“ / "Security in detail" | S5 and S6, same links |
 
-**8 · Integration.** Heading „Ohne Code eingebunden, in wenigen Tagen live“ / "No code to add, live within days", because install minutes are not measured yet. Body: the five sentences of [`20`](./20-onboarding.md) 7.3 as written, from the catalog entry the app uses; sentence 2 from P2. Sentence 4 ends with a data-location clause outside the statement (SEC-013). Default: until chapter 20 replaces it, sentence 4 ends at „verständlich erklärt“ / "explained in plain words", followed by the link „Wo Ihre Daten verarbeitet werden“ / "Where your data is processed".
+**8 · Integration.** Heading „Ohne Code eingebunden, in wenigen Tagen live“ / "No code to add, live within days", because install minutes are not measured yet. Body: the five sentences of [`20`](./20-onboarding.md) 7.3 as written, from the catalog entry the app uses; sentence 2 from P2. Sentence 1 is the key that `distribution` selects (4.3). `onboarding.integration.s4` is listed in `apps/site/claims-allow.json` (4.15), because it only points to the EU statement (SEC-013) and claims nothing itself.
 
 **9 · Pricing teaser.** „Preise“ / "Pricing": cards for Free, Start, Grow and Scale with price and conversations from `plans.json`; „Enterprise ab {price}“ / "Enterprise from {price}"; „Alle Preise je 30 Tage, zzgl. MwSt. Nur für Unternehmen.“ / "All prices per 30 days, excl. VAT. For businesses only."; from P2 „Die Kundenanalyse ist in jedem Tarif kostenlos.“ / "The Customer X-ray is free on every plan."; link „Alle Tarife vergleichen“ / "Compare all plans".
 
@@ -250,9 +253,9 @@ Preview builds show the placeholders `[[ERGEBNIS: proof.json]]` and `[[ZITAT: te
 | F1 | Brauche ich einen Entwickler? – Nein. Sie schalten den Berater mit einem Klick im Theme-Editor ein; Ihr Theme-Code bleibt unverändert. Bei der Einrichtung prüft {{product_name}} Ihre Shopseiten und zeigt den nächsten Schritt, falls etwas fehlt. | Do I need a developer? – No. You switch the advisor on with one click in the theme editor; your theme code stays unchanged. During set-up, {{product_name}} checks your shop pages and shows the next step if something is missing. | P1 |
 | F2 | Was passiert mit den Daten meiner Kunden? – Sie bleiben Verantwortlicher; wir verarbeiten in Ihrem Auftrag nach dem Auftragsverarbeitungsvertrag. Wo das geschieht, steht auf der Seite Sicherheit. Mit den Daten Ihres Shops trainieren wir keine KI-Modelle. | What happens to my customers' data? – You remain the controller; we process on your behalf under the data processing agreement. Where this happens is on the security page. We train no AI models on your shop's data. | P1 |
 | F3 | Schickt die KI Mails ohne meine Freigabe? – Nein. Jede persönliche Mail braucht die Freigabe eines Teammitglieds und geht nur an Kunden mit Einwilligung. | Does the AI send mails without my approval? – No. Every personal mail needs a staff member's approval and goes only to customers who consented. | P2; rewritten before P4 |
-| F4 | Was, wenn der Berater etwas Falsches sagt? – Er stützt seine Antworten auf Ihren Katalog, Ihre Richtlinien und das Beratungswissen, das Sie freigegeben haben. Fehlt ihm eine Antwort, sagt er das und bietet die Übergabe an Ihr Team an. Unbeantwortete Fragen sehen Sie im Wochenbericht. | What if the advisor says something wrong? – It bases its answers on your catalog, your policies and the knowledge you published. If it lacks an answer, it says so and offers a handover to your team. Unanswered questions appear in your weekly digest. | P1 |
-| F5 | Ersetzt {{product_name}} mein E-Mail-Werkzeug? – Nein. Newsletter bleiben in Ihrem Werkzeug; {{product_name}} sendet einzelne, persönliche Mails nach Ihrer Freigabe. From P3: Zielgruppen und Ereignisse kann es an Ihr Werkzeug übergeben. | Does {{product_name}} replace my e-mail tool? – No. Newsletters stay in your tool; {{product_name}} sends single personal mails after your approval. From P3: it can hand audiences and events to your tool. | P2 |
-| F6 | Welche Sprachen und Länder? – Der Berater spricht Deutsch und Englisch. `unlisted`: In der Pilotphase richten wir Shops aus {countries} ein. `listed`: {{product_name}} steht Shops aus {countries} offen. Weitere Länder folgen, sobald ihre Rechtstexte geprüft sind. | Which languages and countries? – The advisor speaks German and English. `unlisted`: during the pilot phase we set up shops from {countries}. `listed`: {{product_name}} is open to shops from {countries}. Further countries follow once their legal texts are reviewed. | P1 |
+| F4 | Was, wenn der Berater etwas Falsches sagt? – Er stützt seine Antworten auf Ihren Katalog, Ihre Richtlinien und das Beratungswissen, das Sie veröffentlicht haben. Fehlt ihm eine Antwort, sagt er das und bietet die Übergabe an Ihr Team an. Welche Wünsche offen blieben und nach welchen Produkten gefragt wurde, die Sie nicht führen, zeigt Ihnen der Wochenbericht; jedes Gespräch können Sie nachlesen. From P3: Offene Fragen sammelt {{product_name}} für Sie; Ihre Antwort nutzt der Berater danach. | What if the advisor says something wrong? – It bases its answers on your catalog, your policies and the knowledge you published. If it lacks an answer, it says so and offers a handover to your team. Your weekly digest shows which needs stayed unmet and which products people asked for that you do not carry; you can read every conversation. From P3: {{product_name}} collects open questions for you; the advisor then uses your answer. | P1 |
+| F5 | Ersetzt {{product_name}} mein Newsletter-Tool? – Nein. Newsletter bleiben in Ihrem Newsletter-Tool; {{product_name}} sendet einzelne, persönliche Mails nach Ihrer Freigabe. From P3: Zielgruppen und Ereignisse kann es an Ihr Newsletter-Tool übergeben. | Does {{product_name}} replace my e-mail tool? – No. Newsletters stay in your tool; {{product_name}} sends single personal mails after your approval. From P3: it can hand audiences and events to your tool. | P2 |
+| F6 | Welche Sprachen und Länder? – Der Berater spricht Deutsch und Englisch. `unlisted`: In der Pilotphase richten wir Shops mit Sitz in diesen Ländern ein: {countries}. `listed`: {{product_name}} steht Shops mit Sitz in diesen Ländern offen: {countries}. Weitere Länder folgen, sobald ihre Rechtstexte geprüft sind. | Which languages and countries? – The advisor speaks German and English. `unlisted`: during the pilot phase we set up shops based in these countries: {countries}. `listed`: {{product_name}} is open to shops based in these countries: {countries}. Further countries follow once their legal texts are reviewed. | P1 |
 | F7 | Wie schnell bin ich startklar? – Den Berater sehen Sie in wenigen Tagen in Ihrem Shop. From P2: Die Kundenanalyse sehen Sie am Tag der Installation. Mails an Kunden gehen erst, wenn Sie die Rechtstexte bestätigt haben. | How soon can I start? – You see the advisor in your shop within days. From P2: you see the Customer X-ray on the day you install. Mails to customers start only after you confirm the legal texts. | P1 |
 | F8 | Kann ich kündigen und meine Daten mitnehmen? – Ja. Sie wechseln jederzeit in den kostenlosen Tarif oder deinstallieren die App; bezahlte Tarife laufen je 30 Tage. Den Export erhalten Sie in jedem Tarif kostenlos. 28 Tage nach der Deinstallation löschen wir die Daten Ihres Shops. Sicherungskopien laufen danach innerhalb von 35 Tagen aus. | Can I cancel and take my data with me? – Yes. You can move to the Free plan or uninstall the app at any time; paid plans run per 30 days. Export is free on every plan. 28 days after uninstalling, we delete your shop's data. Backup copies then expire within 35 days. | P1 |
 
@@ -261,7 +264,7 @@ Preview builds show the placeholders `[[ERGEBNIS: proof.json]]` and `[[ZITAT: te
 | State | Deutsch | English |
 | --- | --- | --- |
 | `unlisted` | Sehen Sie {{product_name}} mit Ihrem eigenen Sortiment. · 30 Minuten per Video, auf Deutsch oder Englisch. · Button „Demo vereinbaren“ | See {{product_name}} with your own catalog. · 30 minutes by video, in German or English. · Button "Book a demo" |
-| `listed` | Installieren Sie {{product_name}} und sehen Sie, wie Ihre Kunden wiederkaufen. · Primary and secondary button of section 4.3 | Install {{product_name}} and see how your customers buy again. · Primary and secondary button of section 4.3 |
+| `listed` | Installieren Sie {{product_name}} und sehen Sie, wie oft Ihre Kunden erneut bei Ihnen kaufen. · Primary and secondary button of section 4.3 | Install {{product_name}} and see how often your customers buy from you again. · Primary and secondary button of section 4.3 |
 
 ### 4.5 Pricing page
 
@@ -271,11 +274,11 @@ Parts in order (WEB-017):
 | --- | --- | --- | --- |
 | 1 | Heading „Preise“ / "Pricing"; „Ein fester Preis je Tarif, ohne Umsatzbeteiligung. Alle Preise je 30 Tage, zzgl. MwSt. Nur für Unternehmen.“ / "One fixed price per plan, no revenue share. All prices per 30 days, excl. VAT. For businesses only." | `site.json` | Always |
 | 2 | Interval switch „Je 30 Tage · Jährlich“ / "Per 30 days · Yearly": a radio group; without JavaScript both prices show | `annual` | `billing.annual` |
-| 3 | Plan cards Free, Start, Grow, Scale, Enterprise: name, revenue band („Für 0,5 bis 3 Mio. € Jahresumsatz“ / "For €0.5M to €3M yearly revenue"), price, conversations, AI mails, button | `plans.json`, `billing.json` | Always |
-| 4 | „Kostenlos: Ihre Kundenanalyse“ / "Free: your Customer X-ray" – „Die Kundenanalyse wertet Ihre eigenen Bestellungen aus und zeigt, wie Ihre Kunden wiederkaufen. Sie ist in jedem Tarif enthalten.“ / "The Customer X-ray analyses your own orders and shows how your customers buy again. It is included in every plan." Shot `pricing.xray` | `site.json` | From P2 |
+| 3 | Plan cards Free, Start, Grow, Scale, Enterprise: name, revenue band in the form of `billing.band` („Für 500.000 € bis 3 Mio. € Jahresumsatz (netto)“ / "For €500,000 to €3M yearly revenue (net)"), price, conversations, AI mails, button | `plans.json`, `billing.json` | Always |
+| 4 | „Kostenlos: Ihre Kundenanalyse“ / "Free: your Customer X-ray" – „Die Kundenanalyse wertet Ihre eigenen Bestellungen aus und zeigt, wie oft Ihre Kunden erneut bei Ihnen kaufen. Sie ist in jedem Tarif enthalten.“ / "The Customer X-ray analyses your own orders and shows how often your customers buy from you again. It is included in every plan." Shot `pricing.xray` | `site.json` | From P2 |
 | 5 | Plan helper | Below | Always |
 | 6 | Comparison table | `comparison` | Always |
-| 7 | The definition of a conversation and the limit steps 80 %, 100 %, +20 % | `billing.json` ([`22`](./22-billing.md) 4.1, 7) | Always |
+| 7 | The definition of a conversation (`billing.conversation_definition`) and the limit steps (`billing.limit_steps`) | `billing.json` ([`22`](./22-billing.md) 7) | Always |
 | 8 | Top-ups: size, price, limit per plan | `top_ups`, `top_up_limits` | `billing.self_service` |
 | 9 | FAQ, then the final call to action of section 4.4 | `site.json` | Always |
 
@@ -307,12 +310,12 @@ Prices use the money formatter („149 €“, "€149"; „ab 2.000 €“, "fr
 | Note | Ihre Angaben bleiben in Ihrem Browser. | Your entries stay in your browser. |
 | `noscript` | Den Umsatzbereich jedes Tarifs zeigt die Tabelle. | The table shows each plan's revenue range. |
 
-**FAQ.** Values in braces come from `plans.json` and `billing.json`.
+**FAQ.** Values in braces come from `plans.json` and `billing.json`: `{definition}` is `billing.conversation_definition`, `{free_features}` is `billing.free_features.<phase>` ([`22`](./22-billing.md) 7).
 
 | # | Deutsch | English | Shown |
 | --- | --- | --- | --- |
 | P1 | Wie wird abgerechnet? – Über Ihre Shopify-Rechnung, je 30 Tage; ein eigenes Zahlungsmittel brauchen Sie nicht. Alle Preise verstehen sich zzgl. MwSt. | How am I billed? – Through your Shopify bill, per 30 days; you need no separate payment method. All prices are excl. VAT. | Always (O7 d) |
-| P2 | Was zählt als Gespräch? – {definition} Nicht gezählt werden Tests, erkannte automatische Zugriffe, Probeberatungen und „Ausprobieren“ in der App. | What counts as a conversation? – {definition} Not counted: tests, detected automated traffic, rehearsals and "Try it" in the app. | Always |
+| P2 | Was zählt als Gespräch? – {definition} Nicht als Gespräche gezählt werden Tests, erkannte automatische Zugriffe und „Ausprobieren“ in der App. Probeberatungen haben in jedem Tarif ein eigenes Kontingent (siehe Tabelle). | What counts as a conversation? – {definition} Not counted as conversations: tests, detected automated traffic and "Try it" in the app. Rehearsals have their own allowance on every plan (see table). | Always |
 | P3 | Was passiert, wenn das Kontingent aufgebraucht ist? – Bei {notice} sagen wir Bescheid. Bei 100 % antwortet der Berater weiter jedem, spricht aber niemanden von sich aus an. Es folgt ein Puffer von {grace}, den wir nie berechnen. Danach erhalten neue Besucher nur die Übergabe an Ihr Team; laufende Gespräche gehen weiter. | What happens when the allowance is used up? – At {notice} we tell you. At 100 % the advisor keeps answering everyone but starts no conversation itself. A buffer of {grace} follows, which we never charge. After it, new visitors get only a handover to your team; open conversations continue. | Always |
 | P4 | Was ist eine KI-Mail? – Eine Mail an einen Kunden, deren Text {{product_name}} geschrieben hat und die der Versanddienst angenommen hat. Entwürfe, Testmails, abgelehnte und selbst geschriebene Mails zählen nicht; Letztere senden Sie auch nach Verbrauch weiter. | What is an AI mail? – A mail to a customer whose text {{product_name}} wrote and that the sending service accepted. Drafts, test mails, refused mails and mails you write yourself do not count; you can send your own even when AI mails are used up. | From P2 |
 | P5 | Kann ich aufstocken? – Ja, in der App: {size} Gespräche für {price} oder {size} KI-Mails für {price}, auf Wunsch automatisch mit einer Obergrenze pro Monat. | Can I top up? – Yes, in the app: {size} conversations for {price} or {size} AI mails for {price}, automatically if you wish, with a monthly cap. | `billing.self_service` |
@@ -340,6 +343,13 @@ Prices use the money formatter („149 €“, "€149"; „ab 2.000 €“, "fr
 | 3 | Über Shopify, Ihre eigenen Werkzeuge und die Postfächer Ihrer Kunden sagen wir nichts zu. | We promise nothing about Shopify, your own tools or your customers' mailboxes. |
 | 4 | Wir geben keine Rechtsberatung. | We give no legal advice. |
 | 5 | Eine Umsatzwirkung nennen wir nur, wenn eine Kontrollgruppe sie zeigt. | We state an effect on revenue only when a control group shows it. |
+
+The parts AI and Your rights (`site.json`; reviewed by the lawyer with the terms, 4.7):
+
+| Part | Deutsch | English |
+| --- | --- | --- |
+| AI | Besucher Ihres Shops sehen in jedem Gespräch, dass sie mit einer KI sprechen. Mit den Daten Ihres Shops trainieren wir keine KI-Modelle. Der KI-Anbieter speichert keine Gesprächsinhalte und trainiert nicht damit. | Visitors to your shop see in every conversation that they are talking to an AI. We train no AI models on your shop's data. The AI provider keeps no conversation content and does not train on it. |
+| Your rights | Den Vertrag zur Auftragsverarbeitung schließen Sie in der App. Ihre Daten exportieren Sie jederzeit kostenlos; eine Gebühr für den Ausstieg gibt es nicht. 28 Tage nach der Deinstallation löschen wir die Daten Ihres Shops; Sicherungskopien laufen nach spätestens 35 Tagen aus. Einen neuen Vertragsstand oder einen neuen Unterauftragsverarbeiter kündigen wir 30 Tage vorher an; Sie können widersprechen. | You conclude the data processing agreement in the app. You can export your data at any time free of charge; there is no exit fee. 28 days after you uninstall, we delete your shop's data; backup copies expire after 35 days at the latest. We announce a new agreement version or a new sub-processor 30 days before it applies; you can object. |
 
 ### 4.7 Legal pages
 
@@ -370,6 +380,17 @@ Contract documents are versions in `packages/modules/trust/legal/` (DOC-032 to D
 | Message, at most 2,000 characters | Optional | Required |
 | Honeypot, hidden from people and assistive technology | Empty | Empty |
 
+| Form copy | Deutsch | English |
+| --- | --- | --- |
+| Name; e-mail; shop URL | Name · Geschäftliche E-Mail-Adresse · Adresse Ihres Shops (URL) | Name · Business e-mail address · Your shop's address (URL) |
+| Country | Sitz Ihres Unternehmens · the served countries · Anderes Land | Where your company is based · the served countries · Other country |
+| Revenue band | Jahresumsatz (netto) · Unter {min} · one option per plan band in the form of `billing.band` ([`22`](./22-billing.md) 7) | Yearly revenue (net) · Below {min} · one option per plan band |
+| What you sell; times | Was verkaufen Sie? · Wunschtermine | What do you sell? · Preferred times |
+| E-mail tool | Ihr Newsletter-Tool · Klaviyo · Shopify Email · Mailchimp · Brevo · CleverReach · rapidmail · Anderes · Keines | Your e-mail tool · Klaviyo · Shopify Email · Mailchimp · Brevo · CleverReach · rapidmail · Other · None |
+| First interest; call language | Was interessiert Sie zuerst? · Berater · Persönliche Mails · Beides · Noch offen · Sprache des Gesprächs · Deutsch · Englisch | What interests you first? · Advisor · Personal mails · Both · Not sure yet · Language of the call · German · English |
+| Topic | Thema · Vertrieb · Enterprise · Datenschutz · Sicherheit · Presse · Partnerschaft · Sonstiges | Topic · Sales · Enterprise · Privacy · Security · Press · Partnership · Other |
+| Message; optional fields; button | Nachricht (höchstens 2.000 Zeichen) · (optional) · Anfrage senden | Message (at most 2,000 characters) · (optional) · Send request |
+
 No consent box, no newsletter. Under the button: „Wir verwenden Ihre Angaben nur, um Ihre Anfrage zu beantworten. Details: Datenschutz.“ / "We use your details only to answer your request. Details: privacy policy."
 
 1. On first focus the form fetches a challenge and solves it in a worker.
@@ -382,7 +403,7 @@ No consent box, no newsletter. Under the button: „Wir verwenden Ihre Angaben n
 | Auto-reply | Deutsch | English |
 | --- | --- | --- |
 | Subject | Ihre Anfrage bei {{product_name}} ({ref}) | Your request to {{product_name}} ({ref}) |
-| Body | Guten Tag, vielen Dank für Ihre Anfrage. Wir antworten innerhalb eines Werktags von hello@{{domain}}. | Hello, thank you for your request. We will reply within one business day from hello@{{domain}}. |
+| Body | Guten Tag, vielen Dank für Ihre Anfrage. Wir antworten Ihnen innerhalb eines Arbeitstags (Montag bis Freitag) von der Adresse hello@{{domain}}. | Hello, thank you for your request. We will reply within one business day (Monday to Friday) from hello@{{domain}}. |
 | Demo | Im ersten Gespräch zeigen wir {{product_name}} mit Ihrem Sortiment und klären, ob es zu Ihrem Shop passt. | In the first call we show {{product_name}} with your catalog and check whether it fits your shop. |
 | Country not served | Für Shops aus Ihrem Land ist {{product_name}} noch nicht verfügbar; Ihre Fragen beantworten wir trotzdem gern. | {{product_name}} is not yet available for shops from your country; we are still glad to answer your questions. |
 | Closing | Freundliche Grüße – Ihr {{product_name}}-Team | Kind regards – the {{product_name}} team |
@@ -470,8 +491,11 @@ The pages of section 4 are the interface, tested at 360, 768, 1,024 and 1,440 px
 | State | Deutsch | English |
 | --- | --- | --- |
 | Sending | Wird gesendet … | Sending … |
-| Thank-you page | Danke. Wir antworten innerhalb eines Werktags; eine Bestätigung ist unterwegs. | Thank you. We will reply within one business day; a confirmation is on its way. |
+| Thank-you page | Danke. Wir antworten Ihnen innerhalb eines Arbeitstags (Montag bis Freitag); eine Bestätigung ist unterwegs. | Thank you. We will reply within one business day (Monday to Friday); a confirmation is on its way. |
 | Invalid address | Bitte geben Sie eine gültige E-Mail-Adresse ein. | Please enter a valid e-mail address. |
+| Required field | Bitte füllen Sie dieses Feld aus. | Please fill in this field. |
+| Invalid shop URL | Bitte geben Sie die Adresse Ihres Shops an, zum Beispiel ihr-shop.de. | Please enter your shop's address, for example your-shop.com. |
+| Message too long | Höchstens 2.000 Zeichen. | At most 2,000 characters. |
 | `rate_limited` | Zu viele Anfragen. Bitte versuchen Sie es später erneut oder schreiben Sie an hello@{{domain}}. | Too many requests. Please try again later or write to hello@{{domain}}. |
 | API unreachable; `noscript` | Das Formular ist gerade nicht verfügbar. Schreiben Sie uns an hello@{{domain}}. | The form is not available right now. Write to us at hello@{{domain}}. |
 | 404 | Diese Seite gibt es nicht. · Startseite · Preise · Hilfe | This page does not exist. · Home · Pricing · Help |

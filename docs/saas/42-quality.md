@@ -183,7 +183,7 @@ An unknown request gets `501 unmatched_request` and fails the test; `pnpm dev` u
 | --- | --- |
 | Tenancy (01 section 6) | A table lacks `shop_id`, forced row-level security or the policy, and is not allow-listed with a reason |
 | Tenant indexes | An index does not lead with `shop_id` and lacks `-- index-without-shop: <reason>` |
-| Roles | `app_tenant` owns a table or bypasses row-level security; a run-time role may update an audit log; a grant differs from the table in 01 section 6 |
+| Roles | `app_tenant` owns a table or bypasses row-level security; a run-time role may update or delete rows of an audit table; a grant or a `security definer` function differs from the table in 01 section 6 |
 | Classes · plans | A column lacks a `pii:` class; a table lacks a data class, retention class, or erasure, purge or merge entry (SEC-005 to SEC-007, TRU-046, TRU-052, [`14`](./14-customers.md)) |
 | History | An applied migration changed; `migrate:down` is not empty; the order broke; 40's lint failed |
 | Drift | `schema.sql` or the generated types differ from the migrations |

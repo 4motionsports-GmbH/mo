@@ -143,7 +143,7 @@ Slugs are English kebab case, identical in both languages; titles are translated
 | Slug | Opened from | Answers | Phase |
 | --- | --- | --- | --- |
 | `start/overview` | `/` | What does it do in my shop, what does it need? | P1 |
-| `start/install` | — | How do I install; who accepts the agreement? | P1 |
+| `start/install` | — | How do I install; who accepts the agreement; how do I open the app? Its anchor `app-oeffnen` says „Sie öffnen {{product_name}} in Ihrem Shopify-Admin unter ‚Apps‘.“ / "You open {{product_name}} in your Shopify admin under 'Apps'." | P1 |
 | `start/setup` | `/setup` | Which steps, in which order; can you help? | P1 |
 | `start/go-live` | — | How do I test unseen, then switch on? | P1 |
 | `start/roles` (gen.) | `/settings/team` | Who may do what? | P1 |
@@ -158,20 +158,23 @@ Slugs are English kebab case, identical in both languages; titles are translated
 | `brain/versions` | `/brain/versions` | How do I compare and roll back? | P1 |
 | `brain/catalog` | `/brain/catalog` | Why is a product missing; how do I exclude one? | P1 |
 | `brain/improve` | `/brain/questions`, `/brain/suggestions` | What went unanswered; what should change? | P3 |
+| `customers/sign-ups` | `/customers?view=leads` | Which addresses did the advisor collect, and what may I do with them? | P1 |
 | `customers/overview` | `/customers`, `/customers/:id` | Where do data come from; what do badges mean? | P2 |
 | `customers/xray` | `/customers/xray` | What does the X-ray measure? | P2 |
 | `customers/duplicates` | `/customers/merges` | When are two records one person? | P2 |
 | `desk/overview` | `/desk`, `/desk/plays` | Why a proposal; what are plays and control groups? | P2 |
 | `desk/review` | `/desk/review`, `/desk/compose` | How do I check, change, approve, skip, write one mail? | P2 |
+| `desk/before-first-mail` | — (linked from steps O2 and O4 of `/setup/outreach`) | Which automations must I switch off; what do I confirm before the first mail? (consents: `trust/consent`) | P2 |
 | `campaigns/overview` | `/campaigns`, `/campaigns/:id` | How do I set audience, brief, offer, schedule? | P3 |
 | `sending/domain` | `/setup/outreach`, `/settings/sending` | How do I connect my domain; why is sending blocked? | P2 |
 | `proof/overview` | `/proof`, `/proof/orders` | How is an order attributed; what do tiers mean? | P1 |
 | `proof/metrics` (gen.) | InfoTips | How is each figure defined? | P1 |
-| `proof/tests-and-reports` | `/proof/tests`, `/proof/reports` | When is there a verdict; what is in a report? | P2 |
+| `proof/tests-and-reports` | `/proof/tests`, `/proof/tests/:id`, `/proof/reports` | When is there a verdict; what is in a report? | P2 |
 | `trust/overview` | `/trust` | Which duties does my shop have? | P1 |
 | `trust/agreement` | `/trust/agreement` | How do I accept, learn of changes, object? | P1 |
 | `trust/consent` | `/trust/texts` | Which texts do I confirm; when may I send marketing mail? | P1 |
 | `trust/privacy-policy` | — | What must my privacy policy add? | P1 |
+| `trust/impact-assessment` | — (linked from its item in the `/trust` checklist) | Why an impact assessment; what does the template contain; what do I confirm? | P2 |
 | `trust/data-requests` | `/trust/requests` | How are access and erasure handled, by when? | P1 |
 | `trust/retention` | `/trust/retention` | How long is what kept; what does 0 mean? | P1 |
 | `trust/audit-and-support-access` | `/trust/audit` | Who did what; how do I grant or end support access? | P1 |
@@ -179,7 +182,7 @@ Slugs are English kebab case, identical in both languages; titles are translated
 | `trust/browser-storage` (gen.) | — | What does the widget store in the browser? | P1 |
 | `trust/widget-accessibility`, `trust/app-accessibility` (gen.) | — | Conformance statements (4.14) | P1 |
 | `settings/overview` | `/settings`, `/settings/general`, `/settings/brand`, `/settings/notifications` | What can I set; what are the defaults? | P1 |
-| `settings/integrations` | `/settings/integrations` | How do I create keys and webhooks? | P3 |
+| `settings/integrations` | `/settings/integrations` | How do I create keys and webhooks; how do I hand audiences and events to my e-mail tool (Shopify tags and Flow, Klaviyo)? | P3 |
 | `account/security` | `/account` | How do I sign in outside Shopify, end sessions? | P2 |
 | `plans/plans` (gen.) | `/plan` | What does each plan include; what happens at 100 %? | P1 |
 | `plans/billing` | — | How do charges work; how do I change or cancel? | P1 |
@@ -304,7 +307,7 @@ Required beyond [`40-infrastructure.md`](./40-infrastructure.md) 4.14:
 | `region-violation` | `platform.region_violation` | [`41-privacy-security.md`](./41-privacy-security.md) |
 | `status-communication` | Any `major` or `critical` incident | 31 |
 | `support-overdue` | `platform.support_overdue` | 31 |
-| `legal-version` | A new legal document version | 31 |
+| `legal-version` | A new legal document version; `trust.agreement_objected` | 31 |
 | `shopify-sync` | Shopify sync and token codes of [`04-api.md`](./04-api.md) section 18.4 | [`10-shopify-app.md`](./10-shopify-app.md) |
 | `cost-review` | `ai.cost_per_conversation`, `billing.usage_spike`, `billing.cost_ratio`, `auth.session_flood` | [`22-billing.md`](./22-billing.md) |
 | `mail-delivery` | `mail.outcome_uncertain`, `mail.webhook_silent` | [`17-messaging.md`](./17-messaging.md) |
@@ -338,7 +341,7 @@ A change entry `docs/changes/<pr>-<slug>.md` carries `audiences` (`internal`, `m
 
 1. CI fails when a published text differs from its version's hash.
 2. `editorial` (spelling, layout, a link) needs the lawyer's record; everything else is `material`. Default: the 30-day notice of TRU-063 also covers the terms, because one rule is easier to keep.
-3. On `announced_on`, `trust.deadlines.check` sends the notice with the summary and the way to object ([`15-trust.md`](./15-trust.md)).
+3. On `announced_on`, `trust.deadlines.check` sends the notice with the summary and the way to object: for the agreement and the sub-processor list, a link to the objection on `/app/trust/agreement` ([`15-trust.md`](./15-trust.md) TRU-071).
 4. Every version stays at `<page path>/v<N>` with a comparison to its predecessor, linked from the current page; [`30-site.md`](./30-site.md) owns the paths and the register's Atom feed (WEB-025).
 5. A wrong version is superseded, never removed.
 
@@ -377,6 +380,8 @@ A security incident follows [`41-privacy-security.md`](./41-privacy-security.md)
 | `sla` (Enterprise) | By contract | By contract |
 
 - A shop in its trial gets the level of the plan in `features_of`. Languages: German and English (O14).
+- The platform opens a request itself, with channel `system`, when a rehearsal run holds a system flag ([`13-brain.md`](./13-brain.md) 4.9).
+- A request with channel `setup` or `system`, or with category `setup`, from a shop whose set-up wizard is not `completed` gets level `email_onboarding` (first response within 8 business hours) on every plan, and the form offers category `setup` to such a shop on every plan. „Gemeinsam einrichten“ is free and never books the set-up service ([`22-billing.md`](./22-billing.md) 4.12).
 - The form takes category (`setup`, `advisor`, `brain`, `mail`, `billing`, `account`, `privacy`, `security`, `accessibility`, `defect`, `other`), subject and up to 4,000 characters, no attachments. It adds shop, member, route, set-up step, last `request_id`, app version, UI language and level.
 - `redactSupportText` replaces e-mail addresses, phone numbers and runs of 9 or more digits with „[entfernt]“ / "[removed]" (DOC-042).
 - `platform.support.forward` mails the request to `support@{{domain}}` with subject `[S-<number>] <category> · <shop domain>`; `support_received` confirms to the member with reference and target.
@@ -406,7 +411,7 @@ The pull-request template ([`AGENTS.md`](./AGENTS.md)) carries this checklist:
 
 | Table (level) | Columns | Retention |
 | --- | --- | --- |
-| `support_requests` (tenant) | `shop_id`, `id`, `number` (unique; shown `S-<number>`), `member_id` (identifier), `channel` (`form`, `setup`, `mail`), `category`, `subject` (content), `body_enc` (content, redacted), `route`, `step_key`, `last_request_id`, `app_version`, `language`, `support_level`, `created_at`, `due_at`, `first_response_at`, `state` (`open`, `waiting`, `closed`), `resolution`, `docs_slug`, `closed_at`, `operator_id` (identifier) | `subject`, `body_enc` cleared 12 months after `closed_at`; row until purge |
+| `support_requests` (tenant) | `shop_id`, `id`, `number` (unique; shown `S-<number>`), `member_id` (identifier), `channel` (`form`, `setup`, `mail`, `system`), `category`, `subject` (content), `body_enc` (content, redacted), `route`, `step_key`, `last_request_id`, `app_version`, `language`, `support_level`, `created_at`, `due_at`, `first_response_at`, `state` (`open`, `waiting`, `closed`), `resolution`, `docs_slug`, `closed_at`, `operator_id` (identifier) | `subject`, `body_enc` cleared 12 months after `closed_at`; row until purge |
 | `status_incidents` (platform) | `id`, `kind` (`incident`, `maintenance`), `level`, `components` text[], `state`, `title` and `last_post` jsonb (de, en), `started_at`, `next_update_at`, `resolved_at`, `report_slug`, `created_by` (identifier) | Kept |
 
 Files: `packages/core/support/` (`supportDueAt`, `redactSupportText`, business calendar), `packages/ui/help.ts`, `packages/modules/trust/legal/`, `packages/contracts/widget/public-api.ts`, `packages/contracts/export/`, `docs/{adr,runbooks,changes,releases,engineering}/`.
@@ -430,8 +435,9 @@ The help panel is [`19-admin-app.md`](./19-admin-app.md) 4.9's. Ops `/support` l
 | Form | „Anfrage an den Support“ · „Worum geht es?“ | "Contact support" · "What is it about?" |
 | Text hint | „Was wollten Sie tun, und was ist passiert? Bitte keine Passwörter und keine Kundendaten.“ | "What did you want to do, and what happened? No passwords and no customer data, please." |
 | Notes | „E-Mail-Adressen und Telefonnummern ersetzen wir durch [entfernt]. Mitgesendet: Shop, Seite, Version, Anfrage-ID.“ | "We replace e-mail addresses and phone numbers with [removed]. Sent along: shop, page, version, request ID." |
-| Target | „Erste Antwort innerhalb von {hours} Geschäftsstunden (Montag bis Freitag, 9–17 Uhr).“ | "First answer within {hours} business hours (Monday to Friday, 9:00–17:00 Berlin time)." |
+| Target | „Erste Antwort innerhalb von {hours} Stunden während unserer Geschäftszeiten (Montag bis Freitag, 9–17 Uhr deutscher Zeit).“ | "First answer within {hours} business hours (Monday to Friday, 9:00–17:00 Berlin time)." |
 | Free | „Ihr Tarif enthält das Hilfe-Center. Fragen zu Abrechnung, Konto, Datenschutz, Sicherheit und Barrierefreiheit beantworten wir immer.“ | "Your plan includes the help centre. We always answer questions on billing, account, privacy, security and accessibility." |
+| Set-up | „Während der Einrichtung helfen wir Ihnen in jedem Tarif – erste Antwort innerhalb von 8 Stunden während unserer Geschäftszeiten.“ | "During set-up we help you on every plan – first answer within 8 business hours." |
 | Sent | „Anfrage {reference} ist eingegangen.“ | "Request {reference} received." |
 | Banner | „Störung bei {component}. Nächstes Update: {time} Uhr.“ · „Status ansehen“ | "Disruption affecting {component}. Next update: {time}." · "View status" |
 | Maintenance | „Wartung am {date}, {from}–{to} Uhr: {component} kurz nicht erreichbar.“ | "Maintenance on {date}, {from}–{to}: {component} briefly unavailable." |

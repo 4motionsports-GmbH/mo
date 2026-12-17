@@ -73,7 +73,7 @@ A shop owner who has never heard of us must reach a live advisor alone, in their
 ### 3.7 Legal step (step 6)
 
 - **ONB-038** [P1] Step 6 must prefill `legal.imprint`, `legal.imprint_url` and `legal.privacy_url` from the shop's policies, keep an extracted value only if it appears verbatim, and let an owner or admin confirm each field.
-- **ONB-039** [P1] Step 6 must offer the privacy-policy block with a copy button, look for its marker sentence in the shop's privacy policy, and attest `privacy_notice` only on a member's confirmation.
+- **ONB-039** [P1] Step 6 must offer the privacy-policy block with a copy button, look for its marker sentence in the shop's privacy policy, and attest `privacy_notice` only on a member's confirmation; from go-live it must re-read the policy weekly and report a missing marker (4.8).
 - **ONB-040** [P1] Step 6 must attest `capture_service` for every language of `advisor.locales` on one screen, and `capture_marketing`, `doi_mail` and `confirm_page` together on a skippable second screen.
 - **ONB-041** [P1] Step 6 must show the AI notice, label and marker as shoppers see them, without a control that changes them (TRU-066).
 - **ONB-042** [P1] Every legal screen must say in at most three sentences what the member confirms and why, with the full document one click away, because a merchant must understand what they sign.
@@ -146,14 +146,14 @@ Member time excludes waiting for imports and DNS.
 | 5 | Probeberatung | Member; owner or admin signs off | Simulated shoppers, retrieval questions | 30 min | Recall below 85 % | `brain.goLiveStatus` ready |
 | 6 | Rechtliches | Owner or admin | Prefills, privacy block, marker search | 15 min | Block not pasted | Settings complete; attestations active |
 | 7 | Im Shop testen | Member | State `test`, deep link, token, checks, brand probe | 10 min | Embed not saved | Test bootstrap; conversation with card and cart link |
-| 8 | Tarif und Start | Owner or admin | Offer or plan, go-live check, switch | 3 min | Approval declined | `ACTIVE`; `advisor.state = live` |
+| 8 | Tarif und Livegang | Owner or admin | Offer or plan, go-live check, switch | 3 min | Approval declined | `ACTIVE`; `advisor.state = live` |
 
 | # | Outreach step (P2) | Who acts | What the system does alone | Member time | What can go wrong | How it is checked |
 | --- | --- | --- | --- | --- | --- | --- |
 | O1 | Einwilligungen | Owner | Consent import, evidence classes per country | 10 min | Single opt-in only | `evidence_import` attested or skipped |
 | O2 | Automationen | Owner or admin | Detected tool, discount list | 5 min | „Weiß ich nicht“ | Verdict stored |
 | O3 | Absender-Domain | Owner or admin, IT contact | The wizard of 17 | 20–30 min at the DNS host | Wrong records | Domain `ready`, reply address confirmed |
-| O4 | Freigabe | Owner | — | 5 min | — | `outreach_master` active |
+| O4 | Bestätigung für den Mailversand | Owner | — | 5 min | — | `outreach_master` active |
 | O5 | Erster Anlass | Owner or admin | Play preconditions | 3 min | `play_not_ready` | Play on |
 | O6 | Erste Mail | Owner, admin or editor | First draft | 5 min, days after O5 | No signal yet | First `outreach.draft.approved` |
 
@@ -166,7 +166,7 @@ Member time excludes waiting for imports and DNS.
 | 1, 3, 6 | Country served (3 and 6 after screen 1.2) | Marketing texts in 6 |
 | 2 [P2] | Agreement accepted | Yes |
 | 4 | Pack confirmed; `waiting` until `brain.draft.ready` | Interview |
-| 5 | Step 4 done; agreement accepted, because rehearsals store test conversations | No |
+| 5 | Steps 3 and 4 done; agreement accepted, because rehearsals store test conversations and the persona enters `items_hash` | No |
 | 7 | Brain published; agreement accepted; step 3 done | Test order |
 | 8 | The go-live check misses only `plan_missing` | No |
 
@@ -182,7 +182,7 @@ The wizard proposes the first open step; the step rail opens any other.
 
 ### 4.4 Reading the shop (step 1)
 
-Screens: 1.1 welcome with import progress, kept as a bar on later screens; 1.2 AI literacy; 1.3 agreement; 1.4 detections; 1.5 pack. Screen 1.3 shows the agreement's plain summary ([`15-trust.md`](./15-trust.md)), the sub-processor list, the PDF and the box „Ich bin berechtigt, für {company} Verträge abzuschließen“. Default: `pooling_clause = false`, because pooling is a second decision, taken later on `/trust/agreement` ([`18-proof.md`](./18-proof.md)).
+Screens: 1.1 welcome with import progress, kept as a bar on later screens; 1.2 AI literacy; 1.3 agreement; 1.4 detections; 1.5 pack. Screen 1.3 shows the agreement's plain summary ([`15-trust.md`](./15-trust.md)), the sub-processor list, the PDF and the box „Ich bin berechtigt, für {company} Verträge abzuschließen“. Its required field „Vertragspartner (Firma wie im Impressum)“ (7.2), prefilled from the company of Shopify's billing address, else the store name, gives `{company}` and writes `legal.imprint.company`; screen 6.1 shows it again, and the attestation keeps it in `text_snapshot`. Default: `pooling_clause = false`, because pooling is a second decision, taken later on `/trust/agreement` ([`18-proof.md`](./18-proof.md)).
 
 | Detection | Source | Used for | When not found |
 | --- | --- | --- | --- |
@@ -193,9 +193,10 @@ Screens: 1.1 welcome with import progress, kept as a bar on later screens; 1.2 A
 | Theme name, password page | Scan | Help links; step 7 hints | — |
 | E-mail tool, other chat widget | Scan against `packages/modules/onboarding/detect/*.json` | Automation check; `widget.position` advice | None |
 | Consent figures [P2] | Customer import ([`14-customers.md`](./14-customers.md)) | Steps 2 and O1 | — |
+| Sign-up texts [P2] | Scan: visible text of the newsletter form in the footer and of a pop-up in the page | Prefill of O1 | O1 asks |
 | Pack | `brain.suggestPack` after `catalog.import.completed` | Screen 1.5 | `general` |
 
-The scan runs on `shop.installed`, at the start of O2 and monthly while `welcome` is on, with a neutral user agent.
+The scan runs on `shop.installed`, at the start of O1 and of O2 and monthly while `welcome` is on, with a neutral user agent.
 
 ### 4.5 Customer X-ray (step 2) [P2]
 
@@ -219,7 +220,9 @@ Screens: 3.1 name and avatar; 3.2 form of address; 3.3 voice; 3.4 greeting and s
 | Position, launcher | `widget.position`, `widget.launcher_icon`, `widget.launcher_label` | `bottom-right`, `chat`, „Beratung“ / "Advice" | Ranges of 12 |
 | Colours, font | `brand_tokens` | Neutral until the probe | WGT-056 |
 
-After the first probe, step 3 shows „Farben aus Ihrem Shop übernommen – ansehen“.
+After the first probe, step 3 shows „Farben aus Ihrem Shop übernommen – ansehen“; the link opens the colours on `/settings/brand`, not the persona screens.
+
+Before the first go-live and after a signed-off run, saving `brand.persona_name`, `brand.address_form`, `brand.voice` or `brand.price_note` first asks „Diese Änderung braucht eine neue Probeberatung ({n} Gespräche), bevor Ihr Berater live gehen kann. Trotzdem ändern?“ / "This change needs a new rehearsal ({n} conversations) before your advisor can go live. Change anyway?", because these settings enter `items_hash` ([`13-brain.md`](./13-brain.md) 4.10); a confirmed change grants the new run's units as goodwill ([`22-billing.md`](./22-billing.md) 4.5). Colours, logo and avatar (`brand_tokens`) never ask.
 
 ### 4.7 Brain (steps 4 and 5)
 
@@ -234,8 +237,10 @@ Step 4 uses the screens of [`13-brain.md`](./13-brain.md) for draft and gaps, pr
 Screens: 6.0 agreement, if postponed; 6.1 imprint; 6.2 privacy policy; 6.3 service note (`capture_service`); 6.4 newsletter texts (skippable); 6.5 AI labelling (read-only).
 
 1. `onboarding.policies.read` reads the legal-notice and contact policies; the `helper` (call site `onboarding.imprint`) proposes the fields of `legal.imprint`, and code keeps a value only if it occurs verbatim. Policy URLs fill `legal.privacy_url` and `legal.imprint_url`.
-2. Screen 6.2 shows the legal centre's block for the active modules with „Kopieren“ and a link to Shopify's policy settings; „Prüfen“ looks for the block's first sentence. Not found: „Erneut prüfen“ or „An anderer Stelle eingefügt“ with a URL. Confirmation attests `privacy_notice` for the block version.
+2. Screen 6.2 first asks where the shop's legal texts come from: kept in Shopify by the merchant, or from a legal-text service that overwrites Shopify's policy on every sync; with a service it asks for the block to be added there as a module of its own (7.2, Privacy). It shows the legal centre's block for the active modules with „Kopieren“ and a link to Shopify's policy settings. „Prüfen“ fetches `legal.privacy_url`, or the URL given under „An anderer Stelle eingefügt“, which then replaces it, and looks for the marker sentence of [`15-trust.md`](./15-trust.md) 4.15 after normalising whitespace and quotation marks. Not found: „Erneut prüfen“ or „An anderer Stelle eingefügt“ with a URL. Confirmation attests `privacy_notice` for the block version.
 3. Screens 6.3 and 6.4 show each text in every language of `advisor.locales` side by side; only the description of content is editable; „Bestätigen“ attests every version shown.
+
+From go-live, `onboarding.policies.read` re-reads `legal.privacy_url` weekly for the marker. While it is missing, the Trust checklist item of the block shows action needed ([`15-trust.md`](./15-trust.md) 7), the Health check „Datenschutz-Abschnitt gefunden“ ("privacy section found", [`19-admin-app.md`](./19-admin-app.md) 7.3) is red and the Shop alert `onboarding.privacy_block_missing` puts an attention item on Home, until the marker is found again.
 
 ### 4.9 Shop test (step 7)
 
@@ -244,14 +249,14 @@ Screens: 6.0 agreement, if postponed; 6.1 imprint; 6.2 privacy policy; 6.3 servi
 3. Screen 7.2 mints the test link and polls the embed check every 3 seconds; the test bootstrap carries `brand_probe: true` while no probe exists. `onboarding.checks.run` calls the proxy ping: `ok`, `password_page` or `failed`.
 4. Screen 7.3 ticks the checklist; screen 7.4 offers the test order.
 
-| After 90 s without a test bootstrap | Message |
-| --- | --- |
-| Proxy ping failed | Connection broken; Health offers the repair |
-| Password page | Enter the shop password, then test again |
-| Language not in `advisor.locales` | Switch the language or add it |
-| Market or currency unsupported | PRD-027 in plain words |
-| Template excluded | Open the home page |
-| Nothing found | „Im Theme-Editor gespeichert?“, the link again, „Gemeinsam einrichten“ |
+| After 90 s without a test bootstrap (key `onboarding.shop_test.<case>`) | German | English |
+| --- | --- | --- |
+| Proxy ping failed (`proxy_failed`; the button opens Health) | Die Verbindung zu Ihrem Shop ist unterbrochen. · Verbindung reparieren | The connection to your shop is broken. · Repair connection |
+| Password page (`password_page`) | Ihr Shop ist mit einem Passwort geschützt. Geben Sie im Testfenster das Shop-Passwort ein und testen Sie dann erneut. · Erneut testen | Your shop is password-protected. Enter the shop password in the test window, then test again. · Test again |
+| Language not in `advisor.locales` (`language`) | Ihr Shop wird auf {language} angezeigt; diese Sprache spricht Ihr Berater noch nicht. Wechseln Sie die Sprache im Shop oder fügen Sie sie hinzu. · Sprache hinzufügen | Your shop is shown in {language}, which your advisor does not speak yet. Switch the shop's language or add it. · Add language |
+| Market or currency unsupported (`market`; PRD-027) | In diesem Markt ({country}, {currency}) bleibt der Berater ausgeblendet, weil {{product_name}} ihn noch nicht unterstützt. Testen Sie in Ihrem Hauptmarkt. | The advisor stays hidden in this market ({country}, {currency}), because {{product_name}} does not support it yet. Test in your primary market. |
+| Template excluded (`template_excluded`) | Auf dieser Seite ist der Berater ausgeschaltet. Öffnen Sie die Startseite Ihres Shops. · Startseite öffnen | The advisor is switched off on this page. Open your shop's home page. · Open home page |
+| Nothing found (`not_found`) | Wir sehen den Berater noch nicht. Haben Sie im Theme-Editor gespeichert? · Theme-Editor öffnen · Gemeinsam einrichten | We cannot see the advisor yet. Did you save in the theme editor? · Open theme editor · Set it up with us |
 
 ### 4.10 Plan and go live (step 8)
 
@@ -271,16 +276,17 @@ Screens: 6.0 agreement, if postponed; 6.1 imprint; 6.2 privacy policy; 6.3 servi
 | `shop_inactive` | Shop not active | 10 |
 | `check_error` | A condition could not be evaluated | — |
 
-1. Screen 8.1 shows the operator's offer („Angebot annehmen und live schalten“, `accept_offer`) or, in self-service [P3], the plans with `recommendPlan` preselected and the trial line (`choose_plan`).
+1. Screen 8.1 shows the operator's plan offer („Tarifangebot annehmen und live schalten“, `accept_offer`) or, in self-service [P3], the plans with `recommendPlan` preselected and the trial line (`choose_plan`).
 2. Before Shopify's page opens, member and time go into `go_live_requested_by` and `go_live_requested_at`.
-3. `/app/plan/confirm` with `ACTIVE` returns to `/app/setup`; the check runs again; on pass 11's setter writes `live` and screen 8.2 follows; on fail the screen lists what is missing.
+3. `/app/plan/confirm` with `ACTIVE` returns to `/app/setup`; the check runs again; on pass 11's setter writes `live` and screen 8.2 follows; on fail the screen lists what is missing in the words of 7.2.
 4. Declined: back to 8.1. Already entitled: only „Live schalten“.
+5. A concierge shop without an `offered` subscription sees on screen 8.1 that its plan offer is being prepared (7.2, Plan), and the operator alert `onboarding.offer_missing` is raised until an offer exists; an offer is not withdrawn after 30 days while the shop's set-up wizard is open ([`22-billing.md`](./22-billing.md) 4.4).
 
-`recommendPlan(revenue60dMinor, currency, plans)` is pure (`packages/core/onboarding`): it annualises the 60-day revenue (× 365/60) and calls `planForYearlyRevenue` of `packages/plans` ([`22-billing.md`](./22-billing.md) 4.2), which compares it, in whole euros, with the plans' `revenue_band_eur` and gives the lowest self-service plan whose band holds it; below every band, without orders or in a currency other than EUR it gives Start; above Scale, Scale with „Enterprise anfragen“.
+`recommendPlan(revenue60dMinor, currency, plans)` is pure (`packages/core/onboarding`): it annualises the net revenue of the last 60 days (`netRevenueSince(shopId, 60)` of [`14-customers.md`](./14-customers.md); × 365/60) and calls `planForYearlyRevenue` of `packages/plans` ([`22-billing.md`](./22-billing.md) 4.2), which compares it, in whole euros, with the plans' `revenue_band_eur` and gives the lowest self-service plan whose band holds it; below every band, without orders or in a currency other than EUR it gives Start; above Scale, Scale with „Enterprise anfragen“.
 
 ### 4.11 Outreach wizard [P2]
 
-O1 shows consent counts per evidence class (`doi_proven`, `single`, `unknown`) and country; skipped, imported subscribers keep failing gate 4 ([`15-trust.md`](./15-trust.md)). O3 may start at any time, because DNS takes hours. O5 offers further plays when entitled. The automation check (O2):
+O1 shows consent counts per evidence class (`doi_proven`, `single`, `unknown`) and country; skipped, imported subscribers keep failing gate 4 ([`15-trust.md`](./15-trust.md)). It prefills the sign-up texts the storefront scan found (4.4); the owner corrects them, adds those the scan cannot see, such as the box at checkout, and answers whether the forms showed the same text earlier (copy in 7.2). „Ja“ records these texts as `shopify_form`, „Nein, früher anders“ records the earlier text the owner types; both lead to the `evidence_import` attestation. „Weiß ich nicht“ records and attests nothing and sets O1 to `skipped`; O1 then says that imported subscribers receive no mails, while new sign-ups through the advisor are not affected. O3 may start at any time, because DNS takes hours. O5 offers further plays when entitled. The automation check (O2):
 
 1. Q1 (copy in 7.2): `nothing`, `shopify_mail`, `tool_mail`, `unknown`.
 2. Q2, after a mail answer: `no`, `shared_code`, `personal_code`, `unknown`.
@@ -308,7 +314,7 @@ Inputs are saved on „Weiter“ into `onboarding_steps.result`. Test conversati
 
 | The platform team may | Only a named member may (AUT-023) |
 | --- | --- |
-| Check import and catalog, prepare the pack, review the draft, run the interview call, start rehearsals, check the embed, guide DNS with the IT contact, configure the first play | Accept the agreement, attest, acknowledge AI literacy, accept proposals, sign off and publish, choose a plan or offer, go live, approve mails |
+| Check import and catalog, prepare the pack, review the draft, run the interview call, start rehearsals, check the embed, guide DNS with the IT contact, prepare the first play's parameters with the merchant (an owner or admin sets and switches it on, `outreach.plays.configure`) | Accept the agreement, attest, acknowledge AI literacy, accept proposals, sign off and publish, choose a plan or offer, go live, approve mails |
 
 Operators work in a support view ([`21-auth.md`](./21-auth.md)); personal data needs the owner's grant.
 
@@ -366,7 +372,7 @@ The PoC was set up by hand. Its lesson for the automation check: a consent writt
 | Feature flags | `onboarding.self_service` (off until P3), `onboarding.storefront_scan` (on) |
 | Entitlement asked | `advisor.live` |
 | AI call sites | `onboarding.imprint`, `onboarding.starters` (role `helper`, through `ai.call`) |
-| Notifications, alerts | Types `onboarding.progress` (the other mails of 4.12) and `onboarding.owner_action`; alerts `onboarding.stalled`, `onboarding.dropoff` |
+| Notifications, alerts | Types `onboarding.progress` (the other mails of 4.12) and `onboarding.owner_action`; alerts `onboarding.stalled`, `onboarding.dropoff`, `onboarding.privacy_block_missing`, `onboarding.offer_missing` |
 | Error codes | `go_live_blocked` (409, `details.missing`), `step_locked` (409), `step_changed` (409), `owner_required` (403) |
 
 Permissions are those of the acting module (19); a viewer sees the wizard read-only.
@@ -384,47 +390,66 @@ Keys are `onboarding.<screen>.<element>`; copy of 13, 14, 15, 17 and 22 is reuse
 | Screen | German | English |
 | --- | --- | --- |
 | Connect | Wir verbinden Ihren Shop … | Connecting your shop … |
-| Country | {{product_name}} ist in {country} noch nicht verfügbar. Wir beraten derzeit in: {countries}. · Benachrichtigen, wenn verfügbar | {{product_name}} is not yet available in {country}. We currently serve: {countries}. · Notify me when available |
+| Country | {{product_name}} ist für Ihr Land ({country}) noch nicht verfügbar. Derzeit beraten wir Shops mit Sitz in: {countries}. · Benachrichtigen, wenn verfügbar | {{product_name}} is not yet available for your country ({country}). We currently serve shops based in: {countries}. · Notify me when available |
 | Reading | Wir lesen Ihren Shop: {done} von {total} Produkten. Sie können die Seite verlassen. | Reading your shop: {done} of {total} products. You can leave this page. |
 | AI literacy | So arbeitet Ihr KI-Berater · Verstanden | How your AI advisor works · Understood |
-| Agreement | Ihr Berater verarbeitet Daten Ihrer Kunden in Ihrem Auftrag; dafür ist dieser Vertrag. Wo die Daten verarbeitet werden, steht in unserer EU-Erklärung (`compliance.eu_statement`, [`41`](./41-privacy-security.md) 4.4). · Ich bin berechtigt, für {company} Verträge abzuschließen. · Vertrag annehmen · Später: bis dahin lesen wir nur Ihren Katalog. | Your advisor processes your customers' data on your behalf; this agreement covers that. Where the data is processed is set out in our EU statement. · I am authorised to sign contracts for {company}. · Accept agreement · Later: until then we only read your catalog. |
+| Agreement | {{company}} verarbeitet in Ihrem Auftrag personenbezogene Daten Ihrer Besucher und Kunden. Das regelt dieser Auftragsverarbeitungsvertrag (AVV) nach Art. 28 DSGVO. Wo die Daten verarbeitet werden, steht in unserer EU-Erklärung (`compliance.eu_statement`, [`41`](./41-privacy-security.md) 4.4). · Vertragspartner (Firma wie im Impressum) · Ich bin berechtigt, für {company} Verträge abzuschließen. · Vertrag annehmen · Später: bis dahin lesen wir nur Ihren Katalog. | {{company}} processes personal data of your visitors and customers on your behalf. This data processing agreement under Art. 28 GDPR governs that. Where the data is processed is set out in our EU statement. · Contracting party (company as in your legal notice) · I am authorised to sign contracts for {company}. · Accept agreement · Later: until then we only read your catalog. |
 | Detections | Das haben wir gefunden · Stimmt so · Ändern | What we found · That's right · Change |
-| Pack | Ihr Sortiment passt zu „{pack}“ ({share} % der Produkte). · Anderes Paket · Allgemein | Your range fits "{pack}" ({share} % of products). · Another pack · General |
-| X-ray | Sehen Sie, wie Ihre Kunden wiederkaufen. Shopify fragt Sie gleich, ob wir Kunden und Bestellungen lesen dürfen. · Kundenanalyse starten | See how your customers buy again. Shopify will ask whether we may read customers and orders. · Start Customer X-ray |
+| Pack | Ihr Sortiment passt zu „{pack}“ ({share} % der Produkte). · Anderes Branchenpaket · Allgemein | Your range fits "{pack}" ({share} % of products). · Another pack · General |
+| X-ray | Sehen Sie, wie oft Ihre Kunden erneut bei Ihnen kaufen. Shopify fragt Sie gleich, ob wir Kunden und Bestellungen lesen dürfen. · Kundenanalyse starten | See how often your customers buy from you again. Shopify will ask whether we may read customers and orders. · Start Customer X-ray |
 | Name | Wie soll Ihr Berater heißen? · Passt so | What should your advisor be called? · Looks good |
 | Address | Wie sprechen Sie Ihre Kunden an? · Sie: „Gern helfe ich Ihnen bei der Auswahl.“ · Du: „Gern helfe ich dir bei der Auswahl.“ | How do you address customers in German? · Formal · Informal |
 | Voice | Wie soll Ihr Berater klingen? · Sachlich · Freundlich · Locker | How should your advisor sound? · Factual · Friendly · Casual |
 | Draft waiting | Ihr Beratungswissen entsteht. Wir schreiben Ihnen, sobald der Entwurf bereitliegt. Gestalten Sie inzwischen Ihren Berater. | Your Brain draft is being written. We will e-mail you when it is ready. Meanwhile, design your advisor. |
-| Waiting for others | Noch nicht bereit: {items} · Das bestätigt die Inhaber:in des Shops. · Freigeben können: {names} · Benachrichtigen | Not ready yet: {items} · The shop owner confirms this. · Can sign off: {names} · Notify |
+| Waiting for others | Noch nicht bereit: {items} · Das kann nur eine berechtigte Person Ihres Teams bestätigen: {names}. · Abnehmen und veröffentlichen können: {names} · Benachrichtigen | Not ready yet: {items} · Only an authorised person of your team can confirm this: {names}. · Can sign off and publish: {names} · Notify |
 | Imprint | Ihr Impressum – aus Ihrer Shopify-Seite übernommen. Bitte prüfen Sie jedes Feld. | Your legal notice – taken from your Shopify page. Please check every field. |
-| Privacy | Fügen Sie diesen Abschnitt in Ihre Datenschutzerklärung ein. · Kopieren · In Shopify öffnen · Prüfen · Gefunden. · Noch nicht gefunden. · An anderer Stelle eingefügt | Add this section to your privacy policy. · Copy · Open in Shopify · Check · Found. · Not found yet. · Added elsewhere |
-| Service note | Diesen Hinweis sehen Kunden, bevor sie Ihnen eine Nachricht hinterlassen. · Bestätigen | Customers see this note before they leave you a message. · Confirm |
+| Privacy | Woher kommen Ihre Rechtstexte? · Ich pflege sie selbst in Shopify · Von einem Rechtstexte-Dienst (wird automatisch aktualisiert) · Fügen Sie diesen Abschnitt in Ihre Datenschutzerklärung ein. · Bitte fügen Sie diesen Abschnitt bei Ihrem Rechtstexte-Dienst als eigenen Baustein ein. Änderungen direkt in Shopify überschreibt der Dienst beim nächsten Abgleich. · Kopieren · In Shopify öffnen · Prüfen · Gefunden. · Noch nicht gefunden. · An anderer Stelle eingefügt | Where do your legal texts come from? · I maintain them myself in Shopify · From a legal-text service (updated automatically) · Add this section to your privacy policy. · Please add this section at your legal-text service as a module of its own. The service overwrites changes made directly in Shopify at its next sync. · Copy · Open in Shopify · Check · Found. · Not found yet. · Added elsewhere |
+| Health card | Datenschutz-Abschnitt gefunden · Datenschutz-Abschnitt nicht gefunden: Bitte fügen Sie ihn wieder in Ihre Datenschutzerklärung ein. | Privacy section found · Privacy section not found: please add it to your privacy policy again. |
+| Service note | Diesen Hinweis sehen Besucher, bevor sie Ihnen eine Nachricht hinterlassen. · Bestätigen | Visitors see this note before they leave you a message. · Confirm |
 | Newsletter | Möchten Sie über den Berater Newsletter-Anmeldungen sammeln? · Ja, Texte bestätigen · Nicht jetzt | Collect newsletter sign-ups through the advisor? · Yes, confirm texts · Not now |
-| AI label | So erkennen Kunden, dass sie mit einer KI sprechen. Das ist Pflicht und immer an. | This is how customers know they are talking to an AI. It is required and always on. |
+| AI label | So erkennen Besucher, dass sie mit einer KI sprechen. Diese Kennzeichnung ist gesetzlich vorgeschrieben und immer eingeschaltet. | This is how visitors know they are talking to an AI. This label is required by law and always on. |
 | Embed | Berater im Theme einschalten · Theme-Editor öffnen · Dort nur noch auf Speichern klicken. | Switch the advisor on in your theme · Open theme editor · Then just click Save there. |
-| Shop test | Im Shop testen · Nur Sie sehen den Berater, Ihre Kunden noch nicht. · Fenster geöffnet · Antwort mit Produkt · Warenkorb-Link erstellt · Testbestellung (optional) · Überspringen | Test in my shop · Only you see the advisor, your customers don't yet. · Panel opened · Answer with a product · Cart link built · Test order (optional) · Skip |
-| Plan | Angebot annehmen und live schalten · {Tarif} wählen und live schalten · Live schalten | Accept offer and go live · Choose {plan} and go live · Go live |
+| Shop test | Im Shop testen · Nur Sie sehen den Berater, Ihre Besucher noch nicht. · Fenster geöffnet · Antwort mit Produkt · Warenkorb-Link erstellt · Testbestellung (optional) · Überspringen | Test in my shop · Only you see the advisor, your visitors don't yet. · Panel opened · Answer with a product · Cart link built · Test order (optional) · Skip |
+| Plan | Tarifangebot annehmen und live schalten · {plan} wählen und live schalten · Live schalten · Ihr Tarifangebot bereiten wir gerade vor. Wir melden uns innerhalb eines Arbeitstags. | Accept plan offer and go live · Choose {plan} and go live · Go live · We are preparing your plan offer. We will be in touch within one business day. |
 | Live | Ihr Berater ist live. · Shop ansehen · Pausieren | Your advisor is live. · View shop · Pause |
+| Consents | So lauten Ihre Anmeldetexte heute. Bitte prüfen Sie sie und ergänzen Sie fehlende, etwa den Text an der Kasse. · Haben Ihre Anmeldeformulare früher denselben Text gezeigt? · Ja · Nein, früher anders · Welcher Text stand früher dort? · Weiß ich nicht · Ohne diese Angabe erhalten importierte Abonnenten keine Mails von {{product_name}}; neue Anmeldungen über den Berater sind davon nicht betroffen. | These are your sign-up texts today. Please check them and add any that are missing, such as the text at checkout. · Did your sign-up forms show the same text earlier? · Yes · No, it was different · What did it say earlier? · I don't know · Without this, imported subscribers receive no mails from {{product_name}}; new sign-ups through the advisor are not affected. |
 | Automations | Was passiert heute, wenn sich jemand für Ihren Newsletter anmeldet? · Nichts · Shopify sendet eine Mail · Unser Newsletter-Tool sendet eine Mail · Weiß ich nicht · Enthält diese Mail einen Rabattcode? · Nein · Ja, für alle derselbe · Ja, persönliche Codes | What happens today when someone subscribes to your newsletter? · Nothing · Shopify sends a mail · Our newsletter tool sends a mail · I don't know · Does this mail contain a discount code? · No · Yes, the same for everyone · Yes, personal codes |
 | Shared code | Ein Code für alle landet schnell auf Gutschein-Seiten. Schalten Sie diese Mail aus oder stellen Sie auf persönliche Codes um. · Ist ausgeschaltet | One code for everyone soon ends up on coupon sites. Switch this mail off or move to personal codes. · It is off |
 | Common | Weiter · Später · Gemeinsam einrichten · Vorbereitet vom {{product_name}}-Team | Continue · Later · Set it up with us · Prepared by the {{product_name}} team |
 | Mail subjects | Willkommen – so geht es weiter · Ihr Beratungswissen ist bereit · Ihre Einrichtung wartet bei: {step} · Ihre Bestätigung wird gebraucht · Ihr Berater ist live | Welcome – what happens next · Your Brain draft is ready · Your set-up is waiting at: {step} · Your confirmation is needed · Your advisor is live |
 
+**Missing for go-live** (keys `onboarding.missing.<code>`, ONB-003). Screen 8.1 and the step rail show each code of `goLiveCheck` with its line and a button to the screen that fixes it; below `brain_not_ready` follow the failed conditions in the words of [`13-brain.md`](./13-brain.md) §7.
+
+| Code | German | English | Button opens |
+| --- | --- | --- | --- |
+| `brain_not_ready` | Ihr Beratungswissen ist noch nicht bereit für den Livegang. · Zur Probeberatung | Your Brain is not ready to go live yet. · Go to rehearsal | Step 5 |
+| `plan_missing` | Wählen Sie einen Tarif, damit Ihr Berater live gehen kann. · Tarif wählen | Choose a plan so your advisor can go live. · Choose plan | Screen 8.1 |
+| `agreement_missing` | Der Auftragsverarbeitungsvertrag ist noch nicht angenommen. · Vertrag ansehen | The data processing agreement has not been accepted yet. · View agreement | Screen 1.3 |
+| `imprint_incomplete` | Im Impressum fehlen noch Angaben: {fields}. · Impressum ergänzen | Your legal notice still lacks: {fields}. · Complete legal notice | Screen 6.1 |
+| `privacy_notice_missing` | Der Abschnitt für Ihre Datenschutzerklärung ist noch nicht bestätigt. · Abschnitt einfügen | The section for your privacy policy has not been confirmed yet. · Add section | Screen 6.2 |
+| `consent_text_missing` | Der Hinweistext für {language} ist noch nicht bestätigt. · Text bestätigen | The notice text for {language} has not been confirmed yet. · Confirm text | Step 6 |
+| `ai_literacy_missing` | Bitte lesen und bestätigen Sie „So arbeitet Ihr KI-Berater“. · Jetzt lesen | Please read and confirm "How your AI advisor works". · Read now | Screen 1.2 |
+| `embed_not_seen` | Wir haben den Berater in Ihrem Shop noch nicht gesehen. Bitte testen Sie ihn einmal im Shop. · Im Shop testen | We have not seen the advisor in your shop yet. Please test it once in your shop. · Test in my shop | Step 7 |
+| `market_unsupported` | Ihren Hauptmarkt ({country}, {currency}) unterstützt {{product_name}} noch nicht; dort bleibt der Berater ausgeblendet. · Gemeinsam einrichten | {{product_name}} does not support your primary market ({country}, {currency}) yet; the advisor stays hidden there. · Set it up with us | A `setup` request (ONB-005) |
+| `shop_inactive` | Ihr Shop ist bei Shopify derzeit nicht aktiv. · Erneut prüfen | Your shop is currently not active at Shopify. · Check again | Runs the check again |
+| `check_error` | Die Prüfung ist fehlgeschlagen. Bitte versuchen Sie es in einigen Minuten erneut; wir sind bereits informiert. · Erneut prüfen | The check failed. Please try again in a few minutes; we have already been notified. · Check again | Runs the check again |
+
 ### 7.3 The integration in five sentences (website)
 
-The five sentences are the catalog keys `onboarding.integration.s1` to `s5` (`de`, `en`); the website renders them ([`30-site.md`](./30-site.md)) and never restates them.
+The five sentences are the catalog keys `onboarding.integration.s1` to `s5` (`de`, `en`); sentence 1 has two keys, chosen by the site state `distribution` ([`30-site.md`](./30-site.md) 4.3). The website renders them and never restates them.
 
-| German | English |
-| --- | --- |
-| Sie installieren {{product_name}} aus dem Shopify App Store – ohne Code und ohne Änderung an Ihrem Theme. | You install {{product_name}} from the Shopify App Store – no code, no change to your theme. |
-| Noch am selben Tag zeigt Ihnen die Kundenanalyse, wie Ihre Kunden wiederkaufen. | The same day, the Customer X-ray shows you how your customers buy again. |
-| Ihr Berater lernt aus Katalog, Richtlinien und einer kurzen Einarbeitung; Sie prüfen ihn in Probeberatungen und im eigenen Shop, bevor ein Kunde ihn sieht. | Your advisor learns from your catalog, your policies and a short interview; you test it in rehearsals and in your own shop before any customer sees it. |
-| Vertrag, Impressum und Datenschutz-Baustein erledigen Sie in der App, verständlich erklärt; wo Ihre Daten verarbeitet werden, sagt unsere EU-Erklärung. | Agreement, legal notice and privacy text are done in the app, explained in plain words; our EU statement says where your data is processed. |
-| Ein Klick im Theme-Editor schaltet den Berater ein, und persönliche Mails gehen erst nach Ihrer Freigabe hinaus. | One click in the theme editor switches the advisor on, and personal mails go out only after your approval. |
+| Key | German | English |
+| --- | --- | --- |
+| `s1.unlisted` | Sie erhalten von uns einen Installationslink und installieren {{product_name}} mit wenigen Klicks in Shopify – ohne Code und ohne Eingriff in Ihren Theme-Code. | We send you an install link, and you install {{product_name}} in Shopify in a few clicks – no code, no change to your theme code. |
+| `s1.listed` | Sie installieren {{product_name}} aus dem Shopify App Store – ohne Code und ohne Eingriff in Ihren Theme-Code. | You install {{product_name}} from the Shopify App Store – no code, no change to your theme code. |
+| `s2` | Noch am selben Tag zeigt Ihnen die Kundenanalyse, wie oft Ihre Kunden erneut bei Ihnen kaufen. | The same day, the Customer X-ray shows you how often your customers buy from you again. |
+| `s3` | Ihr Berater lernt aus Katalog, Richtlinien und einer kurzen Einarbeitung; Sie prüfen ihn in Probeberatungen und im eigenen Shop, bevor ein Besucher ihn sieht. | Your advisor learns from your catalog, your policies and a short interview; you test it in rehearsals and in your own shop before any visitor sees it. |
+| `s4` | Vertrag, Impressum und Datenschutz-Baustein erledigen Sie in der App, verständlich erklärt; wo Ihre Daten verarbeitet werden, sagt unsere EU-Erklärung. | Agreement, legal notice and privacy text are done in the app, explained in plain words; our EU statement says where your data is processed. |
+| `s5` | Ein Klick im Theme-Editor schaltet den Berater ein, und persönliche Mails gehen erst nach Ihrer Freigabe hinaus. | One click in the theme editor switches the advisor on, and personal mails go out only after your approval. |
 
 ## 8. Privacy, security and failure behaviour
 
-- **Personal data.** The wizard's tables hold member ids and short operator notes. The scan reads one public page without cookies and keeps detected keys only. The AI call sites see policy text and category names, never customer data.
+- **Personal data.** The wizard's tables hold member ids and short operator notes. The scan reads one public page without cookies and keeps detected keys only, and from P2 the shop's public sign-up texts (4.4). The AI call sites see policy text and category names, never customer data.
 - **Access.** Acts run their owner module's permission check; ops-console intents need a typed reason.
 - **Fails closed.** `onboarding.goLiveCheck` runs in the transaction that writes `advisor.state`; a condition it cannot evaluate counts as missing (`check_error`).
 - **Fails soft.** Scan, policy read, proxy ping, reminders and metrics log and continue; a failing owner module leaves its step `waiting` with that module's message and „Erneut versuchen“.
@@ -434,7 +459,7 @@ The five sentences are the catalog keys `onboarding.integration.s1` to `s5` (`de
 
 | Runbook | Trigger | First five steps |
 | --- | --- | --- |
-| `onboarding-follow-up` | `onboarding.stalled`, `onboarding.dropoff` [P3] | Open `/onboarding` and the shop's tab „Einrichtung“: step, mode, waiting time, `blocked_code`; read the step's checks and the set-up mails sent (4.12) to find the blocker; contact the owner (the concierge call of ONB-034 or a mail) and record it with `record_assist`; remove a platform-side blocker: re-run the failed check, goodwill units for rehearsal re-runs ([`22-billing.md`](./22-billing.md)), `copy_brain` for a pilot (`operator_admin`); `onboarding.dropoff`: compare the step's measures (ONB-076), open a defect or a copy change for the step and record the cause |
+| `onboarding-follow-up` | `onboarding.stalled`, `onboarding.dropoff` [P3], `onboarding.privacy_block_missing`, `billing.rehearsal_over_allowance`, `onboarding.offer_missing` | Open `/onboarding` and the shop's tab „Einrichtung“: step, mode, waiting time, `blocked_code`; read the step's checks and the set-up mails sent (4.12) to find the blocker; contact the owner (the concierge call of ONB-034 or a mail) and record it with `record_assist`; remove a platform-side blocker: re-run the failed check, goodwill units for rehearsal re-runs ([`22-billing.md`](./22-billing.md)), `copy_brain` for a pilot (`operator_admin`); `onboarding.dropoff`: compare the step's measures (ONB-076), open a defect or a copy change for the step and record the cause; `onboarding.privacy_block_missing`: open `legal.privacy_url`, see where the block went (often a legal-text service's sync) and send the owner the block with the hint of 4.8 for such services; `onboarding.offer_missing`: prepare the plan offer with `create_offer` |
 
 ## 9. Acceptance checks
 
@@ -466,7 +491,7 @@ Changes other chapters must make:
 - [`11`](./11-advisor.md): admit test visitors without `advisor.live`, or the shop test fails on Free; the state setter calls `onboarding.goLiveCheck` for `live`; a reinstall turns `live` and `paused` into `test`; layer 3 renders `brand.persona_name` and `brand.voice`.
 - [`12`](./12-widget.md): the `brand_tokens.avatar` values of 4.6; a test-bootstrap lookup by token.
 - [`13`](./13-brain.md): origin `transfer` for `copy_brain`; no publication for a `brand.*` change before the first one.
-- [`14`](./14-customers.md): the gross order revenue of the last 60 days for `recommendPlan`.
+- [`14`](./14-customers.md): the net order revenue of the last 60 days (`netRevenueSince`) for `recommendPlan`.
 - [`15`](./15-trust.md): owner or admin for the agreement; a plain summary per version; the privacy block's marker sentence.
 - [`17`](./17-messaging.md): the templates of 4.12; the sending wizard embeddable in `/setup/outreach`.
 - [`18`](./18-proof.md): a signal for an order with a test attribution token.

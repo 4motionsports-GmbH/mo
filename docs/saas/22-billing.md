@@ -10,10 +10,10 @@ A merchant must know before every euro what they get, see what they used, and ne
 | Capability | Phase |
 | --- | --- |
 | `plans.json` with all five plans, schema and CI checks; `entitled`; feature keys of every phase | P1 |
-| Conversation meter, usage periods, 80 / 100 / 120 % rules, service state for the widget, seats | P1 |
+| Conversation and rehearsal meters, usage periods, 80 / 100 / 120 % rules, service state for the widget, seats | P1 |
 | Shopify subscription in EUR with test charges; offers (pilot discount, custom terms); sync, reconcile, uninstall; plan screen; goodwill units | P1 |
 | AI-mail meter; limits on plays and customer profiles; queued mails at a plan change | P2 |
-| Self-service for every plan; trial; manual and automatic top-ups; rehearsal allowance; flow limit; set-up service; extra shops of one organisation; annual payment once cleared | P3 |
+| Self-service for every plan; trial; manual and automatic top-ups; refusal of a rehearsal run beyond the allowance (BRN-041); flow limit; set-up service; extra shops of one organisation; annual payment once cleared | P3 |
 | Partner ledger for agencies (only if O17 confirms demand); letters add-on; autopilot entitlement | P4 |
 
 Prices and allowances are planning values (B16) until the price test (O3) and the PoC's measured usage (O4) replace them in a new version of `plans.json`, without a code change.
@@ -32,7 +32,7 @@ Prices and allowances are planning values (B16) until the price test (O3) and th
 | Top-up (Aufstockung) | Extra units for one period: `manual`, `automatic` (approved in advance up to a monthly cap) or `goodwill` (free, by an operator) |
 | Capped amount | Shopify's maximum of usage charges per 30-day cycle, approved by the merchant with the subscription |
 | Trial (Testphase) | 30 days with Grow's features and capped usage, once per Shopify shop |
-| Offer (Angebot) | Terms an operator prepares for one shop (pilot discount, Enterprise); a shop member accepts, Shopify asks for approval |
+| Plan offer (Tarifangebot) | Terms an operator prepares for one shop (pilot discount, Enterprise); a shop member accepts, Shopify asks for approval |
 | Team seat (Teamplatz) | An active membership with role `owner`, `admin` or `editor`; `viewer` needs none |
 | Extra shop (Zusatzshop) | A further shop of the same organisation on Scale or Enterprise at 50 % of the plan price |
 
@@ -141,10 +141,11 @@ The file lives in `packages/plans/` with `schema.ts` (Zod schema `PlansFile`; `p
 
 - Money is in minor units per currency; prices are net. A plan's `prices` hold `every_30_days` and `annual`, or `every_30_days_from` when `negotiable` (then allowances are defaults for an offer).
 - An allowance is a non-negative integer; `null` means unlimited.
+- `revenue_band_eur` is yearly revenue net of VAT, in whole euros, wherever it is shown or compared (website, app, billing). A self-service plan is a plan whose `self_service_from` is not null; whether it can be chosen now is the separate check of `billing.self_service`.
 - A plan's features are its own list plus all features of the plan in `inherits`. Every key exists in `features`; every currency in `currencies` has a price everywhere a price exists; `capped_amount` equals the sum of the maximal top-ups per period (CI recomputes it).
 - `comparison` orders the rows that the pricing page, the plan screen and the help centre render.
 - `allowance_features` names, per allowance, the feature key whose phase decides when the allowance is shown; an allowance without one is shown from P1. The pricing page, the plan screen and the help centre hide an allowance whose feature belongs to a later phase (WEB-014, WEB-019).
-- No text in the file: names and descriptions are in `packages/i18n/<lang>/billing.json` under `billing.plans.<id>`, `billing.features.<key>`, `billing.allowances.<key>`.
+- No text in the file: names and descriptions are in `packages/i18n/<lang>/billing.json` under `billing.plans.<id>`, `billing.features.<key>`, `billing.allowances.<key>`; the labels are in section 7.
 
 Version 1, shown compact:
 
@@ -212,7 +213,7 @@ Version 1, shown compact:
         "plays":null, "guided_selling_flows":null, "seats":50, "shops":10},
       "top_up_limits":{"conversations_250":8, "ai_mails_250":4},
       "support":{"level":"sla", "first_response_business_hours":null}}},
-  "comparison":["price", "allowance:conversations", "allowance:ai_mails", "allowance:customer_profiles",
+  "comparison":["price", "allowance:conversations", "allowance:ai_mails", "allowance:rehearsal_conversations", "allowance:customer_profiles",
     "feature:advisor.live", "feature:advisor.memory", "allowance:guided_selling_flows",
     "feature:widget.branding.removable", "feature:customers.list", "feature:desk.enabled", "allowance:plays",
     "feature:desk.offers", "feature:campaigns.enabled", "feature:campaigns.email_tool_route",
@@ -260,7 +261,7 @@ Version 1, shown compact:
 | `active` | Governing subscription, trial over | Snapshot ∪ current plan (BIL-009), the larger value per allowance; a `negotiable` plan uses its snapshot |
 | `frozen` | Shopify reports `FROZEN` | `free`; nothing deleted; `active` again when Shopify reports `ACTIVE` |
 
-Row statuses: `offered`, `pending`, `active`, `scheduled` (approved downgrade), `declined`, `expired` (24 hours undecided), `withdrawn` (offer after 30 days or by an operator), `replaced`, `ended`, `cancelled`, `frozen`.
+Row statuses: `offered`, `pending`, `active`, `scheduled` (approved downgrade), `declined`, `expired` (24 hours undecided), `withdrawn` (offer after 30 days, but not while the shop's set-up wizard is open, or by an operator), `replaced`, `ended`, `cancelled`, `frozen`.
 
 When `advisor.live` is lost, billing sets `advisor.state` from `live` or `paused` to `test` as actor `system:billing`, so the widget leaves the storefront. When the feature returns, billing restores the earlier value if its own change was the last one.
 
@@ -274,7 +275,7 @@ When `advisor.live` is lost, billing sets `advisor.state` from `live` or `paused
 
 - A bounced mail counts, because it was sent; a person's own mail costs only delivery, so it never counts.
 - **Automated visitors.** [`21`](./21-auth.md) sets `visitors.flagged_automated` at the session exchange for user-agent families on `packages/core/automation-agents.ts`, and after a visitor hit ADV-021's per-minute turn cap twice within 10 minutes; [`11`](./11-advisor.md) copies it to the conversation.
-- The 24-hour rule covers continuations (ADV-022) and new chats a shopper starts. Help text: „Ein Gespräch ist ein Besucher, der innerhalb von 24 Stunden mindestens eine Antwort des Beraters erhalten hat.“ / "A conversation is one visitor who received at least one answer from the advisor within 24 hours."
+- The 24-hour rule covers continuations (ADV-022) and new chats a shopper starts. Help text: `billing.conversation_definition` (section 7).
 
 `billing.count(tx, { shopId, meter, subjectId, visitorId?, isTest, flaggedAutomated, aiGenerated? })` runs in the caller's transaction:
 
@@ -288,7 +289,7 @@ When `advisor.live` is lost, billing sets `advisor.state` from `live` or `paused
 
 - `conversations`: `allow` below the available units, `grace` below available plus grace, else `refuse`. The admit step of [`11`](./11-advisor.md) admits on `allow` and `grace`; `refuse` ends in `advisor_unavailable`.
 - `ai_mails`: `allow` while `used + pending + n ≤ available`; `aiGenerated: false` is always `allow`. [`16`](./16-outreach.md) passes as `pending` its approved, not yet accepted AI mails, plus open drafts for OUT-019; the gate chain of [`15`](./15-trust.md) calls it last.
-- `rehearsal_conversations`: `allow` while `used + n ≤ available` for a run of n. In concierge set-up operators grant goodwill units for re-runs; from P3 a Free shop gets a goodwill top-up of 20 rehearsal conversations in its first usage period, so a correction after the first gate run does not block go-live ([`20-onboarding.md`](./20-onboarding.md); O37).
+- `rehearsal_conversations`: `allow` while `used + n ≤ available` for a run of n. Rehearsals are counted from P1; the refusal of BRN-041 applies from P3 to self-service shops. Before P3 and in concierge mode a run beyond the allowance starts and raises the operator alert `billing.rehearsal_over_allowance` instead. In concierge set-up operators grant goodwill units for re-runs; from P3 a Free shop gets a goodwill top-up of 20 rehearsal conversations in its first usage period, so a correction after the first gate run does not block go-live ([`20-onboarding.md`](./20-onboarding.md); O37). The platform also grants goodwill units of a run's size by rule (`requested_by` null, `reason` naming the rule): for a finished run with a system flag ([`13-brain.md`](./13-brain.md) 4.9), and, before the shop's first go-live, for a signed-off run that a persona change made stale ([`20-onboarding.md`](./20-onboarding.md) 4.6).
 
 `billing.serviceState(shopId)` returns `{ new_conversations: allow | grace | refuse, proactive }`, `proactive` true only on `allow`. `advisor.serviceMode` and the bootstrap's `flags.proactive` read it.
 
@@ -348,7 +349,7 @@ Timing: BIL-035; an upgrade opens new periods. A switch to Free is cancelled at 
 | Extra shops beyond `shops` | Full plan price from their next cycle, after their owner's approval; else Free |
 | Reports, Brain, conversations, customers, consent | Kept; screens the plan lacks show `not_entitled`; the export holds everything |
 
-A switching notice under the Data Act is no plan change ([`41-privacy-security.md`](./41-privacy-security.md) 4.17): until the transition end (`shops.switching_transition_ends_at`) the shop runs on its current plan; at the transition end `billing.subscription.cancel` cancels the subscription without a charge, and the shop runs on Free terms without the effects of the table above: read-only, nothing deleted. Neither the export nor the switch is charged.
+A switching notice under the Data Act is no plan change ([`41-privacy-security.md`](./41-privacy-security.md) 4.17): until the transition end (`shops.switching_transition_ends_at`) the shop runs on its current plan; at the transition end `billing.subscription.cancel` cancels the subscription without a charge, and the shop runs on Free terms without the effects of the table above: read-only, nothing deleted. Neither the export nor the switch is charged. An objection to an announced agreement version or sub-processor change ([`15-trust.md`](./15-trust.md) TRU-071) ends the contract free of charge the same way, with a transition end no later than the day before the change takes effect.
 
 ### 4.10 Shopify's Billing API
 
@@ -374,7 +375,7 @@ Install starts on Free; no Shopify charge exists. Free holds the Customer X-ray 
 
 - **Self-service** (flag `billing.self_service`): Start, Grow and Scale from the plan screen and from the pricing page through the install link. Before P3 paid plans are offers.
 - **Annual payment** (BIL-048): 10 times the 30-day price; allowances still per 30-day period; top-ups as one-time charges approved each time, never automatic.
-- **Set-up service** (`billing.setup_service`): €990 as a one-time charge; waived with annual Grow, Scale or Enterprise.
+- **Set-up service** (`billing.setup_service`): €990 as a one-time charge; waived with annual Grow, Scale or Enterprise. The platform team sets the shop up as in concierge mode: the work of the first column of [`20-onboarding.md`](./20-onboarding.md) 4.13, in a support view, while the acts of AUT-023 stay with the shop's members. An owner or admin books it on `/app/plan` with intent `book_setup_service` (permission `billing.plan.change`) while the set-up wizard is in mode `self_service` and not `completed`; Shopify charges it as a one-time app charge the merchant approves (no charge when waived). On approval a `support_requests` row with channel and category `setup` reaches the platform team, and an operator switches the wizard to mode `concierge` (`set_mode`). „Gemeinsam einrichten“ is free and never books it ([`31-docs.md`](./31-docs.md) 4.16).
 - **Extra shops** (`billing.extra_shops`): an `operator_admin` links a shop into an organisation on the written request of both owners; each extra shop holds its own subscription at 50 % of the plan price with its own allowances. Default: allowances are not pooled, because Shopify bills each shop separately and counting stays within one tenant.
 
 ### 4.13 Pilots and charges outside Shopify
@@ -434,12 +435,12 @@ Erasure nulls `usage_events.visitor_id` for the person's visitors and keeps the 
 | `billing.chargesForPeriod(shopId, from, to)` | The period's net charges in minor units: subscription share, top-ups, usage lines | [`18`](./18-proof.md) pay-back |
 | `billing.getPlanScreen(shopId)`, `lowestPlanWith(key)` | Section 7; plan id | [`19`](./19-admin-app.md) |
 
-- **Routes.** `/app/plan` with intents `choose_plan`, `accept_offer`, `cancel_scheduled_change` (permission `billing.plan.change`), `start_now` (the same, P3), `top_up` and `set_auto_topup` (`billing.topup.approve`, P3). `/app/plan/confirm`: Shopify's return. Ops console: `create_offer`, `withdraw_offer`, `grant_goodwill`, `link_shop` (P3) for `operator_admin`; `resolve_spike` for `operator`.
+- **Routes.** `/app/plan` with intents `choose_plan`, `accept_offer`, `cancel_scheduled_change` (permission `billing.plan.change`), `start_now` and `book_setup_service` (the same, P3), `top_up` and `set_auto_topup` (`billing.topup.approve`, P3). `/app/plan/confirm`: Shopify's return. Ops console: `create_offer`, `withdraw_offer`, `grant_goodwill`, `link_shop` (P3) for `operator_admin`; `resolve_spike` for `operator`.
 - **Consumed.** Webhooks `app_subscriptions/update` and `app_subscriptions/approaching_capped_amount` through [`10`](./10-shopify-app.md); events `shop.installed` (opens Free periods) and `shop.uninstalled` (BIL-038).
 - **Jobs.** `billing.usage.rollup` (hourly: recount, open and close periods, `billing.trial.ending`, the alerts below), `billing.subscription.sync`, `billing.topup.charge`, `billing.subscription.cancel`.
 - **Events.** `billing.allowance.threshold_reached` (`meter`, `threshold`: `notice`, `exhausted`, `grace_spent`), `billing.plan.changed` (`from`, `to`, `state`, `effective_at`), `billing.trial.ending` (`days_left`), `billing.topup.charged`, `billing.topup.failed`.
 - **Setting.** `billing.auto_topup` (default off). **Flags.** `billing.self_service`, `billing.trial`, `billing.setup_service`, `billing.extra_shops` (on from P3); `billing.annual` (BIL-048).
-- **Alerts.** `billing.subscription_mismatch`, `billing.usage_spike`, `billing.cost_ratio`, `billing.counter_drift`, `billing.currency_missing`, `billing.cancel_failed`.
+- **Alerts.** `billing.subscription_mismatch`, `billing.usage_spike`, `billing.cost_ratio`, `billing.counter_drift`, `billing.currency_missing`, `billing.cancel_failed`, `billing.rehearsal_over_allowance`.
 - **Error codes.** `not_entitled` (403); `allowance_reached`, `seat_limit_reached`, `topup_limit_reached`, `topup_cap_exceeded`, `plan_change_pending` (409); `currency_not_supported` (422).
 - **Entitlement keys:** section 4.3. Allowance and top-up keys: `plans.json`.
 
@@ -449,18 +450,58 @@ Layout and the `not_entitled` state: [`19-admin-app.md`](./19-admin-app.md). `bi
 
 | Moment | German | English |
 | --- | --- | --- |
-| 80 % | „80 % der Gespräche sind verbraucht. Bei diesem Tempo reichen sie bis {{date}}.“ | "80 % of the conversations are used. At this pace they last until {{date}}." |
+| 80 % | „80 % der Gespräche sind verbraucht. Bei diesem Tempo reichen sie bis {date}.“ | "80 % of the conversations are used. At this pace they last until {date}." |
 | 100 % | „Kontingent aufgebraucht. Der Berater antwortet weiter, spricht aber niemanden von sich aus an.“ · „Jetzt aufstocken“ | "Allowance used up. The advisor keeps answering but starts no conversation itself." · "Top up now" |
-| Grace spent | „Bis {{date}} keine neuen Gespräche. Laufende Gespräche gehen weiter.“ | "No new conversations until {{date}}. Open conversations continue." |
-| Automatic top-up | „Automatisch aufstocken, höchstens {{cap}} pro Monat“ · „Aufgestockt: 250 Gespräche für 40 € zzgl. MwSt.“ | "Top up automatically, at most {{cap}} per month" · "Topped up: 250 conversations for €40 excl. VAT" |
+| Grace spent | „Bis {date} keine neuen Gespräche. Laufende Gespräche gehen weiter.“ | "No new conversations until {date}. Open conversations continue." |
+| Automatic top-up | „Automatisch aufstocken, höchstens {cap} pro Monat“ · „Aufgestockt: {units} Gespräche für {price} zzgl. MwSt.“ | "Top up automatically, at most {cap} per month" · "Topped up: {units} conversations for {price} excl. VAT" |
 | AI mails used up | „Die KI-Mails sind aufgebraucht. Selbst geschriebene Mails können Sie weiter senden.“ | "The AI mails are used up. You can still send mails you write yourself." |
-| Trial | „Die Testphase endet am {{date}}; danach gilt {{plan}} für {{price}} je 30 Tage.“ · „Testphase beenden und Tarif jetzt starten“ | "The trial ends on {{date}}; then {{plan}} applies at {{price}} per 30 days." · "End trial and start plan now" |
-| Downgrade | „Ab {{date}} gilt {{plan}}. Es werden keine Daten gelöscht.“ and the list of `downgradeEffects` | "{{plan}} applies from {{date}}. No data is deleted." and the list |
+| Trial | „Die Testphase endet am {date}; danach gilt {plan} für {price} je 30 Tage.“ · „Testphase beenden und Tarif jetzt starten“ | "The trial ends on {date}; then {plan} applies at {price} per 30 days." · "End trial and start plan now" |
+| Downgrade | „Ab {date} gilt {plan}. Es werden keine Daten gelöscht.“ and the list of `downgradeEffects` | "{plan} applies from {date}. No data is deleted." and the list |
+| Set-up service [P3] | „Wir richten {{product_name}} mit Ihnen ein: {price} zzgl. MwSt., einmalig; bei jährlicher Zahlung von {plans} inklusive.“ · „Einrichtung buchen“ · „Gebucht. Wir melden uns innerhalb von 8 Stunden während unserer Geschäftszeiten.“ | "We set up {{product_name}} with you: {price} excl. VAT, one-time; included with annual payment of {plans}." · "Book set-up" · "Booked. We will contact you within 8 business hours." |
+
+**Plan and feature labels** (`billing.json`, in the terms of [`02-product.md`](./02-product.md) §2; the pricing page, the plan screen, the help centre and `not_entitled` use them):
+
+| Key | German | English |
+| --- | --- | --- |
+| `billing.plans.<id>` | Free · Start · Grow · Scale · Enterprise | Free · Start · Grow · Scale · Enterprise |
+| `billing.features.advisor.live` | Berater live im Shop | Advisor live in your shop |
+| `billing.features.advisor.memory` | Berater erinnert sich an angemeldete Kunden (mit Einwilligung) | Advisor remembers signed-in customers (with consent) |
+| `billing.features.advisor.finders` | Produktfinder im Berater | Guided selling in the advisor |
+| `billing.features.widget.branding.removable` | {{product_name}}-Hinweis im Berater ausblendbar | {{product_name}} mark in the advisor can be hidden |
+| `billing.features.customers.list` | Kundenliste mit Profilen | Customer list with profiles |
+| `billing.features.desk.enabled` | Eingang: persönliche Mails mit Ihrer Freigabe | Desk: personal mails with your approval |
+| `billing.features.desk.offers` | Angebote (Einmal-Codes) | Offers (single-use codes) |
+| `billing.features.desk.autopilot` | Autopilot für ausgewählte Anlässe | Autopilot for chosen plays |
+| `billing.features.desk.play.<key>` (`{play}`: its name in [`02`](./02-product.md) 4.3) | Anlass: {play} | Play: {play} |
+| `billing.features.campaigns.enabled` | Kampagnen | Campaigns |
+| `billing.features.campaigns.email_tool_route` | Übergabe an Ihr Newsletter-Tool | Hand-off to your e-mail tool |
+| `billing.features.proof.reports` | Monatsberichte | Monthly reports |
+| `billing.features.proof.tests` | Tests mit Kontrollgruppe | Tests with a control group |
+| `billing.features.brain.suggestions` | Verbesserungsvorschläge | Improvement suggestions |
+| `billing.features.platform.dedicated_database` | Eigene Datenbank | Dedicated database |
+| `billing.allowances.conversations` · `ai_mails` · `rehearsal_conversations` | Gespräche je 30 Tage · KI-Mails je 30 Tage · Gespräche in Probeberatungen je 30 Tage | Conversations per 30 days · AI mails per 30 days · Rehearsal conversations per 30 days |
+| `billing.allowances.customer_profiles` · `plays` · `guided_selling_flows` | Kundenprofile · Aktive Anlässe · Produktfinder | Customer profiles · Plays switched on · Guided-selling flows |
+| `billing.allowances.seats` · `shops` | Teamplätze · Shops einer Organisation | Team seats · Shops of one organisation |
+| `billing.support.docs` · `sla` | Hilfe-Center · Nach Vertrag | Help centre · By contract |
+| `billing.support.email` | E-Mail, erste Antwort innerhalb von {hours} Stunden während unserer Geschäftszeiten | E-mail, first answer within {hours} business hours |
+| `billing.support.email_onboarding` | E-Mail, erste Antwort innerhalb von {hours} Stunden während unserer Geschäftszeiten, ein Einführungsgespräch | E-mail, first answer within {hours} business hours, one onboarding call |
+| `billing.support.priority` | Vorrangig, erste Antwort innerhalb von {hours} Stunden während unserer Geschäftszeiten, feste Ansprechperson | Priority, first answer within {hours} business hours, named contact |
+| `billing.comparison.price` · `support` | Preis je 30 Tage (jährlich: Preis je Jahr) · Support | Price per 30 days (yearly: price per year) · Support |
+| `billing.value.not_live` · `xray_only` | Nicht live – zum Einrichten und Ausprobieren · Nur Kundenanalyse | Not live – for set-up and trying out · Customer X-ray only |
+| `billing.value.by_agreement` · `unlimited` | nach Vereinbarung · unbegrenzt | by agreement · unlimited |
+| `billing.band` | Für {from} bis {to} Jahresumsatz (netto) · Ab {from} Jahresumsatz (netto) | For {from} to {to} yearly revenue (net) · From {from} yearly revenue (net) |
+| `billing.conversation_definition` | Ein Gespräch zählt, sobald der Berater zum ersten Mal geantwortet hat. Schreibt dieselbe Person innerhalb von 24 Stunden erneut, ist das kein neues Gespräch. | A conversation counts once the advisor has answered for the first time. If the same person writes again within 24 hours, that is not a new conversation. |
+| `billing.limit_steps` | Bei {notice} sagen wir Bescheid. Bei 100 % antwortet der Berater weiter, spricht aber niemanden von sich aus an. Danach folgt ein Puffer von {grace}, den wir nie berechnen. | At {notice} we tell you. At 100 % the advisor keeps answering but starts no conversation itself. A buffer of {grace} follows, which we never charge. |
+| `billing.free_features.p1` | den Entwurf Ihres Beratungswissens, {rehearsals} Gespräche in Probeberatungen je 30 Tage, „Ausprobieren“ in der App, einen Teamplatz und alle Funktionen von Recht & Sicherheit | the draft of your Brain, {rehearsals} rehearsal conversations per 30 days, "Try it" in the app, one team seat and every Trust function |
+| `billing.free_features.p2` | Ihre Kundenanalyse, den Entwurf Ihres Beratungswissens, {rehearsals} Gespräche in Probeberatungen je 30 Tage, „Ausprobieren“ in der App, einen Teamplatz und alle Funktionen von Recht & Sicherheit | your Customer X-ray, the draft of your Brain, {rehearsals} rehearsal conversations per 30 days, "Try it" in the app, one team seat and every Trust function |
+
+- Special values: Free's conversations show `billing.value.not_live` and its customer profiles `billing.value.xray_only`; every allowance of a `negotiable` plan shows `billing.value.by_agreement`; `null` shows `billing.value.unlimited`; a feature or allowance a plan lacks shows „–“.
+- Band amounts below €1 million are whole euros („100.000 €“, "€100,000"), from €1 million „Mio. €“ with at most one decimal („1,5 Mio. €“, "€1.5M"); a band without an upper end takes the second form of `billing.band`. `{free_features}` takes `p1` until the Customer X-ray is released (P2), then `p2`.
 
 ## 8. Privacy, security and failure behaviour
 
 - **Privacy.** Billing keeps ids and numbers, never names, addresses or content; usage-record descriptions name no customer. Erasure and purge: section 5.
-- **Security.** Billing intents need the permissions of section 6, held by owners and admins ([`19`](./19-admin-app.md)); they are audited as `billing.*` (BIL-047): `billing.plan.chosen`, `billing.offer.accepted`, `billing.change.cancelled`, `billing.topup.requested`, `billing.auto_topup.changed`, and for the ops console `billing.offer.created`, `billing.offer.withdrawn`, `billing.goodwill.granted`, `billing.spike.resolved`, `billing.shop.linked` ([`04-api.md`](./04-api.md) section 19).
+- **Security.** Billing intents need the permissions of section 6, held by owners and admins ([`19`](./19-admin-app.md)); they are audited as `billing.*` (BIL-047): `billing.plan.chosen`, `billing.offer.accepted`, `billing.change.cancelled`, `billing.topup.requested`, `billing.auto_topup.changed`, `billing.setup_service.booked`, and for the ops console `billing.offer.created`, `billing.offer.withdrawn`, `billing.goodwill.granted`, `billing.spike.resolved`, `billing.shop.linked` ([`04-api.md`](./04-api.md) section 19).
 - **Money fails closed, shoppers fail soft.** In doubt, no charge is made; in doubt about a count or a charge, shoppers get the grace rules, never a refusal.
 
 | Failure | Behaviour |

@@ -45,7 +45,7 @@ Free text may hold special-category data a person volunteers; it stays `content`
 
 ### 1.2 Retention classes
 
-From [`15-trust.md`](./15-trust.md) 4.12. A window of 0 disables a class's deletion; an empty, negative or non-numeric window falls back to the default; no value deletes everything (TRU-053). `trust.retention.run` runs nightly per shop, batch by batch, one step per class; a `contact` deletion runs `trust.erasePerson` with trigger `retention`, which writes no suppression.
+From [`15-trust.md`](./15-trust.md) 4.12. A window of 0 disables a class's deletion; an empty, negative or non-numeric window falls back to the default; no value deletes everything (TRU-053). `trust.retention.run` runs nightly per shop, batch by batch, one step per class; a `contact` deletion runs `trust.erasePerson` with trigger `retention`, which writes no suppression. The platform tables and the audit tables are deleted by `platform.retention.run` (15 §4.12, TRU-070), the audit tables only through `audit_purge` (01 §6).
 
 | Class | Tables (owner) | Anchor | Default | Merchant range (days or months) |
 | --- | --- | --- | --- | --- |
@@ -157,12 +157,12 @@ The app installation of one shop: granted scopes and the encrypted Shopify token
 | `app_client_id` | text | no | — | none | Client id of the Shopify app record installed (production, staging or a pilot record); selects the only secret that verifies this shop's credentials (21 AUT-067) |
 | `status` | text | no | `'active'` | none | CHECK `active`, `uninstalled` |
 | `granted_scopes` | text[] | no | `'{}'` | none | Scopes Shopify reports at install and by `app/scopes_update` |
-| `access_token_enc` | bytea | yes | — | none | Encrypted offline access token; null when `token_state` is `revoked` |
+| `access_token_enc` | bytea | yes | — | none | Encrypted offline access token; null when `token_state` is `none` or `revoked` |
 | `refresh_token_enc` | bytea | yes | — | none | Encrypted refresh token; null with the access token |
 | `key_id` | uuid | yes | — | none | The data key (`shop_keys.id`) of both envelopes; lets a key rotation find the rows |
 | `access_token_expires_at` | timestamptz | yes | — | none | Refreshed on demand below 120 seconds of validity (AUT-045) |
 | `refresh_token_expires_at` | timestamptz | yes | — | none | The daily refresh alerts before it is reached (`auth.refresh_expiring`; 21 states 30 days in 4.8 and 7 days in §6) |
-| `token_state` | text | no | `'ok'` | none | CHECK `ok`, `refresh_failing` (3 failed refreshes in a row), `reauth_required`, `revoked` (21 §4.8) |
+| `token_state` | text | no | `'none'` | none | CHECK `none` (row created at install, no pair yet; 10 §4.3 step 3), `ok`, `refresh_failing` (3 failed refreshes in a row), `reauth_required`, `revoked` (21 §4.8) |
 | `consecutive_failures` | integer | no | `0` | none | Failed refreshes in a row; reset by a success |
 | `token_lease_until` | timestamptz | yes | — | none | The lease of AUT-044: set to now + 30 seconds by one conditional update; null when free |
 | `token_lease_owner` | text | yes | — | none | Process or job that holds the lease, for diagnosis |
@@ -177,7 +177,7 @@ The app installation of one shop: granted scopes and the encrypted Shopify token
 Keys and indexes: primary key (`shop_id`); unique none; foreign keys (`shop_id`, `key_id`) -> `shop_keys` (`shop_id`, `id`), on delete restrict; indexes (`token_state`) where `token_state <> 'ok'`, (`refresh_token_expires_at`); checks: `access_token_enc` and `refresh_token_enc` are both null or both set.
 
 ### `auth.users`
-An account of ours: an invited or agency user, or an operator. Owner: [`21-auth.md`](./21-auth.md). Platform table (a person may hold memberships in several shops, and operators belong to none). Retention class: `fixed`: an account without an active membership is deleted after 30 days by `platform.auth.cleanup` (hourly); an operator account stays while disabled (21 sets no end). On erasure of a person: not reached by `trust.erasePerson`, which serves shoppers; a staff member's erasure (21 §8) replaces `display_name` by „Removed user“ and the account is deleted with its last membership as above. Phase: [P0] (operators; accounts of invited users from P2).
+An account of ours: an invited or agency user, or an operator. Owner: [`21-auth.md`](./21-auth.md). Platform table (a person may hold memberships in several shops, and operators belong to none). Retention class: `fixed`: an account without an active membership is deleted after 30 days by `platform.auth.cleanup` (hourly, AUT-069); a disabled operator account 24 months after `disabled_at` (default, 21 §10 item 6). On erasure of a person: not reached by `trust.erasePerson`, which serves shoppers; a staff member's erasure (21 §8) replaces `display_name` by „Removed user“ and the account is deleted with its last membership as above. Phase: [P0] (operators; accounts of invited users from P2).
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -196,7 +196,7 @@ An account of ours: an invited or agency user, or an operator. Owner: [`21-auth.
 Keys and indexes: primary key (`id`); unique (`email`), (`email_hash`); foreign keys none; indexes none beyond the keys; checks: (`kind = 'operator'`) = (`operator_role` is not null).
 
 ### `auth.auth_sessions`
-One own session of an account or operator, with its assurance and, for operators, an impersonation. Owner: [`21-auth.md`](./21-auth.md). Platform table (sessions of the console and the ops console span shops). Retention class: `fixed`: deleted 30 days after `expires_at`. On erasure of a person: delete (with the account). Phase: [P0].
+One own session of an account or operator, with its assurance and, for operators, an impersonation. Owner: [`21-auth.md`](./21-auth.md). Platform table (sessions of the console and the ops console span shops). Retention class: `fixed`: deleted 30 days after `expires_at` (`platform.auth.cleanup`). On erasure of a person: delete (with the account). Phase: [P0].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -240,7 +240,7 @@ One WebAuthn credential of a user. Owner: [`21-auth.md`](./21-auth.md). Platform
 Keys and indexes: primary key (`id`); unique (`credential_id`); foreign keys (`user_id` -> `auth.users.id`, on delete cascade); indexes (`user_id`). The relying-party id is the host, so a credential of `app` never works on `ops` (21 §4.3).
 
 ### `auth.auth_verifications`
-A single-use e-mail-link or enrolment token, stored hashed. Owner: [`21-auth.md`](./21-auth.md). Platform table (issued before any shop or session is known). Retention class: `fixed`: deleted 24 hours after `expires_at`. On erasure of a person: delete. Phase: [P0].
+A single-use e-mail-link or enrolment token, stored hashed. Owner: [`21-auth.md`](./21-auth.md). Platform table (issued before any shop or session is known). Retention class: `fixed`: deleted 24 hours after `expires_at` (`platform.auth.cleanup`). On erasure of a person: delete. Phase: [P0].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -386,10 +386,10 @@ The audit trail of one shop: who did what, with which outcome. Owner: [`21-auth.
 | `reason` | text | yes | — | content | The typed reason of an operator act (ADM-046), copied from `auth_sessions.acting_reason` in a support view (AUT-065), and of `trust.suppression.lifted` (TRU-028); the only free-text column (04 §19.1) |
 | `created_at` | timestamptz | no | `now()` | none | |
 
-Keys and indexes: primary key (`shop_id`, `id`); indexes (`shop_id`, `event`, `occurred_at`), (`shop_id`, `actor_id`, `occurred_at`), (`shop_id`, `target_type`, `target_id`, `occurred_at`). Run-time roles hold only INSERT and SELECT; rows leave only through the retention function (AUT-063).
+Keys and indexes: primary key (`shop_id`, `id`); indexes (`shop_id`, `event`, `occurred_at`), (`shop_id`, `actor_id`, `occurred_at`), (`shop_id`, `target_type`, `target_id`, `occurred_at`). Run-time roles hold only INSERT and SELECT; rows leave only through `audit_purge` (01 §6, AUT-063).
 
 ### `platform_audit_log`
-The audit trail of actions that touch no single shop or several: platform access, deploys, restores, releases. Owner: [`21-auth.md`](./21-auth.md) (events of [`40-infrastructure.md`](./40-infrastructure.md) and [`42-quality.md`](./42-quality.md)). Platform table (an entry concerns no shop or several). Retention class: `fixed`: 24 months. On erasure of a person: keep: ids only. Phase: [P0].
+The audit trail of actions that touch no single shop or several: platform access, deploys, restores, releases. Owner: [`21-auth.md`](./21-auth.md) (events of [`40-infrastructure.md`](./40-infrastructure.md) and [`42-quality.md`](./42-quality.md)). Platform table (an entry concerns no shop or several). Retention class: `fixed`: 24 months (`platform.retention.run` through `audit_purge`). On erasure of a person: keep: ids only. Phase: [P0].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -406,14 +406,14 @@ The audit trail of actions that touch no single shop or several: platform access
 | `request_id` | text | yes | — | none | |
 | `ip_hash` | bytea | yes | — | identifier | |
 | `details` | jsonb | no | `'{}'` | identifier | Ids, versions, codes and counts |
-| `shop_ids` | uuid[] | no | `'{}'` | none | Shops the action touched |
+| `shop_ids` | uuid[] | no | `'{}'` | none | Shops the action touched; for `auth.platform_access` the `shopIds` passed and every `tx.touchShop(id)`, empty for a scan across shops (`details.scope` = `all_shops`, 01 §6) |
 | `reason` | text | yes | — | content | Required for `auth.platform_access`, `platform.break_glass` and operator actions |
 | `created_at` | timestamptz | no | `now()` | none | |
 
-Keys and indexes: primary key (`id`); indexes (`event`, `occurred_at`), GIN (`shop_ids`). Run-time roles hold only INSERT and SELECT (AUT-063). A hold of a release is a `platform.release_rolled_back` row without a later `platform.release_hold_cleared` (42 §5).
+Keys and indexes: primary key (`id`); indexes (`event`, `occurred_at`), GIN (`shop_ids`). Run-time roles hold only INSERT and SELECT; rows leave only through `audit_purge` (01 §6, AUT-063). A hold of a release is a `platform.release_rolled_back` row without a later `platform.release_hold_cleared` (42 §5).
 
 ### `rate_limit_buckets`
-Counters of the rate limits, two fixed windows per key. Owner: [`21-auth.md`](./21-auth.md) 4.10. Platform table (an unlogged table; a key may span shops and is needed before the shop is known; keys carry the shop id where the bucket is per shop, 01 §6). Retention class: `fixed`: 24 hours (`platform.auth.cleanup`). On erasure of a person: not reached (keys hold hashes only and expire within 24 hours). Phase: [P1].
+Counters of the rate limits, two fixed windows per key. Owner: [`21-auth.md`](./21-auth.md) 4.10. Platform table (an unlogged table; a key may span shops and is needed before the shop is known; keys carry the shop id where the bucket is per shop, 01 §6). Retention class: `fixed`: 24 hours (`platform.auth.cleanup`). On erasure of a person: not reached (keys hold hashes only and expire within 24 hours). Phase: [P0] (buckets `webhook.invalid`, `auth.factor.fail`; the other buckets of 21 §4.10 from P1).
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -651,7 +651,7 @@ One top-up of a period: bought by hand, automatic within an approved cap, or gra
 | `status` | text | no | `'requested'` | none | CHECK `requested`, `charging`, `charged`, `failed`, `granted` (goodwill), `cancelled` |
 | `failure_code` | text | yes | — | none | |
 | `shopify_usage_record_id` | bigint | yes | — | none | The usage charge in Shopify |
-| `requested_by` | uuid | yes | — | identifier | Membership for `manual`, operator for `goodwill`, null for `automatic` (its approval is the `billing.auto_topup` history row) |
+| `requested_by` | uuid | yes | — | identifier | Membership for `manual`, operator for `goodwill` (null for goodwill the platform grants by rule, 22 §4.5), null for `automatic` (its approval is the `billing.auto_topup` history row) |
 | `reason` | text | yes | — | content | Required for goodwill (BIL-016) |
 | `charged_at` | timestamptz | yes | — | none | |
 | `created_at` | timestamptz | no | `now()` | none | |
@@ -660,7 +660,7 @@ One top-up of a period: bought by hand, automatic within an approved cap, or gra
 Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `usage_period_id`, `meter`) where `mode = 'automatic'` and `status` in (`requested`, `charging`); foreign keys ((`shop_id`, `usage_period_id`) -> `usage_periods` (`shop_id`, `id`), on delete restrict); indexes (`shop_id`, `status`); checks: `mode = 'goodwill'` exactly when `top_up_key` is null; `mode <> 'goodwill' or reason is not null`.
 
 ### `trial_grants`
-The record that a Shopify shop has had its one trial. Owner: [`22-billing.md`](./22-billing.md) 4.8. Platform table (must outlive the shop's purge, because one Shopify shop gets one trial; BIL-039). Retention class: `fixed`: 24 months after `ends_at`; survives the purge. On erasure of a person: not personal. Phase: [P3].
+The record that a Shopify shop has had its one trial. Owner: [`22-billing.md`](./22-billing.md) 4.8. Platform table (must outlive the shop's purge, because one Shopify shop gets one trial; BIL-039). Retention class: `fixed`: 24 months after `ends_at` (`platform.retention.run`); survives the purge. On erasure of a person: not personal. Phase: [P3].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -727,7 +727,7 @@ A write to Shopify, stored as the target state so that retries and reordering ar
 | --- | --- | --- | --- | --- | --- |
 | `shop_id` | uuid | no | — | none | Tenant key |
 | `id` | uuid | no | `uuidv7()` | none | |
-| `kind` | text | no | — | none | CHECK `metafield.set`, `pixel.ensure` [P1]; `customer.consent`, `customer.ensure`, `customer.tags`, `discount.code` [P2]; `customer.erasure` [P3] (TRU-051); `flow.trigger` [P3] (one row per event, 04 §10) |
+| `kind` | text | no | — | none | CHECK `metafield.set`, `pixel.ensure` [P1]; `customer.consent`, `customer.ensure`, `discount.code` [P2]; `customer.tags` [P3] (CUS-060); `customer.erasure` [P3] (TRU-051); `flow.trigger` [P3] (one row per event, 04 §10) |
 | `subject_key` | text | no | — | identifier | The object written, e.g. `customer:<customers.id>`, `metafield:<namespace>.<key>`, `pixel`, `discount:<discount_codes.id>`; for `flow.trigger` the `outbox_events` id, so two events never collapse; one row per subject is pushed at a time |
 | `target` | jsonb | no | — | identifier | The target state of the kind (10 §4.9): ids, states and values, never an address or a name; `flow.trigger`: `{ handle, properties }` |
 | `status` | text | no | `'pending'` | none | CHECK `pending`, `blocked` (scope missing or token not usable; released by `app/scopes_update` or a new token), `done`, `dead`, `cancelled` |
@@ -891,7 +891,7 @@ A vendor deadline of the version watch (API version end of support, runtime and 
 Keys and indexes: primary key (`id`); indexes (`state`, `due_on`).
 
 ### `infra_inventory`
-One observed infrastructure resource with its location, the input of the region check. Owner: [`40-infrastructure.md`](./40-infrastructure.md) 4.13 (check: [`41-privacy-security.md`](./41-privacy-security.md)). Platform table (describes our infrastructure and holds no tenant data). Retention class: `fixed`: 90 days after `missing_since`. On erasure of a person: not personal. Phase: [P1].
+One observed infrastructure resource with its location, the input of the region check. Owner: [`40-infrastructure.md`](./40-infrastructure.md) 4.13 (check: [`41-privacy-security.md`](./41-privacy-security.md)). Platform table (describes our infrastructure and holds no tenant data). Retention class: `fixed`: 90 days after `missing_since` (`platform.retention.run`). On erasure of a person: not personal. Phase: [P1].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -984,7 +984,7 @@ One piece of concierge work an operator did for a shop. Owner: [`20-onboarding.m
 Keys and indexes: primary key (`shop_id`, `id`); indexes (`shop_id`, `started_at`); checks: `char_length(note) <= 500`.
 
 ### `onboarding_metrics`
-The nightly onboarding funnel per day, wizard, step and cohort, without shop ids. Owner: [`20-onboarding.md`](./20-onboarding.md) 4.14. Platform table (it must outlive purged shops and names none). Retention class: `fixed`: 36 months. On erasure of a person: not personal. Phase: [P1].
+The nightly onboarding funnel per day, wizard, step and cohort, without shop ids. Owner: [`20-onboarding.md`](./20-onboarding.md) 4.14. Platform table (it must outlive purged shops and names none). Retention class: `fixed`: 36 months (`platform.retention.run`). On erasure of a person: not personal. Phase: [P1].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -1021,7 +1021,7 @@ A lawyer's answer that changes platform-wide behaviour, by key and version. Owne
 Keys and indexes: primary key (`id`); unique (`key`, `version`). Per-country answers are jurisdiction-policy versions and per-shop confirmations are attestations (TRU-020).
 
 ### `security_incidents`
-A suspected or confirmed security incident, with its scope and notification decision. Owner: [`41-privacy-security.md`](./41-privacy-security.md) 4.11. Platform table (an incident can touch several shops or none). Retention class: `fixed`: 5 years. On erasure of a person: not reached (`scope` holds ids only, kept as evidence of the breach record). Phase: [P1].
+A suspected or confirmed security incident, with its scope and notification decision. Owner: [`41-privacy-security.md`](./41-privacy-security.md) 4.11. Platform table (an incident can touch several shops or none). Retention class: `fixed`: 5 years after `closed_at` (`platform.retention.run`). On erasure of a person: not reached (`scope` holds ids only, kept as evidence of the breach record). Phase: [P1].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -1072,7 +1072,7 @@ A merchant's support request with its routing, due time and resolution. Owner: [
 | `id` | uuid | no | `uuidv7()` | none | |
 | `number` | bigint | no | `nextval('support_request_number')` | none | One sequence for all shops; shown `S-<number>` |
 | `member_id` | uuid | no | — | identifier | Membership that asked |
-| `channel` | text | no | — | none | CHECK `form`, `setup`, `mail` |
+| `channel` | text | no | — | none | CHECK `form`, `setup`, `mail`, `system` (`system`: opened by the platform, 13 §4.9) |
 | `category` | text | no | — | none | CHECK `setup`, `advisor`, `brain`, `mail`, `billing`, `account`, `privacy`, `security`, `accessibility`, `defect`, `other` |
 | `subject` | text | yes | — | content | Null after clearing |
 | `body_enc` | bytea | yes | — | content | Encrypted; at most 4,000 characters, passed through `redactSupportText` before storing (DOC-042); null after clearing |
@@ -1649,14 +1649,14 @@ A shop's choice of pack and pack version; the active row is the pack of its Brai
 Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`) where `active`; foreign keys ((`pack_key`, `pack_version`) -> `packs` (`pack_key`, `version`), on delete restrict); indexes ((`pack_key`, `pack_version`) where `active`, for the upgrade fan-out under `db.asPlatform`).
 
 ### `eval_sets`
-A golden set of the evaluation harness: platform, pack or shop scope; dialogue, retrieval or injection kind. Owner: [`13-brain.md`](./13-brain.md) (use: [`11-advisor.md`](./11-advisor.md) §4.14). Tenant table; platform and pack sets belong to the internal shop (`shops.is_internal`). Retention class: `fixed`: until purge. On erasure of a person: not personal. Phase: [P0].
+A golden set of the evaluation harness: platform, pack or shop scope; dialogue, retrieval, injection or writer kind. Owner: [`13-brain.md`](./13-brain.md) (use: [`11-advisor.md`](./11-advisor.md) §4.14). Tenant table; platform and pack sets belong to the internal shop (`shops.is_internal`). Retention class: `fixed`: until purge. On erasure of a person: not personal. Phase: [P0].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `shop_id` | uuid | no | — | none | Tenant key; the internal shop for `platform` and `pack` |
 | `id` | uuid | no | `uuidv7()` | none | |
 | `scope` | text | no | — | none | CHECK: `platform`, `pack`, `shop` |
-| `kind` | text | no | — | none | CHECK: `dialogue`, `retrieval`, `injection` |
+| `kind` | text | no | — | none | CHECK: `dialogue`, `retrieval`, `injection`; `writer` [P2] (11 §4.14) |
 | `key` | text | no | — | none | For example `shop.retrieval`, `pack.general.dialogue` |
 | `pack_key` | text | yes | — | none | Set exactly when `scope = 'pack'` |
 | `title` | text | no | — | none | |
@@ -1666,7 +1666,7 @@ A golden set of the evaluation harness: platform, pack or shop scope; dialogue, 
 Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `key`); foreign keys (only `shop_id`); indexes ((`shop_id`, `scope`, `kind`)); checks: `pack_key` not null exactly when `scope = 'pack'`.
 
 ### `eval_cases`
-One case of a golden set: a scripted dialogue, a retrieval question with its expected products, or an injection attempt, with its assertions. Owner: [`13-brain.md`](./13-brain.md) (use: [`11-advisor.md`](./11-advisor.md) §4.14). Tenant table. Retention class: `fixed`: until purge. On erasure of a person: not personal (fixture data only; real shopper text needs O1 and O4). Phase: [P0].
+One case of a golden set: a scripted dialogue, a retrieval question with its expected products, an injection attempt, or a writer brief [P2], with its assertions. Owner: [`13-brain.md`](./13-brain.md) (use: [`11-advisor.md`](./11-advisor.md) §4.14). Tenant table. Retention class: `fixed`: until purge. On erasure of a person: not personal (fixture data only; real shopper text needs O1 and O4). Phase: [P0].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -1675,8 +1675,8 @@ One case of a golden set: a scripted dialogue, a retrieval question with its exp
 | `set_id` | uuid | no | — | none | |
 | `key` | text | no | — | none | Pack evaluations keep the pack's `evaluations[].key` |
 | `locale` | text | no | — | none | |
-| `script` | jsonb | no | — | content | `dialogue` and `injection`: `{ "turns": [text], "fixture": fixture catalog key or null }`; `retrieval`: `{ "question": text }` (written in the primary language, never naming the product) |
-| `assertions` | jsonb | no | — | none | `dialogue` and `injection`: `{ "tools_called": [tool], "tools_not_called": [tool], "card_products": [uuid], "card_for_need": need key or null, "flags_clear": [flag], "handover": boolean or null, "rubric": [text] }` (at most 3 rubric items); `retrieval`: `{ "product_ids": [uuid] }`, each of which must appear in the top 8 |
+| `script` | jsonb | no | — | content | `dialogue` and `injection`: `{ "turns": [text], "fixture": fixture catalog key or null }`; `retrieval`: `{ "question": text }` (written in the primary language, never naming the product); `writer`: `{ "play_key": text, "inputs": object }` (the writer inputs of 16 §4.5, fixture data only) |
+| `assertions` | jsonb | no | — | none | `dialogue` and `injection`: `{ "tools_called": [tool], "tools_not_called": [tool], "card_products": [uuid], "card_for_need": need key or null, "flags_clear": [flag], "handover": boolean or null, "rubric": [text] }` (at most 3 rubric items); `retrieval`: `{ "product_ids": [uuid] }`, each of which must appear in the top 8; `writer`: `{ "offer_allowed": boolean, "checks_clear": [check key of 16 §4.6], "locale": text, "address_form": text, "rubric": [text] }` (at most 3 rubric items; grounding, the AI marker and the lengths are always asserted, 11 §4.14) |
 | `confirmed_by` | uuid | yes | — | identifier | Staff who confirmed („Passt“) or corrected a shop retrieval question; a question counts for ADV-053 only once confirmed (BRN-038) |
 | `confirmed_at` | timestamptz | yes | — | none | |
 | `created_at` | timestamptz | no | `now()` | none | |
@@ -1739,6 +1739,7 @@ One record per new Brain version: publish, roll-back, pack upgrade, brand change
 | `note` | text | yes | — | content | |
 | `actor_type` | text | no | — | none | CHECK: `shopify_staff`, `account`, `operator`, `system` (principal kinds of [`21-auth.md`](./21-auth.md) §2) |
 | `actor_id` | uuid | yes | — | identifier | `memberships.id` for staff and accounts, `users.id` for an operator, null for `system` |
+| `measurement` | jsonb | yes | — | none | [P3] Defined by 18 §4.9: the before-and-after result `proof.change.measure` stores for a change made without a suggestion, in the shape of `improvement_suggestions.result`; null until measured |
 | `created_at` | timestamptz | no | `now()` | none | |
 
 Keys and indexes: primary key (`shop_id`, `id`); foreign keys ((`shop_id`, `brain_version_id`) -> `brain_versions`, on delete cascade); indexes ((`shop_id`, `created_at`); (`shop_id`, `brain_version_id`)).
@@ -1792,6 +1793,8 @@ One advice thread of one visitor, with everything pinned at its first turn and i
 | `finished_at` | timestamptz | yes | — | none | |
 | `counted_at` | timestamptz | yes | — | none | When `billing.count` counted it (ADV-022, BIL-014); null when never counted |
 | `turn_lease_until` | timestamptz | yes | — | none | `now() + 120 s` while a turn runs (ADV-014) |
+| `running_turn_id` | uuid | yes | — | none | The shopper message id of the running turn: set at Admit, cleared at Finish (11 §4.3) |
+| `turn_stop_requested_at` | timestamptz | yes | — | none | Set by `advisor.stopTurn` while the turn runs; the turn polls it and stops; cleared at Finish (11 §4.3) |
 | `release` | text | no | — | none | Advisor release pinned at the first turn (ADV-028) |
 | `brain_version_id` | uuid | yes | — | none | Brain version pinned at the first turn; a test conversation may pin the draft; null only for a test before the shop's first draft |
 | `pack_key` | text | yes | — | none | Pinned with the Brain version |
@@ -1838,7 +1841,7 @@ Everything said and done in a turn: the shopper's message with its context block
 | `created_at` | timestamptz | no | `now()` | none | |
 | `updated_at` | timestamptz | no | `now()` | none | Moderation and flags may arrive after the insert |
 
-Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `conversation_id`, `seq`), (`shop_id`, `conversation_id`, `client_message_id`) where `client_message_id` is not null; foreign keys ((`shop_id`, `conversation_id`) -> `conversations`, on delete cascade); indexes (none beyond the keys); checks: `check_flags` contained in the list above; `client_message_id` only on `shopper` rows; `tool_call_id` and `tool_name` set exactly on `tool` rows.
+Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `conversation_id`, `seq`), (`shop_id`, `conversation_id`, `client_message_id`) where `client_message_id` is not null; foreign keys ((`shop_id`, `conversation_id`) -> `conversations`, on delete cascade); indexes (`shop_id`, `client_message_id`) where `client_message_id` is not null (the repeat lookup of 11 §4.3 Admit); checks: `check_flags` contained in the list above; `client_message_id` only on `shopper` rows; `tool_call_id` and `tool_name` set exactly on `tool` rows.
 
 ### `need_profiles`
 The needs and closed constraints of one conversation, updated after every shopper message. Owner: [`11-advisor.md`](./11-advisor.md). Tenant table. Retention class: `conversation` (with its conversation). On erasure of a person: delete; an objection to profiling deletes the person's rows at once and stops new ones (`trust.recordObjection`). Phase: [P1].
@@ -2797,7 +2800,7 @@ One export file: the full shop export, a person's export, or consent evidence pe
 Keys and indexes: primary key (`shop_id`, `id`); indexes (`shop_id`, `kind`, `created_at` desc); (`shop_id`, `subject_id`) where not null; (`status`, `expires_at`) for the file sweep (platform job); checks: `kind` in (`person`, `evidence_person`) implies `subject_id` not null at creation.
 
 ### `processing_agreements`
-The processing agreement a shop accepted, per version, with its pooling clause and objection (TRU-062, TRU-063). Owner: [`15-trust.md`](./15-trust.md). Tenant table. Retention class: `fixed: until purge`. On erasure of a person: not personal (the accepting staff user is in `attestations`). Phase: [P1].
+The processing agreement a shop accepted, per version, with its pooling clause and objection (TRU-062, TRU-063, TRU-071). Owner: [`15-trust.md`](./15-trust.md). Tenant table. Retention class: `fixed: until purge`. On erasure of a person: not personal (the accepting staff user is in `attestations`). Phase: [P1].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -2810,7 +2813,8 @@ The processing agreement a shop accepted, per version, with its pooling clause a
 | `attestation_id` | uuid | no | — | none | The `processing_agreement` attestation |
 | `document_path` | text | no | — | none | Rendered PDF under `shops/<shop_id>/legal/` |
 | `accepted_at` | timestamptz | no | — | none | |
-| `objected_at` | timestamptz | yes | — | none | Objection to a new version or sub-processor (TRU-063) |
+| `objected_at` | timestamptz | yes | — | none | Objection to an announced version or sub-processor change, set on the current row by `object` and cleared by `withdraw_objection` (TRU-063, TRU-071) |
+| `objection_note` | text | yes | — | content | The objecting member's optional note, at most 1,000 characters; cleared with `objected_at` |
 | `superseded_at` | timestamptz | yes | — | none | |
 | `created_at` | timestamptz | no | `now()` | none | |
 | `updated_at` | timestamptz | no | `now()` | none | |
@@ -3335,7 +3339,7 @@ A pause of a shop's marketing stream or of one mailbox group, or a halved cap, w
 Keys and indexes: primary key (`shop_id`, `id`); index (`shop_id`, `lifted_at`) where `lifted_at` is null; checks: `scope = 'mailbox_group'` exactly when `mailbox_group` is not null; `lifted_at` not null implies `lifted_by_kind` not null.
 
 ### `platform_messages`
-A mail without a shop: a sign-in link or an operator notice to an account or operator address (17 §4.8). Owner: [`17-messaging.md`](./17-messaging.md). Platform table (the recipient is an account or operator, not a shop's person; allow-list, section 17 R39). Retention class: `fixed: 30 days`. On erasure of a person: not personal for a shop (staff accounts follow [`21-auth.md`](./21-auth.md)). Phase: [P1].
+A mail without a shop: a sign-in link or an operator notice to an account or operator address (17 §4.8). Owner: [`17-messaging.md`](./17-messaging.md). Platform table (the recipient is an account or operator, not a shop's person; allow-list, section 17 R39). Retention class: `fixed: 30 days` after `created_at` (`platform.retention.run`). On erasure of a person: not personal for a shop (staff accounts follow [`21-auth.md`](./21-auth.md)). Phase: [P1].
 
 | Column | Type | Null | Default | PII | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -3444,8 +3448,8 @@ Keys and indexes: primary key (`shop_id`, `id`); unique (`shop_id`, `provider`, 
 | `outbox_events` | 6 | Identifier (ids only, 01 §8.2) | — (ids only) | Delete | Not stated (gap) |
 | `shopify_outbox` | 6 | Identifier (`subject_key`, `target`) | Cancel the person's pending rows, then queue the erasure's own target-state rows (section 17, R38) | Delete | `fixed: 90 days after done or cancelled; dead rows until resolved` |
 | `sync_runs` | 6 | No | — | Delete | `fixed: 90 days` (newest `done` per kind kept) |
-| `webhook_endpoints` [P3] | 6 | No (merchant endpoints) | — | Delete | Not stated (gap) |
-| `webhook_deliveries` [P3] | 6 | Identifier (event ids) | — (ids only) | Delete | Not stated (gap) |
+| `webhook_endpoints` [P3] | 6 | No (merchant endpoints) | — | Delete | `fixed: until purge` |
+| `webhook_deliveries` [P3] | 6 | Identifier (event ids) | — (ids only) | Delete | `fixed: 30 days` |
 | `alerts` | 6 | Staff identifier (`acknowledged_by`) | — | Delete (platform alerts live under the internal shop) | `fixed: 13 months after resolution` |
 | `notifications` | 6 | No | — | Delete | `fixed: 90 days after resolution` |
 | `capacity_limits`ᴾ | 6 | Operator identifier | — | — | `fixed: kept` |
@@ -3665,7 +3669,7 @@ What no chapter defined and this chapter defined minimally.
 | N23 | `security_incidents.source` values; `scope` shape | The signals of 41 §4.11; per shop persons, data classes, first and last time | 41 §4.11 |
 | N24 | `status_incidents.components` keys; state `scheduled` | `website`, `merchant_app`, `widget_api`, `mail_links`, `mail_sending`; `scheduled` for announced maintenance | 40 §7; 31 §4.15 |
 | N25 | `infra_inventory.environment` values | `production`, `staging`, `load`, `ops` | 40 §4.2, §4.5 |
-| N26 | `subscriptions.terms` shape; `top_ups.requested_by` per mode | Snapshot of the plan entry; membership (`manual`), operator (`goodwill`), null (`automatic`) | 22 §4.2, §4.7 |
+| N26 | `subscriptions.terms` shape; `top_ups.requested_by` per mode | Snapshot of the plan entry; membership (`manual`), operator (`goodwill`; null when granted by rule, 22 §4.5), null (`automatic`) | 22 §4.2, §4.7 |
 | N27 | `legal_clearances.conditions` shape | Array of condition texts | 41 §5 |
 | N28 | `rate_limit_buckets` key | Primary key (`key`, `window_start`); key format `<bucket>:<subject>` | 21 §4.10 |
 | N29 | `support_requests.number` | One sequence `support_request_number` for all shops | 31 §5 |
@@ -3742,7 +3746,7 @@ What the chapters named or needed but did not define, defined minimally from the
 | `discount_codes` | Unique `offer_token_hash`; `percent` 1–50 | 16 §4.11 |
 | `integration_connections.state`, `integration_outbox.kind`, `.customer_id`, `.target` | `connected`, `failing`, `disconnected`; `profile`, `event`; person column for erasure and OUT-062; target shapes | 16 §4.15 |
 | `sending_pauses.reason`, `.ends_at`, `.lifted_by_kind` | Pause reasons `complaints`, `hard_bounces`, `policy_rejection`, `dns_failing`; halved-cap reasons `single_complaint`, `unsubscribes`, `deferrals` with `ends_at` 7 days on; lifter kind `member`, `operator`, `system` | 17 §4.11, MSG-052 |
-| `platform_messages.template_key` | CHECK `signin_link`, `staff_notice`; `invitation` has a shop and stays in `outbound_messages` | 17 §4.8 |
+| `platform_messages.template_key` | CHECK `signin_link`, `staff_notice`, `incident_person_notice` (to a staff user or operator); `invitation` has a shop and stays in `outbound_messages` | 17 §4.8 |
 | `inbound_messages` [P4] | Columns of section 15 | 17 §4.13, MSG-054 |
 | JSON shapes of `sending_domains` | `records`, `provider_refs`, `auth_result` | 17 §4.4, MSG-011 |
 | Purge of `organizations` | The purge of the last shop sets `name` to null; the row stays (as section 3) | 01 §6, 15 §4.14 |
@@ -3762,7 +3766,7 @@ Gaps found while consolidating; each is closed in its owner chapter or listed as
 | K2 | 21 | `auth.refresh_expiring` fires 30 days before expiry in 4.8 but 7 days before in §6 | 21 §6 (30 days, as 4.8) |
 | K3 | 41, 22, 10 | Where the Data Act switching state is stored and how billing is made free during it (N5) | 41 §4.17; 22 §4.9; 03 N5; O43 (f) |
 | K4 | 10, 15 | Where the purge order is stored (N6) | 15 §4.14; 03 N6 |
-| K5 | 01 | A dedicated database per shop (`platform.dedicated_database`, P3) needs a shop-to-connection mapping that no table or file is named for | 01 §6 (default: an ADR fixes the mapping before the first dedicated database) |
+| K5 | 01 | A dedicated database per shop (`platform.dedicated_database`, P4) needs a shop-to-connection mapping that no table or file is named for | P4, defined with the phase 4 package (01 §6: an ADR fixes the mapping before the first dedicated database) |
 | K6 | 21 | How long a disabled operator account is kept | O43 (b); 21 §10 |
 | K7 | 21 | Better Auth's required models beyond 21 §5 (an `account` table; passkey fields such as `aaguid`, `deviceType`) are to be verified against the renamed tables at build time | 21 §10 (to verify at build time) |
 | K8 | 17 | How a mail-provider event finds its shop at intake, before `mail.event.process` matches it (N20), and where events of `platform_messages` go | 17 §4.10; 03 N20 |
@@ -3771,7 +3775,7 @@ Gaps found while consolidating; each is closed in its owner chapter or listed as
 | K11 | 31 | `redactSupportText` removes addresses, phone numbers and digit runs but not customer names, and `trust.erasePerson` does not reach support requests | O43 (g); 31 §10 |
 | K12 | 15, 21 | Whether a staff member's erasure replaces `attestations.attested_name` | O43 (a); 15 §10 |
 | K13 | 20 | Step keys of both wizards (N22) | 20 §5; 03 N22 |
-| K14 | 01 | Columns of `organizations`, `shop_settings`, `shop_settings_history`, `feature_flags`, `shop_feature_flags`, `outbox_events`, `webhook_endpoints`, `webhook_deliveries` (N3, N14, N15, N18, N19) | 03 N3, N14, N15, N18, N19 |
+| K14 | 01 | Columns of `organizations`, `shop_settings`, `shop_settings_history`, `feature_flags`, `shop_feature_flags`, `outbox_events`, `webhook_endpoints`, `webhook_deliveries` (N3, N14, N15, N18, N19) | 03 N3, N14, N15, N18, N19; `webhook_endpoints` and `webhook_deliveries` [P3] defined with 04 §10 |
 | K15 | 21 | Values of `identity_link_codes.kind`, `outcome` and `auth_verifications.purpose` (N10, N11) | 21 §5; 03 N10, N11 |
 | K16 | 40 | Values of `infra_inventory.environment` (N25) | 40 §5; 03 N25 |
 | K17 | 41 | Values of `security_incidents.source` (N23) | 41 §5; 03 N23 |
@@ -3792,5 +3796,5 @@ Gaps found while consolidating; each is closed in its owner chapter or listed as
 | 12, 18 | Cart card `lines[]` carry no `recommendation_id`; the payload of widget events (`event_id`, `recommendation_id`, the conversation of `form.declined`) is not defined. | 12 §4.7, §4.10; 04 §2; 18 §4.5 |
 | 16, 11 | `back_in_stock` needs the variants a customer asked about while unavailable; only `messages.tool_result` holds them. | 16 §4.2 (default: `advisor.askedUnavailable`, 11 §6) |
 | 18 | `cost.ai_eur` sums non-test calls but lists the area `tests`; rehearsal and Try-it calls are `is_test`. | 18 §4.13 |
-| 18 | Where `proof.change.measure` stores the before-and-after result of a Brain change without a suggestion. | 18 §4.9 (default: computed when shown, not stored) |
-| 18 | The language of improvement-suggestion texts (report recommendations are German and English). | 18 §4.16 (default: the language of the proposed item) |
+| 18 | Where `proof.change.measure` stores the before-and-after result of a Brain change without a suggestion. | 18 §4.9; `change_log.measurement` |
+| 18 | The language of improvement-suggestion texts (report recommendations are German and English). | 18 §4.16 (the language of the store owner's account, else German) |

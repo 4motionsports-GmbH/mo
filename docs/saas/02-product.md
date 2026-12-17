@@ -49,6 +49,7 @@ The English term is used in the specification and in code. The German term is th
 | Advice rule | Beratungsregel | A Brain item: what to do in a situation |
 | Interview | Einarbeitung | The merchant teaches the advisor in a guided dialogue |
 | Rehearsal | Probeberatung | Simulated shoppers test a Brain version |
+| Sign-off | Abnahme | An owner's or admin's decision that a rehearsal run counts for the go-live gate („Probeberatung abnehmen“) |
 | Answer queue | Offene Fragen | Questions the advisor could not answer |
 | Guided selling | Produktfinder | A fixed question flow ending in a recommendation |
 | Vertical pack | Branchenpaket | One industry's knowledge as versioned data |
@@ -67,6 +68,7 @@ The English term is used in the specification and in code. The German term is th
 | Desk item | Vorschlag | One proposed action awaiting a decision |
 | Approval | Freigabe | A named staff member's decision to send a draft |
 | Offer | Angebot | A single-use code limited to the products shown |
+| E-mail tool | Newsletter-Tool | The merchant's own e-mail marketing service, such as Klaviyo or Shopify Email |
 | **Trust** | | |
 | Trust | Recht & Sicherheit | Module: consent, deletion, retention, audit; its screen is the legal centre |
 | Consent | Einwilligung | Agreement to e-mail marketing; one state, shared with Shopify |
@@ -83,10 +85,12 @@ The English term is used in the specification and in code. The German term is th
 | Pooled comparison | Shop-Vergleich | Aggregates of the opted-in shops of a pack |
 | Benchmark | Branchenwert | A pooled figure next to the shop's own |
 | Improvement suggestion | Verbesserungsvorschlag | A proposed Brain change with the number it rests on |
+| Weekly digest | Wochenbericht | The Monday mail to staff of section 4.2 |
 | **Plans** | | |
 | Plan | Tarif | Free, Start, Grow, Scale, Enterprise |
 | Allowance | Kontingent | Conversations and AI mails included per period |
 | Top-up | Aufstockung | An approved extra block of allowance |
+| Plan offer | Tarifangebot | Terms an operator prepares for one shop („Tarifangebot annehmen und live schalten“) |
 
 "Tier" is never used alone. "Persona" means the advisor's persona only: section 4.1 has "roles", the rehearsal "simulated shoppers".
 
@@ -375,10 +379,10 @@ Advisor, Brain and Customers are the entry product; Desk, Campaigns and Proof ar
 | | Vertical packs | `general`, pilot packs | same | further packs | pack plays, contributed rules |
 | | Answer queue with publishing to product pages †; improvement suggestions with measured effect † | – | – | ● | ● |
 | | Brain published to external agent channels | – | – | – | if Shopify offers a way |
-| Customers | Mirror, order ledger, facts, lifecycle stage, value tier | – | ● | ● | ● |
+| Customers | Mirror, order ledger, facts, lifecycle stage, value tier | customer rows for linked visitors and captured addresses; order ledger of the last 60 days | ● | ● | ● |
 | | Customer X-ray | – | ● | free before payment | ● |
 | | List, detail, timeline, AI profile | – | ● | + questions about a customer | ● |
-| | Identity: link codes, merge | – | ● | + customer account extension | ● |
+| | Identity: link codes, merge | visitor links through the sign-in grant | ● | + customer account extension | ● |
 | | Tags and segments written to Shopify | – | – | ● | ● |
 | Desk | Drafts with checks; approve, edit, skip, schedule | – | list | + keyboard mode | + autopilot |
 | | Plays | – | 3 | 8 | + pack plays |

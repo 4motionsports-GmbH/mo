@@ -148,7 +148,7 @@ A deep link carries no shop (AUT-002). A record that is not in the active shop r
 | `error` | Retry button, `request_id` to copy | „Das hat nicht geklappt.“ · „Erneut versuchen“ · „Fehler-ID“ | "That did not work." · "Try again" · "Error ID" |
 | `not_configured` | One button to the place that fixes it | „Zum Senden fehlt noch die Absender-Domain.“ · „Jetzt einrichten“ | "Sending needs a sender domain first." · "Set up now" |
 | `not_entitled` | Feature, lowest plan, link | „Der Eingang ist ab dem Tarif Start enthalten.“ · „Tarife ansehen“ | "The Desk is included from the Start plan." · "View plans" |
-| `not_permitted` | Who can grant access | „Für diesen Bereich fehlt Ihnen die Berechtigung. Wenden Sie sich an {{owner}}.“ | "You do not have permission for this area. Ask {{owner}}." |
+| `not_permitted` | Who can grant access | „Für diesen Bereich fehlt Ihnen die Berechtigung. Wenden Sie sich an {owner}.“ | "You do not have permission for this area. Ask {owner}." |
 
 States render through `StateBlock` inside the list or panel area. `not_entitled` follows `entitled(shop, key)`, `not_permitted` follows `can()`. A failing panel shows `error` inside itself while the rest of the screen renders. A screen whose module flag is off has no navigation entry and answers `not_found`.
 
@@ -306,7 +306,7 @@ The order follows the working day: act, look up, teach, measure, configure. An e
 
 | # | Key | German | English | Badge |
 | --- | --- | --- | --- | --- |
-| 1 | `home` | Start | Home | — |
+| 1 | `home` | Übersicht | Home | — |
 | 2 | `desk` | Eingang | Desk | Open items |
 | 3 | `customers` | Kunden | Customers | — |
 | 4 | `conversations` | Gespräche | Conversations | Open handovers |
@@ -324,7 +324,7 @@ Routes are below `/app`. "W" marks a workspace.
 
 | Screen (English · German) | Route | Module | Phase | Purpose · main actions |
 | --- | --- | --- | --- | --- |
-| Home · Start | `/` | all | P1 | State, attention items, figures, the set-up checklist until hidden · open an item, continue set-up |
+| Home · Übersicht | `/` | all | P1 | State, attention items, figures, the set-up checklist until hidden · open an item, continue set-up |
 | Set-up · Einrichtung | `/setup` | onboarding | P1 | The set-up wizard of [`20-onboarding.md`](./20-onboarding.md), a page, not a workspace (20 7.1) · continue, skip, correct, test, request go-live |
 | Outreach set-up · Einrichtung Mailversand | `/setup/outreach` | onboarding | P2 | Sending domain, sender, first play · continue, recheck |
 | Desk · Eingang | `/desk` | outreach | P2 | Proposed actions by urgency · start review, filter, check now, assign |
@@ -371,7 +371,7 @@ Routes are below `/app`. "W" marks a workspace.
 | Campaigns | Detail: audience rule with funnel (matched → with consent → after caps and suppression → control group), brief, offer, schedule, results. | "Start" confirms with recipient count and allowance use. Drafts are reviewed in the Desk review with `campaign=<id>`. |
 | Proof | One headline figure, cost, pay-back, the running test's verdict in words („Noch kein Urteil — voraussichtlich in n Wochen“), one trend chart; the attribution window and the gross margin are set here ([`18-proof.md`](./18-proof.md) 6). | Every figure has an InfoTip with its definition. No figure is written by a model. A new test shows the expected time to a verdict before it starts. |
 | Trust | Checklist: obligation, state (done, action needed, not applicable), link. | A missing confirmation is an attention item and disables sending. |
-| Health | One card per check: state (ok, warning, failing, not set up), since, the owner module's message, action. P1: Shopify connection (messages in chapter 10), catalog sync, widget visible on the live theme, AI route. P2: customer import, sending domain, bounce and complaint rate, write-backs to Shopify. | A failing check is an attention item. |
+| Health | One card per check: state (ok, warning, failing, not set up), since, the owner module's message, action. P1: Shopify connection (messages in chapter 10), catalog sync, widget visible on the live theme, AI route, privacy-policy block found (from go-live, [`20-onboarding.md`](./20-onboarding.md) 4.8). P2: customer import, sending domain, bounce and complaint rate, write-backs to Shopify. | A failing check is an attention item. |
 | Plan and usage | Plan card (price, trial days left, next charge); allowance bars (used, included, projected at period end); top-ups and cap; AI cost of the period; plan comparison; invoices link to Shopify. | Upgrade, downgrade and cancellation work without contacting support, as Shopify's review requires. |
 
 ### 7.4 Settings and Trust pages
@@ -385,7 +385,7 @@ Routes are below `/app`. "W" marks a workspace.
 | Notifications · Benachrichtigungen | `/settings/notifications` | Own mail types, digest time, colour scheme, shortcuts | P1 |
 | Sending · Versand | `/settings/sending` | Sending domain, sender identities, link host, quiet hours, frequency cap | P2 |
 | Integrations · Integrationen | `/settings/integrations` | Route to the e-mail tool, API keys, webhooks | P3 |
-| Agreement · Auftragsverarbeitung | `/trust/agreement` | Agreement version, acceptance, PDF, sub-processors; the pooling clause with the standing holdout ([`18-proof.md`](./18-proof.md) 6, O38 c) | P1 |
+| Agreement · Auftragsverarbeitung | `/trust/agreement` | Agreement version, acceptance, PDF, sub-processors; an announced change with the objection ([`15-trust.md`](./15-trust.md) TRU-071); the pooling clause with the standing holdout ([`18-proof.md`](./18-proof.md) 6, O38 c) | P1 |
 | Legal texts · Rechtstexte | `/trust/texts` | Consent texts per country and language, versions, confirmations | P1 |
 | AI notice · KI-Hinweis | `/trust/ai` | What shoppers are told about the AI; read-only | P1 |
 | Data requests · Datenanfragen | `/trust/requests` | Requests with deadline · export, erase | P1 |
@@ -422,7 +422,7 @@ Hostname `ops.{{domain}}`, reachable only inside the operator VPN through `mon-1
 
 Support view:
 
-1. The operator opens a shop, chooses "Start support view" and types the reason. Chapter 21 creates the impersonation, its role (`viewer`) and its time limit.
+1. The operator opens a shop, chooses "Start support view" and types the reason. Chapter 21 creates the impersonation, its role (`viewer`, or `editor` where [`21-auth.md`](./21-auth.md) 4.4 allows it) and its time limit.
 2. The merchant app renders under `ops.{{domain}}/support/app/*` in the standalone shell with the banner of ADM-047.
 3. The owners get the `support.view` mail; the audit log shows the view as "Support" with the reason.
 4. An act that AUT-023 refuses has no control in a support view.

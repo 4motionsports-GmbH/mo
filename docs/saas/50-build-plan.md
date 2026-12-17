@@ -402,11 +402,13 @@ The work packages follow in build order.
 - `audit_log` and `platform_audit_log`; `platform.audit` as their only writer, inside the transaction of the change, with ids and codes only and the audit-event registry (AUT-062); run-time roles get `INSERT` and `SELECT` only (AUT-063); `db.asPlatform` writes `auth.platform_access` here with its reason, caller and the shop ids touched.
 - `shop_settings` and `shop_settings_history` with the registry in `packages/platform/settings`; `feature_flags` and `shop_feature_flags` with the flag registry (04 §14, §15).
 - `alerts` and `platform.alert(code, …)` upserting by `dedupe_key`, with the code registry `packages/platform/alerts/registry.ts` (paging follows in WP-0.33).
+- `audit_purge(before)` (01 §6): a `security definer` function owned by `app_migrator`, executable by `app_platform` only, deleting the audit rows older than `before` and refusing a `before` later than `now()` minus 24 months; `platform.retention.run` (WP-1.63) calls it.
 - `rate_limit_buckets`, reached by the tenant role only through `rate_limit_hit(bucket, key, limit, window)`, a `security definer` function owned by `app_migrator` with a fixed `search_path`, and the limiter of 21 §4.10 (two weighted fixed windows behind an in-process counter, keys with shop and `ip_hash`); buckets `webhook.invalid` and `auth.factor.fail`; a fault of the limiter lets the request pass and raises `auth.limiter_fault` (AUT-055).
 
 **Done when:**
 - An audit row written inside a transaction disappears with its rollback.
 - `UPDATE` and `DELETE` on both audit tables fail for `app_tenant` and `app_platform`.
+- `audit_purge` refuses a `before` later than `now()` minus 24 months, and `app_tenant` cannot execute it.
 - A setting write with an unknown key or an invalid value is refused, and every accepted change leaves a history row.
 - With the limiter's store failing, requests pass and `auth.limiter_fault` is raised.
 - A `db.asPlatform` call for shop A that resolves shop B through `tx.touchShop` leaves one audit row naming both; a scan across shops leaves `details.scope = all_shops`.
@@ -877,18 +879,20 @@ The work packages follow in build order.
 | Size | M (about a day) |
 | Depends on | WP-0.16, WP-0.28, WP-0.32 |
 | Chapters | [`21`](./21-auth.md) §4.4; [`04`](./04-api.md) §7, §8; [`19`](./19-admin-app.md) §7.5; [`40`](./40-infrastructure.md) §4.3 |
-| Requirements | AUT-021, AUT-024, ADM-045 |
+| Requirements | AUT-021, AUT-024, ADM-045, AUT-069 |
 | Needs from the owner | The second operator and the holder of the offline recovery key (O31, O2 f) |
 
 **Build:**
 - The service `admin-ops` (`ADMIN_SURFACE=ops`) on the private address behind `mon-1`, with own components and no third-party script (ADM-045).
 - The Better Auth instance of `ops.{{domain}}`: `/auth/sign-in`, `/auth/enrol/<token>`, `/auth/enrol`, `/auth/verify`, `/auth/sign-out` (04 §7); passkey with user verification plus TOTP, no e-mail link; cookie `__Host-ops_session` with the lifetimes of 21 §4.1; tables in schema `auth`, reached through the adapter on `app_auth` (AUT-021); the migration also adds the user foreign key of `memberships` that WP-0.09 left out.
 - `pnpm ops:operator-create <address>` (enrolment URL valid 30 minutes) and the break-glass `pnpm ops:operator-reset`, both audited (AUT-024).
+- `platform.auth.cleanup` (hourly, on the queue of WP-0.20) deleting expired sessions, verifications and rate-limit rows by the windows of AUT-069; the link codes, invitations and orphan accounts join it with their tables.
 
 **Done when:**
 - On staging the operator console answers only through the VPN, and sign-in needs passkey and TOTP (Playwright with a virtual authenticator).
 - Two operator accounts exist on staging; the reset command restores access for an operator who lost both factors and leaves an audit row.
 - Five failed factor attempts slow that factor through `auth.factor.fail` and never disable the account.
+- On the fixture clock, a session 31 days past `expires_at` and a verification 25 hours past it are gone after the next `platform.auth.cleanup` run; an active operator session stays.
 
 ### WP-0.37 — Compliance topics and uninstall
 | | |
@@ -2063,6 +2067,7 @@ The work packages follow in build order.
 - Impersonation from `/tenants` with a typed reason and a 60-minute limit; personal data additionally needs the merchant's grant through `/app/api/support-access` (AUT-022).
 - The support view showing shop name and `auth.support.banner` on every screen (ADM-047), masking every `contact`, `content`, `behaviour` and `sensitive` field while `support.access_until` is not in the future (ADM-048).
 - Refusal of sends, approvals, attestations, billing and team changes, exports and key creation under impersonation (AUT-023).
+- The role choice at the start: `editor` only for a concierge shop whose set-up wizard is not `completed`, or for any shop by an `operator_admin`, audited with the reason (21 §4.4).
 - `data.personal.read` audited for every read of one person's data by a member, operator or signed-in shopper, at most once per actor, subject and hour (SEC-021).
 
 **Done when:**
@@ -2183,19 +2188,21 @@ The work packages follow in build order.
 | Size | L (about two days) |
 | Depends on | WP-1.31, WP-0.40 |
 | Chapters | [`15`](./15-trust.md) §4.16; [`41`](./41-privacy-security.md) §4.3, §4.5, §4.6, §4.12; [`31`](./31-docs.md) §4.13 |
-| Requirements | TRU-062, TRU-063, TRU-064, SEC-001, SEC-002, SEC-003, SEC-007, SEC-015, SEC-037, DOC-032, DOC-033, DOC-034 |
+| Requirements | TRU-062, TRU-063, TRU-064, SEC-001, SEC-002, SEC-003, SEC-007, SEC-015, SEC-037, DOC-032, DOC-033, DOC-034, TRU-071 |
 | Needs from the owner | The processing agreement, its plain-language summary and the terms from the lawyer (O6); the audit clause (O36 c); the company seat (O36 d); O37 (a) |
 
 **Build:**
 - `processing_agreements`; importing or storing customer, order or conversation data waits until an owner, or an admin who ticks that they may sign, has accepted the current version shown beside its summary (TRU-062); no own purpose beyond pooled figures (SEC-001).
 - Contract documents as immutable folders `packages/modules/trust/legal/<doc>/v<N>/` in German and English with `meta.json` (DOC-032); `material` unless recorded `editorial`, with CI refusing a material version effective under 30 days after its announcement (DOC-033); every version at a stable URL with a comparison (DOC-034).
 - Announcements of a new agreement version or sub-processor 30 days ahead with a way to object; chain changes within 3 working days (TRU-063, SEC-015).
+- The objection on `/app/trust/agreement` (`object`, `withdraw_objection`) until an announced agreement version or sub-processor change takes effect, with its audit rows and the operator alert `trust.agreement_objected`, offering the charge-free end through the switching path of 41 §4.17 (TRU-071).
 - `packages/db/inventory.ts` mapping every personal table to a data class, CI failing on a gap (SEC-007, completing what WP-0.13 prepared).
 - The legal centre generating per shop and language the agreement with Annexes 1 to 4, the processor record of Art. 30(2), the privacy-policy block, the sub-processor list and the pre-filled impact assessment (TRU-064, SEC-002, SEC-003, SEC-037).
 
 **Done when:**
 - A customer or order import for a shop without an accepted agreement waits and starts after acceptance.
 - CI refuses a `material` agreement version that takes effect 20 days after its announcement.
+- An objection to an announced sub-processor change is recorded with its audit row and raises `trust.agreement_objected`; after `effective_on` the control is gone and the new version counts as accepted.
 - Annex 1 changes when a table with a personal column is added, without a hand edit.
 - Every legal-centre document renders for fixture shops A and B in both languages.
 
@@ -2318,6 +2325,7 @@ The work packages follow in build order.
 - `support_requests`, created by „Support kontaktieren“ and „Gemeinsam einrichten“ with route or step, last `request_id`, category and level, confirmed by `support_received` (DOC-041); channels and targets from the `support` object of `plans.json` in business hours (DOC-040).
 - `redactSupportText` before storing or forwarding, with the member told (DOC-042).
 - `supportDueAt` as a pure function and `platform.support.check` raising `platform.support_overdue` (DOC-043); `platform.support.forward` to the support mailbox.
+- A request with channel `setup` or `system`, or category `setup`, from a shop whose set-up wizard is not `completed` taking level `email_onboarding` on every plan, and the form offering category `setup` to such a shop (31 §4.16).
 - Closing only with a `resolution`, `docs_gap` naming a slug or `new_page` and opening a documentation task without personal data (DOC-044); the console screen `/support`.
 - The rules of DOC-045 in the support page and the console: no password, code or customer screenshot asked for; personal data only under the grant.
 
@@ -2401,11 +2409,11 @@ The work packages follow in build order.
 | Needs from the owner | O32: requests processed automatically under the agreement's standing instruction (default) |
 
 **Build:**
-- `dsr_requests` due 30 days after arrival from Shopify, `/d` and `/d/<token>` or a member (TRU-040); notices on arrival and 7 days before the deadline (`trust.request`), and an operator alert when overdue (TRU-041).
+- `dsr_requests` from Shopify, `/d` and `/d/<token>` or a member, due at the earlier of arrival + 30 days and the same date one calendar month later, end of day Europe/Berlin (TRU-040); notices on arrival and 7 days before the deadline (`trust.request`), and an operator alert when overdue (TRU-041).
 - The job `trust.dsr.process`: `customers/redact` erases without waiting, `customers/data_request` builds the person's export (TRU-042), replacing the phase 0 "no personal data held" answer of WP-0.37.
 - `/d` and `/d/<token>` acting only for the mailed address and never on `GET` (TRU-043); requests proceed whatever plan, flags, token or shop state before purge (TRU-044).
 - `trust.erasePerson` applying every erasure-plan entry in one transaction and external deletions after commit, idempotent with `done` or `failed`, leaving an `erasure` suppression and, for every trigger except `retention`, an `erasure_tombstones` row with the Shopify customer id and the address hashes as `bytea[]` in the same transaction (TRU-045, TRU-047, TRU-048; 03 R36, R46).
-- `trust.isErased` reading tombstones and erasure suppressions; `linkVisitor` of WP-1.22 refuses an erased Shopify customer id with `{ linked: false, reason: 'erased' }` (CUS-054).
+- `trust.isErased` as 15 §4.11 defines it; `linkVisitor` of WP-1.22 refuses an erased Shopify customer id with `{ linked: false, reason: 'erased' }` (CUS-054).
 - Mail providers asked to forget the address, each provider's forget function verified first (15 §10); a `manual` answer opens the operator task of 15 §10, the alert `trust.erasure_failing` with the request id and the provider, keeping no address (TRU-049); the `/health` action `confirm_provider_deletion` of 04 §8 is the only way to close such an alert, with a reason that cites the provider's written confirmation (audit `trust.provider_deletion.confirmed`).
 - A merchant path for every right of 41 §4.10 without support, inside its deadline (SEC-031).
 
@@ -2415,6 +2423,7 @@ The work packages follow in build order.
 - After an erasure, `linkVisitor` for the erased Shopify customer id answers `{ linked: false, reason: 'erased' }` and the visitor stays unlinked; an erasure with trigger `retention` writes no tombstone.
 - A request is processed for a shop with an expired token and a frozen plan.
 - An overdue request raises the operator alert on the fixture clock.
+- A request received on 31 January is due on 28 February (29 in a leap year); one received on 1 February on 1 March.
 - `/d` and `/d/` pass the link-page check of WP-1.42.
 
 ### WP-1.54 — Hybrid retrieval and the recall gate
@@ -2615,7 +2624,7 @@ The work packages follow in build order.
 | Size | L (about two days) |
 | Depends on | WP-1.53, WP-0.31 |
 | Chapters | [`15`](./15-trust.md) §4.12, §4.13; [`40`](./40-infrastructure.md) §4.7; [`03`](./03-data-model.md) §16 |
-| Requirements | TRU-052..TRU-057, OPS-044 |
+| Requirements | TRU-052..TRU-057, OPS-044, TRU-070 |
 | Needs from the owner | — |
 
 **Build:**
@@ -2624,12 +2633,14 @@ The work packages follow in build order.
 - A failing step alerts and the others run (TRU-055).
 - `trust_journal`: every erasure, withdrawal, objection, suppression and purge written outside the database within 5 minutes by `trust.journal.export` to locations A and C (TRU-056).
 - `trust.journal.replay` from a restore point before the restored database serves a request, wired into the restore runbook (TRU-057, OPS-044).
+- `platform.retention.run` (nightly, TRU-070): the platform tables by their `fixed` windows, each step added with its table, and the audit tables only through `audit_purge`; a failing step raises `trust.retention_step_failed` and the others run.
 
 **Done when:**
 - A window of 0 deletes nothing; "-5" behaves as the default.
 - Shortening a window shows the count and deletes only after 7 days on the fixture clock.
 - An erasure appears in both journal locations within 5 minutes.
 - A restore on staging followed by the replay re-applies an erasure made after the restore point.
+- On the fixture clock, `platform.retention.run` deletes a `platform_messages` row of day 31 and an audit row older than 24 months and keeps a younger audit row.
 
 ### WP-1.64 — Pack releases and shop packs
 | | |
@@ -2708,6 +2719,7 @@ The work packages follow in build order.
 **Build:**
 - `legal.imprint`, `legal.imprint_url` and `legal.privacy_url` prefilled from the shop's policies, an extracted value kept only if verbatim, each field confirmed by an owner or admin (ONB-038).
 - The privacy-policy block with a copy button, a search for its marker sentence, and the `privacy_notice` attestation only on confirmation (ONB-039).
+- The question about a legal-text service, the check of `legal.privacy_url` for the marker after normalising whitespace and quotes, and from go-live the weekly read of `onboarding.policies.read` driving the Health check and the alert `onboarding.privacy_block_missing` (20 §4.8).
 - Attestations `capture_service` per language on one screen, and `capture_marketing`, `doi_mail` and `confirm_page` on a skippable second screen (ONB-040).
 - The AI notice, label and marker shown as shoppers see them, unchangeable (ONB-041); each legal screen explaining in at most three sentences, the full document one click away (ONB-042).
 - Mail previews in a sandboxed frame without script permission and with inert links (ADM-018, AUT-061).
@@ -2899,6 +2911,7 @@ The work packages follow in build order.
 **Build:**
 - The AI-literacy acknowledgement before the wizard's first attestation (ONB-015).
 - Acceptance of the processing agreement by an owner or an admin with the authority confirmation; „Später“ keeping every data-storing step waiting (ONB-016).
+- The required field „Vertragspartner (Firma wie im Impressum)“ on screen 1.3, prefilled from the company of Shopify's billing address or the store name, writing `legal.imprint.company` and kept in the attestation's `text_snapshot` (20 §4.4).
 - The detections of 20 §4.4 from `onboarding.policies.read` and `onboarding.storefront.scan`, each with its source and a correction control, corrections winning over later detections (ONB-018); the scan as at most one public GET (10 s, 2 MB, 3 redirects), keeping only detected values and never blocking (ONB-019).
 - The pack suggestion of `brain.suggestPack` with its share of matching products, or another released pack, or `general` (ONB-020).
 
@@ -2979,7 +2992,7 @@ The work packages follow in build order.
 
 **Build:**
 - `onboarding.metrics.compute` nightly into `onboarding_metrics`: per wizard and step, reached, done, skipped and median hours, time to first value and to live, without `review-demo` and internal shops (ONB-076); the console view `/onboarding`.
-- `onboarding_stalled` after 7 days without progress in a concierge shop (ONB-077).
+- `onboarding.stalled` after 7 days without progress in a concierge shop (ONB-077).
 - Reinstall before purge keeping finished content steps and repeating shop test, plan and go-live at `test`; after purge a fresh wizard without a second trial (ONB-080).
 - Invited users' memberships suspended after a reinstall until an owner reactivates them (AUT-029).
 - `/settings/general` explaining an uninstall and offering the export first (ONB-082).
@@ -2987,7 +3000,7 @@ The work packages follow in build order.
 **Done when:**
 - A reinstall on day 10 keeps the Brain steps done and returns to the shop test.
 - The nightly metrics exclude the internal shop.
-- A stalled concierge shop raises `onboarding_stalled` on day 7 of the fixture clock.
+- A stalled concierge shop raises `onboarding.stalled` on day 7 of the fixture clock.
 
 ### WP-1.81 — Test mode, Try it, shadow runs and candidates
 | | |
@@ -3063,6 +3076,8 @@ The work packages follow in build order.
 - Shoppers drawn from the active pack version, kept only when an available product carries their need keys, with budgets from those products' prices (BRN-035); a run turned `stale` when the draft's `items_hash` changed (BRN-036).
 - Corrections on a turn become proposals with origin `rehearsal` naming conversation and turn (BRN-037); retrieval questions count for ADV-053 only after a member confirmed or corrected them (BRN-038).
 - `brain.goLiveStatus` reporting `ready` only when every condition of 13 §4.9 holds (BRN-039); the quality score recorded and not blocking while `brain.rehearsal.score_gate` is off (BRN-040).
+- Each simulated conversation counted on the meter `rehearsal_conversations` from P1; before P3 and in concierge mode a run beyond the allowance starting and raising `billing.rehearsal_over_allowance` (22 §4.5).
+- A finished run holding a system flag opening one `support_requests` row with channel `system` and granted goodwill units of its size by rule; failed conditions and flags shown with the copy of 13 §7 (13 §4.9, 22 §4.5).
 
 **Done when:**
 - A rehearsal on fixture shop A produces conversations whose simulated budgets match the available products' prices.
@@ -3144,6 +3159,7 @@ The work packages follow in build order.
 - The persona screens of 20 §4.6 with every field prefilled, so „Passt so“ finishes each in one click (ONB-026).
 - `brand.address_form` on its own screen, `formal` preselected, one shopper-facing sample per option (ONB-027).
 - Colours and logo from the brand probe of the first shop test, filling only tokens no person has set (ONB-028).
+- Before the first go-live and after a signed-off run, a `brand.*` change asking first and, once confirmed, granting the new run's units as goodwill; the probe link opening the colours only (20 §4.6, 22 §4.5).
 
 **Done when:**
 - Each persona screen can be finished with one click.
@@ -3223,6 +3239,7 @@ The work packages follow in build order.
 - `onboarding.goLiveCheck` in the transaction of every change to `live`, else `go_live_blocked` naming each missing condition (ONB-052).
 - Step 8 opening only when nothing but the plan is missing (ONB-053).
 - In concierge mode the operator's offer shown and accepted with `accept_offer`; a pilot's paid time starting at go-live, not at signing (ONB-054, BIL-041).
+- A concierge shop without an `offered` subscription told on screen 8.1 that its offer is being prepared, with `onboarding.offer_missing` raised until one exists; no offer withdrawn after 30 days while the wizard is open (20 §4.10, 22 §4.4).
 - On return with the subscription `ACTIVE`, the check re-run and `live` set only if it passes, recording who asked (ONB-056).
 - No workflow requiring two different staff members, checked over the go-live path (PRD-006).
 
@@ -4765,6 +4782,7 @@ The work packages follow in build order.
 - Extra shops behind `billing.extra_shops`: an `operator_admin` links a shop into an organisation on the written request of both owners; each extra shop holds its own subscription at 50 % of the plan price with its own allowances.
 - `GET` and `POST /auth/shops` for users with several active memberships, and the shop switcher in the account menu of the standalone shell.
 - The set-up service behind `billing.setup_service`: €990 as a one-time charge, waived with annual Grow, Scale or Enterprise.
+- Intent `book_setup_service` on `/app/plan`: a Shopify one-time app charge the merchant approves (none when waived), then a `setup` support request and the switch to mode `concierge`; audit `billing.setup_service.booked` (22 §4.12).
 
 **Done when:**
 - A user with two memberships chooses a shop at `/auth/shops` and lands in that shop; without a membership the page `auth.no_shop` shows.
@@ -5385,7 +5403,7 @@ Numbering continues from part 1 (PG27 on), and each gap is closed the same way: 
 
 | # | Gap | Packages | How this plan handles it | Status |
 | --- | --- | --- | --- | --- |
-| PG27 | [`02`](./02-product.md) §7 puts the Shopify side of erasure in phase 2, and [`10`](./10-shopify-app.md) §1 lists outbox kinds for tags and erasure in phase 2, while TRU-051 and 10 §4.2 and §4.9 put erasure at Shopify and its scope `write_customer_data_erasure` in phase 3; 10 §4.9 also tags `customer.tags` P2, against CUS-060 (P3) and 02 §7 (tags written to Shopify in phase 3) | WP-2.06, WP-3.26, WP-3.25 | The plan follows the requirement tags: the erasure scope, erasure at Shopify and tag writing are phase 3. 02 §7 and 10 §1 and §4.9 are aligned before WP-3.26 | closed: 02 §7; 10 §1, §4.2, §4.9 |
+| PG27 | [`02`](./02-product.md) §7 puts the Shopify side of erasure in phase 2, and [`10`](./10-shopify-app.md) §1 lists outbox kinds for tags and erasure in phase 2, while TRU-051 and 10 §4.2 and §4.9 put erasure at Shopify and its scope `write_customer_data_erasure` in phase 3; 10 §4.9 also tags `customer.tags` P2, against CUS-060 (P3) and 02 §7 (tags written to Shopify in phase 3) | WP-2.06, WP-3.26, WP-3.25 | The plan follows the requirement tags: the erasure scope, erasure at Shopify and tag writing are phase 3. 02 §7 and 10 §1 and §4.9 are aligned before WP-3.26 | closed: 02 §7; 10 §1, §4.2, §4.9; 03 `shopify_outbox.kind` (`customer.tags` P3) |
 | PG28 | `platform.dedicated_database` is an Enterprise entitlement tagged P3 ([`04`](./04-api.md) §16, [`22`](./22-billing.md)), while [`40`](./40-infrastructure.md) §1 places the dedicated database in phase 4, and no table or file maps a shop to its connection ([`03`](./03-data-model.md) §19, K5) | WP-4.11 | Built in phase 4 with size L. 04 §16 and 22 move the key to P4 (or 40 moves the database to phase 3), and 03 names the mapping before WP-4.11 | decided, being applied: P4 (22 §4.2 has it; 04 §16 and 03 §19 K5 not yet) |
 | PG29 | 04 §12 tags the hourly job `trust.doi.expire` P2, while TRU-015 (P1) needs it to return an expired `pending` consent to `not_subscribed` | WP-1.52 | WP-1.52 builds the job with TRU-015; 04 §12 retags it P1 first | decided, being applied: P1 (04 §12.3 not yet) |
 
