@@ -29,13 +29,13 @@ Sections 1 to 11 define the HTTP surfaces. Jobs, events, settings, flags, entitl
 | Surface | Credential | Checks | On failure | Owner |
 | --- | --- | --- | --- | --- |
 | Widget API | `Authorization: Bearer <bootstrap token>`: JWT, EdDSA, purpose `BOOTSTRAP`, 10 minutes, held in widget memory only | Signature by `kid`; `aud = widget.api`; `exp` with 30 s leeway; shop active; `ep = shops.token_epoch` (cached 30 s); origin; limits. A running stream is not cut at expiry | `401 unauthenticated`; `401 token_expired` (bootstrap again); `403 shop_inactive`; `403 origin_not_allowed` | 21 4.6 |
-| Session exchange | The bootstrap grant (JWT, EdDSA, purpose `PROXY_GRANT`, 120 s) in the body | Signature; `aud = widget.session`; `exp`; one redemption of `jti` when it links a customer | `401 grant_invalid`; `409 grant_used` | 21 4.6 |
-| App Proxy | Shopify's query signature with `timestamp` | HMAC-SHA256 over the sorted parameters; ±300 s; active installation | `401 proxy_signature_invalid`; `401 proxy_timestamp_stale`; `404 shop_not_installed` | 10 4.11 |
-| Shopify webhooks | `X-Shopify-Hmac-Sha256` over the raw body | Constant-time HMAC with the secret of each registered app record; the previous secret for 24 hours after a rotation | `401 webhook_signature_invalid`, nothing stored | 10 4.5; 21 4.7 |
+| Session exchange | The bootstrap grant (JWT, EdDSA, purpose `PROXY_GRANT`, 120 s) in the body | Signature; `aud = widget.session`; `exp`; one redemption of `jti` for every grant that carries `sc` (21 4.6) | `401 grant_invalid`; `409 grant_used` | 21 4.6 |
+| App Proxy | Shopify's query signature with `timestamp` | HMAC-SHA256 over the sorted parameters with the secret of the installation's app record (AUT-067); ±300 s; active installation | `401 proxy_signature_invalid`; `401 proxy_timestamp_stale`; `404 shop_not_installed` | 10 4.11 |
+| Shopify webhooks | `X-Shopify-Hmac-Sha256` over the raw body | Constant-time HMAC with the current and previous secret (24 hours after a rotation) of the shop's own app record only (AUT-067) | `401 webhook_signature_invalid`, nothing stored | 10 4.5; 21 4.7 |
 | Mail-provider webhooks | The provider's signature (`MAIL_WEBHOOK_SECRET_<PROVIDER>`) | Adapter's verification; a signed timestamp older than 5 minutes is refused | `401 webhook_signature_invalid` | 17 4.10; 21 4.7 |
 | Website forms; web pixel | None | Proof-of-work (forms); CORS (forms); origin (pixel); rate limits | `challenge_required`; `rate_limited` | 30; 18 |
 | Link hosts | Signed token `v1.<kid>.<payload>.<mac>` in the path; `/o/` and `/m/` carry stored random tokens | HMAC-SHA-256 for the path's purpose; expiry; row state | Static page `link_invalid` (410); after the purge `shop_gone` (410) | 21 4.7 |
-| Merchant app, embedded | Shopify session token (JWT, HS256, 1 minute) as Shopify's package expects | Shopify's package (AUT-007); `dest` → shop (no row, or an uninstalled or purged shop: the install flow of 10 4.3 runs first); membership | `401 session_token_invalid`; `403 shop_inactive` (Shopify refused the token exchange for this shop); page `auth.blocked` (403) for a suspended member | 21 4.2 |
+| Merchant app, embedded | Shopify session token (JWT, HS256, 1 minute) as Shopify's package expects | Shopify's package (AUT-007); `aud` = the app record of `dest`'s installation (AUT-067); `dest` → shop (no row, or an uninstalled or purged shop: the install flow of 10 4.3 runs first); membership | `401 session_token_invalid`; `403 shop_inactive` (Shopify refused the token exchange for this shop); page `auth.blocked` (403) for a suspended member | 21 4.2 |
 | Merchant app, standalone [P2] | Cookie `__Host-session` (idle 7 days, absolute 30 days) | `requireAccountSession`: realm, expiry, user not disabled, assurance `strong`, active shop, active membership | Redirect to `/auth/sign-in`; fetch: `401 unauthenticated`; `403 membership_suspended` | 21 4.3 |
 | Every merchant-app action | The principal above | `can(principal, permission)`; step-up within 12 hours for a `sensitive` key; `entitled(ctx, key)` | `403 forbidden`; `403 stepup_required`; `403 not_entitled` | 19 4.6; 21; 22 |
 | Own sign-in | None; then link tokens and the library's factors | Buckets `auth.link.request`, `auth.factor.fail` | Pages that answer identically; `429 rate_limited` | 21 4.3 |
@@ -88,12 +88,12 @@ Authentication: the grant in the body, no bearer token. Limits: `widget.session`
 | --- | --- |
 | Request | `grant` string (JWT `PROXY_GRANT`); `visitor_key?` string (base64url of 128 bits, 22 characters); `challenge?` string (ALTCHA solution, only in the retry after `challenge_required`) |
 | Response `200` | `token` string (JWT `BOOTSTRAP`: `aud: "widget.api"`, `sub` visitor id, `shop`, `pl`, `sc?`, `ep`, `tst`, `iat`, `exp`); `expires_in` `600`; `proof_level` integer `0` `anonymous`, `1` `email_claimed`, `2` `shop_session`, `3` `customer_account` [P3]; `visitor_key?` (only when a new key was issued); `visitor_rotated` boolean (the key was replaced: WGT-016); `consent_card_due` boolean [P2] (`trust.consentCardDue`, only at level 2) |
-| Effects | The visitor is found by `sha256(visitor_key)` in the grant's shop, else created with a new key. A grant with `tt` creates an `is_test` visitor carrying that `test_token_id`. `decideShopperLink` (21 4.6) then keeps, renews, links (insert into `identity_link_codes`, `customers.linkVisitor`), ends (`shop_logout`) or hands over (key revoked, new visitor) |
+| Effects | The visitor is found by `sha256(visitor_key)` in the grant's shop, else created with a new key. A grant with `tt` creates an `is_test` visitor carrying that `test_token_id`. A grant with `sc` first inserts its `identity_link_codes` row (a conflict: `409 grant_used`, nothing changed); `decideShopperLink` (21 4.6) then keeps, renews, links (`customers.linkVisitor`), ends (`shop_logout`) or hands over (key revoked, new visitor) |
 | Errors | `401 grant_invalid`; `409 grant_used` (fetch one new grant, retry once); `409 challenge_required` with `details.challenge` (solve in a worker, retry once); `403 origin_not_allowed`; `403 shop_inactive`; `422 validation_failed`; `429 rate_limited`; `503 service_unavailable` |
 
 ### `GET /v1/widget/challenge`
 
-Proof-of-work for the capture and hand-over forms: fetched when a form opens and solved in a worker without user action. Response `200`: an ALTCHA challenge (`algorithm` `SHA-256`, `challenge`, `maxnumber`, `salt` with an expiry of 10 minutes, `signature`). The solution goes into the form's `pow` member and is accepted once.
+Proof-of-work for the capture and hand-over forms: fetched when a form opens and solved in a worker without user action. Response `200`: an ALTCHA challenge (`algorithm` `SHA-256`, `challenge`, `maxnumber`, `salt` with an expiry of 10 minutes and the scope `shop:<shop_id>`, `signature` with the `CHALLENGE` key). The solution goes into the form's `pow` member and is accepted once (21 4.10).
 
 ### `POST /v1/widget/turns`
 
@@ -145,7 +145,7 @@ A repeated `client_message_id` never calls the model (ADV-013): while its turn r
 | --- | --- |
 | `product` | `recommendation_id`, `product_id`, `variant_id`, `title`, `variant_title`, `url` (shop origin), `image` (`url` on Shopify's CDN, `width`, `height`, `alt`), `price` (`amount_minor`, `currency`), `price_note`, `unit_price?`, `reduction?` (`was_minor`, `percent`), `available`, `reason` |
 | `comparison` | `products` (2 or 3 product payloads), `rows[]` (`label`, `values[]` with one value per product) |
-| `cart` | `lines[]` (`variant_id`, `quantity`, `title`, `price`), `total`, `cart_url` (built by `core.buildCartLink`; fallback when the cart endpoints fail) |
+| `cart` | `lines[]` (`recommendation_id`, `variant_id`, `quantity`, `title`, `price`), `total`, `cart_url` (built by `core.buildCartLink`; fallback when the cart endpoints fail) |
 | `suggestions` | `replies[]`: up to 3 texts of at most 60 characters |
 | `contact`, `handover` | `form_id`, `surface` (`capture_marketing` for the contact form, `capture_service` for the hand-over form), `state` (`open`, `sending`, `submitted`, `declined`, `error`) |
 
@@ -221,7 +221,7 @@ Request: `message_id` (an advisor message of this visitor), `rating` (`1` or `-1
 
 ### `POST /v1/widget/events`
 
-Request `{ "events": [...] }`, 1 to 20 items, each `event_id` (uuid), `name` and the members of its name. Response `204`. Unknown names are dropped and counted; a repeated `event_id` within 24 hours is ignored; the time is the server's. Measurement events are sent only under `analyticsProcessingAllowed()`; service events always (12 4.10). Events of a page view without a session exchange wait in memory (at most 20) until the first exchange of that page view and are dropped if none follows (WGT-014).
+Request `{ "events": [...] }`, 1 to 20 items, each `event_id` (uuid), `name` and the members of its name (12 4.10; `cart.added` and `cart.add_failed` once per cart line). Response `204`. Unknown names are dropped and counted; a repeated `event_id` within 24 hours is ignored; the time is the server's. Measurement events are sent only under `analyticsProcessingAllowed()`; service events always (12 4.10). Events of a page view without a session exchange wait in memory (at most 20) until the first exchange of that page view and are dropped if none follows (WGT-014).
 
 | Name | Kind | Members | Effect (18 4.5) |
 | --- | --- | --- | --- |
@@ -248,7 +248,7 @@ Authentication: a bootstrap token with `tst` whose shop has a probe due (the boo
 
 ### `POST /v1/widget/errors`
 
-No token; sent by `navigator.sendBeacon`, so the JSON body arrives as `text/plain`. Request: `shop` (myshopify domain), `loader`, `panel` (or `null`), `code` (at most 64 characters), `page_type`. Response `204` always; an invalid body is dropped. Feeds the metric `widget.error_beacons` (labels `ring`, `release`) that the release promotion of 42 reads. Bucket `widget.errors` (`ip_hash`, 30 per minute); beyond it beacons are dropped silently.
+No token; sent by `navigator.sendBeacon`, so the JSON body arrives as `text/plain`. Request: `shop` (myshopify domain), `loader`, `panel` (or `null`), `code` (at most 64 characters), `page_type`. Response `204` always; an invalid body is dropped. Feeds the metric `widget.error_beacons` (labels `ring`, `release`) that the release promotion of 42 reads. A beacon counts only when the shop is active, `Origin` is one of the shop's `storefront_origins`, and the same `ip_hash` received a bootstrap for that shop in the last 30 minutes (a marker in `rate_limit_buckets`, key `bootstrap.seen:<shop_id>:<ip_hash>`, set at bootstrap); at most 3 counted beacons per `ip_hash`, shop and release per hour. Others are dropped and counted as `widget.error_beacons_rejected`. `edge` keeps the number of distinct `ip_hash` values per release and hour beside these markers, never as a metric label (SEC-026). Bucket `widget.errors` (`ip_hash`, 30 per minute); beyond it beacons are dropped silently.
 
 ### `GET /v1/widget/flows/{key}` [P3]
 
@@ -275,7 +275,7 @@ Query `locale`. Response `200 { "key", "rev", "questions": [{ "key", "label", "o
 
 Owner [`30-site.md`](./30-site.md) 4.8 and 6; no token; CORS only for `https://www.{{domain}}`; P1.
 
-`GET https://api.{{domain}}/v1/site/challenge` — fetched at the form's first focus and solved in a worker. Response `200`: an ALTCHA challenge (`algorithm`, `challenge`, `maxnumber`, `salt` with an expiry of 10 minutes, `signature`). Bucket `site.challenge` (`ip_hash`, 30 per hour) → `429 rate_limited`.
+`GET https://api.{{domain}}/v1/site/challenge` — fetched at the form's first focus and solved in a worker. Response `200`: an ALTCHA challenge (`algorithm`, `challenge`, `maxnumber`, `salt` with an expiry of 10 minutes and the scope `site`, `signature` with the `CHALLENGE` key; a solution is accepted once, 21 4.10). Bucket `site.challenge` (`ip_hash`, 30 per hour) → `429 rate_limited`.
 
 `POST https://api.{{domain}}/v1/site/requests` — contract `SiteRequest`:
 
@@ -304,7 +304,7 @@ Shopify forwards `https://<shop domain>/apps/{{app_handle}}/<path>` to `https://
 
 Rules for both routes:
 
-1. The signature check runs before any other work (AUT-031, SHP-047): every query parameter except `signature`, repeated values joined with `,`, sorted by key, `key=value` pairs concatenated without separator, HMAC-SHA256 with the client secret in lower-case hex, compared in constant time; then `timestamp` within ±300 seconds; then an active installation of `shop`.
+1. The signature check runs before any other work (AUT-031, SHP-047): every query parameter except `signature`, repeated values joined with `,`, sorted by key, `key=value` pairs concatenated without separator, HMAC-SHA256 with the client secret of the installation's app record (AUT-067) in lower-case hex, compared in constant time; then `timestamp` within ±300 seconds; then an active installation of `shop`.
 2. Only `logged_in_customer_id` as a positive integer is read as identity; any other value means nobody is logged in.
 3. Shopify strips cookies; no route uses one. No streaming, no CORS header, `Cache-Control: no-store`. The routes are exempt from the proof-of-work challenge (SHP-027).
 4. Bucket `proxy.bootstrap` (shop + `ip_hash` of the address Shopify forwards): 30 per minute, 300 per hour → `429 rate_limited`; the loader waits for `Retry-After` and removes the widget after 3 failures.
@@ -312,7 +312,7 @@ Rules for both routes:
 
 ### `GET /proxy/bootstrap` (`<proxy_path>/bootstrap`)
 
-P1. Called by the loader at the first interaction, every 8 minutes while the panel is open, when a grant older than 90 seconds is needed, and on `401 token_expired`. A closed panel never polls. A valid bootstrap sets `last_bootstrap_at`.
+P1. Called by the loader at the first interaction, every 8 minutes while the panel is open, when a grant older than 90 seconds is needed, and on `401 token_expired`. A closed panel never polls. A valid bootstrap sets `last_bootstrap_at` (at most once per 10 minutes per shop, AUT-032) and the 30-minute marker `bootstrap.seen:<shop_id>:<ip_hash>` that lets the error beacons of section 2 count.
 
 | Part | Contract |
 | --- | --- |
@@ -388,7 +388,7 @@ One endpoint for every topic; classic HTTPS webhooks declared in `shopify.app.to
 
 | Step | Rule |
 | --- | --- |
-| Verify | HMAC-SHA256 over the raw body against `X-Shopify-Hmac-Sha256`, in constant time, with the secret of each registered app record (the previous secret for 24 hours after a rotation). Failure: `401 webhook_signature_invalid`, nothing stored; bucket `webhook.invalid` (`ip_hash`, 20 invalid signatures per minute → `429` for 10 minutes and an alert) |
+| Verify | HMAC-SHA256 over the raw body against `X-Shopify-Hmac-Sha256`, in constant time, with the current and previous secret (24 hours after a rotation) of the shop's own app record only (AUT-067; the shop is looked up first). Failure: `401 webhook_signature_invalid`, nothing stored; bucket `webhook.invalid` (`ip_hash`, 20 invalid signatures per minute → `429` for 10 minutes and an alert) |
 | Size | At most 5 MB, enforced at the ingress (`413`) |
 | Shop | `X-Shopify-Shop-Domain`, looked up inside `db.asPlatform('shopify_webhook_intake')`; an unknown shop is answered `200` and logged |
 | Store | Insert into `webhook_inbox` with topic, webhook id, `X-Shopify-Triggered-At` and API version, and enqueue `shopify.webhook.process` in the same transaction. `X-Shopify-Webhook-Id` deduplicates; a repeat is answered `200` and changes nothing. Hints for one resource coalesce (singleton key, 5 seconds) |
@@ -439,7 +439,7 @@ Product, collection, order and customer topics are subscribed with `include_fiel
 | `unsubscribed` (a provider-hosted link that cannot be switched off) | — | `trust.applyConsent`, source `provider` |
 | `suppressed` (the provider's own list) | Status `failed` | Suppress for marketing, reason `provider_block` |
 | `failed` | Status `failed` | — |
-| `inbound` [P2] | — | A message to a sending domain: `mail.inbound.forward` re-wraps it for the identity's reply address, at most 50 a day per shop, and nulls the stored payload once the forward is accepted (17 4.13); a probe to `probe.{{link_domain}}`: the loopback check of the sending-domain wizard (17 4.4 step 10) |
+| `inbound` [P2] | — | A message to a sending domain: `mail.inbound.forward` re-wraps it for the identity's reply address under the forwarding rules of 17 4.13 (aligned SPF or DKIM, no spam or virus verdict, attachments removed, sent from `fwd.notify.{{domain}}`), at most 50 a day per shop, and nulls the stored payload once the forward is accepted (17 4.13); a probe to `probe.{{link_domain}}`: the loopback check of the sending-domain wizard (17 4.4 step 10) |
 
 Status ladder: `queued` < `sending` < `accepted` < `delivered` < `bounced`; `refused`, `failed`, `uncertain` and `cancelled` are final. Silence for 24 hours after accepted mails raises `mail.webhook_silent`.
 
@@ -506,16 +506,17 @@ Host `app.{{domain}}`, process `admin` (React Router 7); the same routes render 
 | `/app/plan/confirm` | Shopify's return after a charge | P1 | `billing.plan.view` | Query `charge_id`: `billing.subscription.sync`, the result (`ACTIVE` or `DECLINED`), back to `/app/plan` | — | 22 |
 | `/app/account` | My account · Mein Konto | P2 | The own account; standalone only | Passkeys, second factor, recovery codes, sessions | Adding a factor through `/auth/api/*`; `remove_passkey`†, `remove_totp`†, `new_recovery_codes`†, `revoke_session`†, `sign_out_everywhere`† (own account; step-up) | 21 |
 | `GET /app/api/jobs/:id` | Resource | P1 | A member of the job's shop | `{ id, kind, state (queued, running, done, failed), progress? { done, total }, error_code?, result? }` | — | 19 |
+| `GET /app/api/downloads/<token>` | Resource: every in-app download (report, X-ray and evidence PDFs, exports, the audit export) | P1 | The signed-in actor the token names | Token of purpose `DOWNLOAD`, at most 15 minutes (21 4.7); streams the object through `admin` with `Content-Disposition: attachment` and `Cache-Control: no-store`, never a pre-signed storage URL; an expired token, another actor or a missing object: `404 not_found`; audited as `data.personal.read` when the object holds personal data | — | 21 |
 | `POST /app/api/support-requests` | Resource: help panel, set-up | P1 | Any member | Request: `category` (`setup`, `advisor`, `brain`, `mail`, `billing`, `account`, `privacy`, `security`, `accessibility`, `defect`, `other`), `subject` (at most 200 characters), `body` (at most 4,000; no attachments), `channel` (`form`, `setup`), `route`, `step_key?`, `last_request_id?`, `app_version`. The server adds shop, member, UI language and support level, redacts the body (DOC-042), sets `due_at`, enqueues `platform.support.forward`. Response `201 { "reference": "S-<number>", "due_at" }` | Bucket `support.request` (shop, 10 per hour) → `429`, the form says so | 31 4.16 |
 | `POST /app/api/preferences` | Resource | P1 | The member's own | `color_scheme?` (`system`, `light`, `dark`), `shortcuts_enabled?`, `mail_types_off?` (a mandatory type → `422`), `show_test_data?`; `204` | — | 19 |
 | `POST /app/api/vitals` | Resource | P1 | Any member; no actor stored | `route_id`, `shell` (`embedded`, `standalone`), `metric` (a Web Vitals name), `value`; recorded as OpenTelemetry histograms; `204` | — | 19 |
 | `POST /app/api/ai-literacy`† | Resource: set-up step 1; the dialog before a member's first approval, attestation or publication | P1 | Any member, for themselves | `material_version`; writes the attestation `ai_literacy` (TRU-067, ONB-015); `204` | — | 15 |
 | `POST /app/api/try/turns`† · `POST /app/api/try/turns/:turnId/stop`† | Resource of `/app/brain/try` | P1 | `brain.items.edit` | The widget turn body without `client`, plus `brain` (`draft`, `published`); answered with the stream of section 2; an `is_test` conversation under budget key `test`; contact and hand-over cards submit test rows and send nothing (11 4.15). Errors as on the widget route, plus `ai_budget_exhausted` | — | 11 |
-| `POST /app/api/brain/sources`† | Resource of `/app/brain/edit` (`upload`) | P3 | `brain.items.edit` | `multipart/form-data` with one file: PDF, PNG or JPEG by content sniffing, at most 20 MB and 50 pages (BRN-030); streamed to the private bucket with SSE-C, read by role `ocr`, deleted once its text is stored. Response `202 { "source_id", "job_id" }`; errors `source_too_large`, `source_unreadable` | The ingress allows 25 MB on this route only | 13 |
+| `POST /app/api/brain/sources`† | Resource of `/app/brain/edit` (`upload`) | P3 | `brain.items.edit` | `multipart/form-data` with one file: PDF, PNG or JPEG by content sniffing, at most 20 MB and 50 pages (BRN-030); streamed in chunks under the shop's data key and stored with SSE-C (13 8), read by role `ocr`, deleted once its text is stored. Response `202 { "source_id", "job_id" }`; errors `source_too_large`, `source_unreadable` | The ingress allows 25 MB on this route only | 13 |
 | `POST /app/api/support-access`† | Resource: help panel | P1 | `platform.support_access.grant` S (owner) | `action`: `grant` (`support.access_until` = now + 7 days) or `end` (now); `204` | — | 21 |
 | `GET /app/api/blocks/customer/:id` · `GET /app/api/blocks/order/:id` | Resource: Shopify admin blocks | P3 | Shopify ID token; the viewer's permissions | `:id` is the numeric Shopify id. Customer: lifecycle stage, value tier, consent state, last conversation with outcome, open Desk items, a link into the app. Order: attribution tier and path. At most 64 KB, no promotion (ADM-052) | — | 19 7.6 |
 | `GET /setup/dns/<token>` | Token page for the merchant's IT contact | P2 | Random token, stored hashed (`sending_domains.handoff_token_hash`), 30 days | The DNS records as text with the DNS host's steps | — | 17 4.4 |
-| `GET /setup/reply/<token>` · `POST` | Token page for a reply address | P2 | Random token, stored hashed (`sender_identities.reply_token_hash`) | `GET` shows the address and one button | `POST` confirms the reply address (`reply_confirmed_at`, MSG-017) | 17 |
+| `GET /setup/reply/<token>` · `POST` | Token page for a reply address | P2 | Random token, stored hashed (`sender_identities.reply_token_hash`), 7 days (`reply_expires_at`); the confirming `POST` clears the hash | `GET` shows the address and one button | `POST` confirms the reply address (`reply_confirmed_at`, MSG-017) | 17 |
 
 An invalid or expired token on `/setup/*` answers the page `link_invalid` with status 410 and counts against `link.invalid`.
 
@@ -524,7 +525,7 @@ Error codes by area, in addition to the screen codes `forbidden`, `stepup_requir
 | Area | Codes |
 | --- | --- |
 | Set-up | `go_live_blocked` (409, `details.missing`), `step_locked` (409), `step_changed` (409), `owner_required` (403) |
-| Brain and catalog | `brain_check_failed`, `brain_conflict`, `rehearsal_running`, `answer_duplicate`, `flow_invalid`, `source_unreadable`, `source_too_large`, `catalog_sync_running`, `pack_not_available`, `allowance_reached` |
+| Brain and catalog | `brain_check_failed`, `brain_conflict`, `rehearsal_running`, `answer_duplicate`, `answer_personal_data`, `flow_invalid`, `source_unreadable`, `source_too_large`, `catalog_sync_running`, `pack_not_available`, `allowance_reached` |
 | Customers | `module_not_active`, `scope_missing`, `merge_not_allowed`, `erased`, `xray_recently_computed`, `profile_rejected`, `ask_limit_reached`, `profiling_objected` |
 | Desk, plays, campaigns | `play_not_available`, `play_not_ready`, `already_decided`, `check_failed`, `gate_refused`, `regenerate_limit`, `schedule_out_of_range`, `offer_out_of_range`, `audience_invalid`, `campaign_closed`, `allowance_reached`; the mail codes `needs_own_domain`, `sending_domain_not_ready`, `sender_identity_invalid`, `sending_paused`, `warmup_cap_reached`, `outside_send_window`, `recipient_suppressed`, `gate_stale`, `mail_content_changed`, `mail_footer_incomplete`, `mail_header_missing`, `mail_too_large`, `mail_lint_failed`, `link_target_not_allowed`, `provider_rejected`, `mail_outcome_uncertain` |
 | Sending settings and templates | `needs_own_domain`, `sending_domain_not_ready`, `sender_identity_invalid`, `version_conflict` (409) |
@@ -656,7 +657,7 @@ From P3, `platform.events.dispatch` delivers the merchant-facing domain events o
 | Route | Roles | Answer | Used by |
 | --- | --- | --- | --- |
 | `GET /healthz` | Every role: `edge`, `admin`, `admin-ops`, `worker`, `site` | `200 { "status": "ok", "version": "<YYYY.MM.DD-N>" }` while the process runs; no dependency is checked | The load balancer through Caddy's port 8081, forwarded to `edge`, never `/readyz` (OPS-015), so a database outage never takes link hosts offline |
-| `GET /readyz` | Every role | `200 { "status": "ready", "checks": { "<dependency>": "ok" } }`, or `503` with `"status": "not_ready"` and the failing dependency marked `failing`. Dependencies: the role's database pools; for `worker` also the queue listener (`DATABASE_URL_QUEUE`); `site` has none | kamal-proxy before it switches a deploy (wait for `/readyz`, then drain the old container 30 seconds, `edge` 120); the alert on a role failing `/readyz` for 2 minutes (42) |
+| `GET /readyz` | Every role, on the private interface only; Caddy answers `/readyz` on every public host with `404` | `200 { "status": "ready", "checks": { "<dependency>": "ok" } }`, or `503` with `"status": "not_ready"` and the failing dependency marked `failing`. Dependencies: the role's database pools; for `worker` also the queue listener (`DATABASE_URL_QUEUE`); `site` has none | kamal-proxy before it switches a deploy (wait for `/readyz`, then drain the old container 30 seconds, `edge` 120); the alert on a role failing `/readyz` for 2 minutes (42) |
 
 Maintenance (`pnpm ops:maintenance on`) stops the worker; Caddy answers `app.{{domain}}` and `api.{{domain}}` with `503` and `Retry-After: 300`; link hosts keep working.
 
@@ -665,7 +666,7 @@ Other machine-readable routes:
 | Route | Host | Content | Owner |
 | --- | --- | --- | --- |
 | `GET /.well-known/security.txt` | `www`, `api` | `Contact: mailto:security@{{domain}}`, the policy URL and `Expires`; CI fails 30 days before the expiry (SEC-046, WEB-029) | 41, 30 |
-| `POST /a/` | `www` | The site's cookieless counting beacon (`sendBeacon`): `path`, `utm_source`, `utm_medium`, `utm_campaign`, `referrer_origin`; for events also `event` (`install_click`, `demo_click`, `demo_request_sent`, `contact_request_sent`) and `placement` (`header`, `hero`, `pricing_card`, `helper`, `faq`, `final`). Caddy forwards it to Umami and drops requests with `Sec-GPC: 1` or `DNT: 1` | 30 4.11 |
+| `POST /a/` | `www` | The site's cookieless counting beacon (`sendBeacon`): `path`, `utm_source`, `utm_medium`, `utm_campaign`, `referrer_origin`; for events also `event` (`install_click`, `demo_click`, `demo_request_sent`, `contact_request_sent`) and `placement` (`header`, `hero`, `pricing_card`, `helper`, `faq`, `final`). Caddy forwards it to Umami (rules of 40 4.3 item 6) and drops requests with `Sec-GPC: 1` or `DNT: 1` | 30 4.11 |
 | `GET /site-state.json` | `www` | Build id, commit and the switch values the site was built with; compared hourly with the database, `site.state_mismatch` after 24 hours of difference (WEB-009) | 30 |
 | `GET /robots.txt`, `GET /sitemap-index.xml` | `www` | A sitemap per language with `hreflang` alternates, without `noindex` pages (WEB-043); every non-production deployment serves a `robots.txt` that disallows all and sends `X-Robots-Tag: noindex` (WEB-045) | 30 |
 
@@ -756,6 +757,7 @@ Retries and final failure say "default" where 12.1 applies.
 | `mail.event.process` † | `intake` | `webhook_inbox_id` | Call: mail-provider webhook intake, after the signature check (17 4.10) | group = shop (the internal shop until the message is matched) | provider event id | default | default | 17 | P1 |
 | `mail.domain.verify` | `background` | `sending_domain_id` | Call: a domain added, „Jetzt prüfen“; Schedule: every 60 s for 30 minutes, every 15 minutes until 24 hours, hourly until day 14; a `ready` domain daily (MSG-012) | singleton key `<domain>` | domain id + check time | the schedule is the retry; a `ready` domain fails after 3 checks 10 minutes apart | `stalled` after day 14 (staff notices after 24 hours and 7 days); `dns_failing` pauses marketing and raises `mail.domain_dns_failing` | 17 | P2 |
 | `mail.reputation.evaluate` | `background` | — | Schedule: hourly; Event: each complaint or policy rejection | singleton per shop | shop id + hour | default | default | 17 | P2 |
+| `mail.domain.delegation_check` ᴾ | `platform` | — | Schedule: daily; checks each `parked_zones` row 7 days after the removal, then monthly | singleton | date | default | default | 17 | P2 |
 | `mail.image.sweep` | `background` | — | Schedule: nightly | singleton per shop | image id | default | default | 17 | P2 |
 | `brand.logo.fetch` | `background` | `logo_url` (a storefront asset address, no personal data) | Call: `POST /v1/widget/brand-probe` with a `logo_url`; "Read again" | singleton per shop | shop id + SHA-256 of the URL | default | default; the logo token keeps its previous value | 17 | P1 |
 | `mail.inbound.forward` | `intake` | `webhook_inbox_id` | Call: an inbound mail to a sending domain through the provider's inbound route | group = shop; at most 50 per shop and day | provider message id | default | default; nothing is stored | 17 | P2 |
@@ -894,7 +896,7 @@ A setting is one `shop_settings` row: a key of the registry in `packages/platfor
 | `mail.design` | `classic`; `editorial` [P3] | `classic` | `mail.sending.manage` (S; O A) | Design of rendered mails | 17 | P1 |
 | `proof.attribution.window_days` | Integer 7–60 | `30` | `platform.settings.edit` (O A), intent `window` | Attribution window (O38) | 18 | P1 |
 | `proof.gross_margin` | Decimal 0.05–0.90 | `0.30` | `platform.settings.edit` (O A), intent `margin` | Margin of the pay-back figures | 18 | P1 |
-| `proof.pooling_opt_in` | Boolean | `false` | `proof.pooling.decide` (O A), intent `pooling`; refused without the agreement's pooling clause (`pooling_agreement_missing`) | Joins pooled comparisons | 18 (named in 02) | P2 |
+| `proof.pooling_opt_in` | Boolean | `false` | `proof.pooling.decide` (O A), intent `pooling`; refused without the agreement's pooling clause (`pooling_agreement_missing`) | Joins pooled comparisons | 18 (named in 02) | P1 (rows from P2, 18 4.10) |
 | `proof.standing_holdout_share` | `0`, `0.05`, `0.10` | `0` | `proof.tests.manage` (O A), intent `holdout` | Share held out as a standing control | 18 | P2 |
 | `notifications.digest_time` | `HH:MM`, shop time | `07:30` | `platform.settings.edit` (O A) | Time of both digests | 19 | P1 |
 | `notifications.digest_weekdays` | Array of ISO weekdays 1–7 | `[1,2,3,4,5]` | `platform.settings.edit` (O A) | Days of the desk digest | 19 | P1 |
@@ -947,7 +949,7 @@ A flag is a row in `feature_flags` (platform value) with per-shop overrides in `
 | `mail.inbound_forward` | Operations; boolean | On | Forwarding of mail sent to a sending domain (`mail.inbound.forward`) | Never | 17 [P2] |
 | `proof.stamp_requested_cart` | Gate; boolean | On | Stamp mode `consent_or_requested_cart`; off makes it `consent` in every shop (PRF-003, O38) | Counsel's answer to L3 (41) | 18 |
 | `proof.experiments` | Phase; boolean | Off | Time-boxed tests and the standing holdout | Phase rule | 18 [P2] |
-| `proof.pooling` | Gate; boolean | Off; refuses to turn on without a `cleared` `legal_clearances` row for `pooling.anonymisation` (SEC-051) | Pooled comparisons | The clearance final | 18 [P2] |
+| `proof.pooling` | Gate; boolean | Off; refuses to turn on without a `cleared` `legal_clearances` row for `pooling.anonymisation` (SEC-051) | Pooled comparisons | The clearance final | 18 [P1, off; rows from P2] |
 | `proof.benchmarks` | Gate; boolean | Off; same clearance | Benchmarks | The clearance final and P3 reached | 18 [P3] |
 | `proof.recommendations` | Phase; boolean | Off | Recommended decisions in the report | Phase rule | 18 [P3] |
 | `proof.suggestions` | Phase; boolean | Off | Improvement suggestions | Phase rule | 18 [P3] |
@@ -1052,6 +1054,7 @@ Every code of the error envelope `{ "error": { "code", "message", "request_id", 
 | `brain_conflict` | 409 | The draft changed since it was loaded | Staff | 13 |
 | `rehearsal_running` | 409 | A rehearsal of this shop is running | Staff | 13 |
 | `answer_duplicate` | 409 | An active answer has the same fingerprint | Staff | 13 |
+| `answer_personal_data` | 422 | The question or answer matches the personal-data check (BRN-070) | Staff | 13 |
 | `flow_invalid` | 422 | A guided-selling flow fails its schema or references | Staff | 13 |
 | `source_unreadable` | 422 | An uploaded source cannot be read | Staff | 13 |
 | `source_too_large` | 413 | An upload exceeds the route's limit | Staff | 13 |
@@ -1211,6 +1214,8 @@ Audience: Op = `operator`, Shop = `shop`. "(D)" marks a code, severity or runboo
 | `widget.release_withdrawn` | Above four times `stable`'s rate, or above 10 per 1,000 with 200 bootstraps, for 30 minutes | critical | Op | `widget-rollback` | 42 |
 | `widget.bootstrap_drop` | Bootstraps 60 % below the same hour last week for 30 minutes, with 100 expected | critical | Op | `widget-rollback` | 42 |
 | `catalog.import_failed` | The catalog import or a reconcile of the catalog failed | warning (D) | Shop | `shopify-sync` (D) | 13 |
+| `widget.not_visible` | The Health check „Widget sichtbar“ ("widget visible") of 19 7.3 is red; raised while it stays red (19 10, O44 d) | warning | Shop | `shopify-sync` | 12 |
+| `customers.import_failed` [P2] | The Health check „Kundenimport“ ("customer import") of 19 7.3 is red; raised while it stays red (19 10, O44 d) | warning | Shop | `shopify-sync` | 14 |
 | `catalog.embed_refused` | A quota or billing refusal of the embedding route stops the embed job (BRN-022) | warning (D) | Op | `provider-refused` (D) | 13 |
 | `brain.draft_failed` | Draft generation failed; an empty draft lists every gap | warning (D) | Op | `ai-route-down` (D) | 13 |
 | `brain.pack_upgrade_failed` | A pack upgrade failed after its retries; the shop keeps its pack version | warning (D) | Op | `brain-bad-publication` (D) | 13 |
@@ -1240,6 +1245,7 @@ Audience: Op = `operator`, Shop = `shop`. "(D)" marks a code, severity or runboo
 | `auth.refresh_expiring` | A Shopify refresh token within 30 days of expiry | warning | Op | `shopify-sync` (D) | 21 |
 | `auth.session_flood` (D) | Bucket `widget.session.shop` exceeded: 5 times the shop's median hour of new visitors | warning | Op | `cost-review` | 21 |
 | `auth.invalid_flood` (D) | Bucket `link.invalid` (30 invalid tokens per 10 minutes) or `webhook.invalid` (20 invalid signatures per minute) exceeded for one `ip_hash` | warning | Op | `security-incident` | 21 |
+| `auth.app_record_mismatch` | A Shopify webhook, App Proxy request or session token verifies only with the secret of an app record other than the shop's own; refused (AUT-067) | critical | Op | `security-incident` | 21 |
 | `proof.report_failed` (D) | A monthly report still `failed` after 24 hourly retries | warning | Op | `queue-backlog` | 18 |
 
 ### 18.3 Notification types
@@ -1263,18 +1269,19 @@ Recipients: O owner, A admin, E editor. A type that is not mandatory can be swit
 | `digest.desk` | Daily on `notifications.digest_weekdays`: drafts waiting per play, items expiring today | — | E | No | P2 | 16 |
 | `proof.report` | `proof.report.ready` | info | O A | No | P2 | 18 |
 | `proof.test` | `proof.experiment.concluded` | info | O A | No | P2 | 18 |
+| `brain.answer_unpublished` | An erasure re-check unpublished a published answer (BRN-070) | warning | O A E | No | P3 | 13 |
 | `customers.xray` (D) | `customers.xray.ready`: „Kundenanalyse fertig“ / "Customer X-ray ready" (14 4.1 step 5) | info | O A | No | P2 | 14 |
 | `mail.domain` (D) | `mail.domain.verify` has not verified the sending domain 24 hours and 7 days after the records were shown (17 4.4 step 7) | warning | O A | No | P2 | 17 |
 
 ### 18.4 Runbooks added
 
-31 4.10 lets the owner chapter write the content. These runbooks are named here so that every code links one (OPS-093); their first five steps are open in the owner chapter.
+31 4.10 lets the owner chapter write the content. These runbooks are named here so that every code links one (OPS-093); their first five steps are in 40 4.14 (`platform-degraded`, `capacity-high`) and in section 8 of chapters 10, 22, 17, 20 and 19.
 
 | Runbook | Codes | Owner |
 | --- | --- | --- |
 | `platform-degraded` | `platform.site_down`, `platform.link_host_down`, `platform.db_replication_lag`, `platform.memory_high`, `platform.db_connections_high`, `platform.http_5xx_rate`, `platform.latency_high`, `platform.clock_skew`, `platform.probe_down`, `platform.infra_drift`, `platform.error_spike`, `platform.perf_budget_breach`, `platform.error_budget_spent`, `platform.monitoring_heartbeat_missing`, `auth.limiter_fault` | 40 |
 | `capacity-high` | `platform.capacity_high`, `platform.capacity_unchecked`, `mail.quota_high` | 40 |
-| `shopify-sync` | `shopify.api_version_mismatch`, `shopify.token_degraded`, `shopify.token_reauth_required`, `shopify.reconcile_late`, `shopify.bulk_idle`, `shopify.erasure_burst`, `shopify.purge_trigger_missing`, `advisor.mirror_stale`, `catalog.import_failed`, `auth.token_exchange_rejected`, `auth.refresh_expiring` | 10 |
+| `shopify-sync` | `shopify.api_version_mismatch`, `shopify.token_degraded`, `shopify.token_reauth_required`, `shopify.reconcile_late`, `shopify.bulk_idle`, `shopify.erasure_burst`, `shopify.purge_trigger_missing`, `advisor.mirror_stale`, `catalog.import_failed`, `widget.not_visible`, `customers.import_failed`, `auth.token_exchange_rejected`, `auth.refresh_expiring` | 10 |
 | `cost-review` | `ai.cost_per_conversation`, `billing.usage_spike`, `billing.cost_ratio`, `auth.session_flood` | 22 |
 | `mail-delivery` | `mail.outcome_uncertain`, `mail.webhook_silent` | 17 |
 | `onboarding-follow-up` | `onboarding.stalled`, `onboarding.dropoff` | 20 |
@@ -1366,6 +1373,8 @@ Every row with `actor_kind = 'operator'` carries `reason`.
 | `platform.restore` | A restore that serves traffic | `operator` | `database` | Restore point, repository, `shop_ids` for a shop restore [P3] | 40 |
 | `platform.restore_drill` | The monthly drill (OPS-043, SEC-023) | `system` (CI), `operator` | `database` | Outcome, repository, target, duration, recovery point reached, check results | 40 |
 | `platform.break_glass` | Port 22 opened by `break_glass_ssh_cidr`, or `pnpm ops:operator-reset` | `operator` | `host` or `user` | Host or user id, duration; `reason` | 40 |
+| `platform.shell_session`, `platform.db_session` | `pnpm ops:shell <host> --reason`, `pnpm ops:db-shell --role <role> --reason` (OPS-094) | `operator` | `host` or `database` | Host or role, start, end; `reason` | 40 |
+| `platform.secrets_viewed` | `pnpm ops:secrets-view --reason` decrypts a SOPS file outside a deploy (OPS-094) | `operator` | — | Environment and group; `reason` | 40 |
 | `platform.release_promoted`, `platform.release_withdrawn` | The release watch or `/releases` `promote`, `withdraw` promotes or withdraws a panel release or advisor candidate | `system`, `operator` | `release` | Version, ring, cause code | 42 |
 | `platform.release_rolled_back` | An automatic rollback, or `/releases` `hold`; a hold is this row without a later clear | `system`, `operator` | `release` | Version, roles, cause code | 42 |
 | `platform.release_hold_cleared` | `/releases` `clear_hold`, or `pnpm release:clear <version> --reason` | `operator` | `release` | Version; `reason` | 42 |
@@ -1406,9 +1415,10 @@ Roles: `edge`, `admin` (surface `app` or `ops`), `worker`. "Secret" = yes means 
 | `DATABASE_URL_PLATFORM` | Connection as `app_platform` (`BYPASSRLS`) for `db.asPlatform`, the queue's schedulers, webhook intake before the shop is known, the ops console | PostgreSQL URL | edge, admin, worker | Yes | 01 |
 | `DATABASE_URL_QUEUE` | Direct connection for the queue's listener, which cannot run through the transaction pooler | PostgreSQL URL | worker | Yes | 01 |
 | `DATABASE_URL_MIGRATOR` | Connection as `app_migrator` for migrations; never used at run time | PostgreSQL URL | The deploy's migration step only | Yes | 01 |
-| `SHOPIFY_API_KEY` | The app's client id | Shopify client id | edge, admin, worker | No | 10 |
-| `SHOPIFY_API_SECRET` | Verifies Shopify session tokens, webhooks and App Proxy signatures; token exchange | Shopify client secret | edge, admin, worker | Yes | 21 |
-| `SHOPIFY_API_SECRET_PREVIOUS` | The previous secret; verifies for 24 hours after Shopify rotates | Shopify client secret | edge, admin, worker | Yes | 21 |
+| `DATABASE_URL_AUTH` | Connection as `app_auth` for the authentication library's adapter, schema `auth` only (01 6) | PostgreSQL URL | admin | Yes | 01 |
+| `SHOPIFY_APP_<RECORD>_CLIENT_ID` | Client id of one app record (`PROD`, `STAGING`, `PILOT_<SLUG>`); matched against `shop_installations.app_client_id` | Shopify client id | edge, admin, worker | No | 10 |
+| `SHOPIFY_APP_<RECORD>_SECRET` | Verifies session tokens, webhooks and App Proxy signatures of the shops installed under that record (AUT-067); token exchange | Shopify client secret | edge, admin, worker | Yes | 21 |
+| `SHOPIFY_APP_<RECORD>_SECRET_PREVIOUS` | The record's previous secret; verifies for 24 hours after Shopify rotates | Shopify client secret | edge, admin, worker | Yes | 21 |
 | `AI_MISTRAL_KEY_STOREFRONT` | Provider workspace of the storefront call sites (ADV-007) | Provider API key | edge | Yes | 11 |
 | `AI_MISTRAL_KEY_BACKOFFICE` | Provider workspace of every other call site | Provider API key | admin, worker | Yes | 11 |
 | `AI_SECOND_ROUTE_URL` | Endpoint of the second AI route | HTTPS URL | edge, admin, worker | No | 11 |
@@ -1434,7 +1444,7 @@ Roles: `edge`, `admin` (surface `app` or `ops`), `worker`. "Secret" = yes means 
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Traces and metrics to the node's OTel Collector | URL | edge, admin, worker | No | 40 |
 | `ALERTMANAGER_URL` | Target of `platform.alerts.evaluate` | URL | worker | No | 40 |
 | `SUPPORT_MAILBOX` | Recipient of `platform.support.forward` (template `support_forward`) | Address; default `support@{{domain}}` | worker | No | 31 |
-| `KEK_<id>` | Key-encryption keys: wrap the per-shop DEKs, encrypt TOTP secrets | Key value format above | admin, worker | Yes | 21 |
+| `KEK_<id>` | Key-encryption keys: wrap the per-shop DEKs (`edge` unwraps only as AUT-068 allows) | Key value format above | edge, admin, worker | Yes | 21 |
 | `KEY_PROXY_GRANT_<id>` | Bootstrap grant | Key value format above | edge | Yes | 21 |
 | `KEY_BOOTSTRAP_<id>` | Bootstrap token | Key value format above | edge | Yes | 21 |
 | `KEY_SESSION_<id>` | Cookies of `app.{{domain}}` | Key value format above | admin (`app`) | Yes | 21 |
@@ -1444,8 +1454,11 @@ Roles: `edge`, `admin` (surface `app` or `ops`), `worker`. "Secret" = yes means 
 | `KEY_LINK_EXPORT_<id>` | Export links | Key value format above | worker signs; admin verifies | Yes | 21 |
 | `KEY_WIDGET_TEST_<id>` | The storefront test link | Key value format above | admin signs; edge verifies | Yes | 21 |
 | `KEY_EMAIL_HASH_<id>` | `email_hash` columns | Key value format above | edge, admin, worker | Yes | 21 |
-| `KEY_SEARCH_TOKEN_<id>` | `customers.search_token_hashes` | Key value format above | admin, worker | Yes | 21 |
+| `KEY_SEARCH_TOKEN_<id>` | `customers.search_token_hashes` | Key value format above | edge (captures), admin, worker | Yes | 21 |
 | `KEY_IP_HASH_<id>` | `ip_hash` in limits and audit | Key value format above | edge, admin, worker | Yes | 21 |
+| `KEY_TOTP_<id>` | Encrypts `auth.auth_two_factors.secret_enc` | Key value format above | admin | Yes | 21 |
+| `KEY_CHALLENGE_<id>` | HMAC of the proof-of-work challenges (21 4.10) | Key value format above | edge | Yes | 21 |
+| `KEY_DOWNLOAD_<id>` | In-app download links `GET /app/api/downloads/<token>` (21 4.7) | Key value format above | admin | Yes | 21 |
 | `BETTER_AUTH_TELEMETRY` | Must stay unset: no telemetry from the authentication library | Unset | — | No | 21 |
 
 Rotation periods and how long an old key stays are in 21 4.9.
@@ -1547,53 +1560,53 @@ Gaps found while consolidating; each is closed in its owner chapter or listed as
 
 ### Sections 1 to 11
 
-| Chapter | Gap (closed here or open) |
-| --- | --- |
-| 12 | No source of the proof-of-work challenge for the widget forms (closed: `GET /v1/widget/challenge`) |
-| 12 | No request bodies for `attribution`, `conversation/finish`, `events`, `brand-probe` (closed in section 2) |
-| 12 | No `entry` values; no rule for measurement events sent before the first exchange (WGT-014) (closed in section 2) |
-| 21 | The grant has no claim marking a test session; AUT-006 has no exception for the test token (closed: `tt`, named exception) |
-| 11, 12 | The turn carries no analytics signal although 18 counts by it (closed: `analytics`) |
-| 12, 15 | `consent-texts` takes no country; no response tells the widget that the consent card is due (closed: `country`, `consent_card_due`) |
-| 12, 21 | No route serves a proven (level 2) visitor's earlier conversations; `GET /conversation` returns the open one only (open: OPEN (owner) in 12 10, with 21's open point 5) |
-| 18 | Pixel body and limits unspecified (closed in section 2) |
-| 15 | `/d` without a token has limits but no bucket name (closed: `link.data_request`) |
-| 15, 17 | The operator task for a manual erasure at the mail provider has no table and no screen (open: OPEN (owner) in 15 10) |
-| 17 | Intent names of the sending-domain wizard; the `utm_source` value of `/r/` (closed in sections 4 and 6) |
-| 17 | An inbound message is processed from `webhook_inbox`, while 17 says nothing of it is stored (closed: default in 17 4.13, the payload is nulled once the forward is accepted) |
-| 13 | No path for the upload route (closed: reconciliation I11) |
-| 19 | ADM-018 cites AUT-063 for the preview sandbox; the sandbox rule is AUT-061 (closed: 19 aligned) |
-| 13, 15, 41 | No ops screens for pack release, policy versions and legal clearances (closed: `/packs`, `/policies`, `/clearances`) |
-| 11 | ADV-009 skips a route "until an operator clears it" without a place to do so (closed: `clear_route` on `/health`) |
-| 18 | No page for the proof settings, no route to rate a sent mail (closed in section 6) |
-| 19 | No streaming route for Try-it; no route for the support-access grant (closed in section 6) |
-| 21 | No path for the enrolment link (closed: `/auth/enrol/<token>`) |
-| 30 | Form fields named by label only (closed: `SiteRequest`, values as in 03) |
-| 02, 31 | Public API resources and key scopes not listed (closed in section 9) |
-| 16, 31 | Webhook signature and retries named but not defined (closed in section 10) |
-| 40 | The egress allow-list (OPS-006, exact hosts per role) has no rule for merchant webhook endpoints, which are arbitrary hosts [P3] (open: OPEN (owner) 6 in 40 10) |
-| 40, 42 | No bodies for `/healthz` and `/readyz` (closed in section 11) |
-| 10, 21 | Token-service timings, error code and state differ (closed: `shopify_token_busy`, section 17; reconciliation I13) |
+| Chapter | Gap (closed here or open) | Status |
+| --- | --- | --- |
+| 12 | No source of the proof-of-work challenge for the widget forms (closed: `GET /v1/widget/challenge`) | 04 §2 |
+| 12 | No request bodies for `attribution`, `conversation/finish`, `events`, `brand-probe` (closed in section 2) | 04 §2 |
+| 12 | No `entry` values; no rule for measurement events sent before the first exchange (WGT-014) (closed in section 2) | 04 §2 |
+| 21 | The grant has no claim marking a test session; AUT-006 has no exception for the test token (closed: `tt`, named exception) | 04 §2; 21 AUT-006 |
+| 11, 12 | The turn carries no analytics signal although 18 counts by it (closed: `analytics`) | 04 §2 |
+| 12, 15 | `consent-texts` takes no country; no response tells the widget that the consent card is due (closed: `country`, `consent_card_due`) | 04 §2 |
+| 12, 21 | No route serves a proven (level 2) visitor's earlier conversations; `GET /conversation` returns the open one only (open: OPEN (owner) in 12 10, with 21's open point 5) | O44 (a); 12 §10 |
+| 18 | Pixel body and limits unspecified (closed in section 2) | 04 §2 |
+| 15 | `/d` without a token has limits but no bucket name (closed: `link.data_request`) | 04 §4 |
+| 15, 17 | The operator task for a manual erasure at the mail provider has no table and no screen (open: OPEN (owner) in 15 10) | O44 (b); 15 §10; 19 §7.5 |
+| 17 | Intent names of the sending-domain wizard; the `utm_source` value of `/r/` (closed in sections 4 and 6) | 04 §4, §6 |
+| 17 | An inbound message is processed from `webhook_inbox`, while 17 says nothing of it is stored (closed: default in 17 4.13, the payload is nulled once the forward is accepted) | 17 §4.13 |
+| 13 | No path for the upload route (closed: reconciliation I11) | 04 §6; reconciliation I11 |
+| 19 | ADM-018 cites AUT-063 for the preview sandbox; the sandbox rule is AUT-061 (closed: 19 aligned) | 19 §3.2 (ADM-018) |
+| 13, 15, 41 | No ops screens for pack release, policy versions and legal clearances (closed: `/packs`, `/policies`, `/clearances`) | 04 §8 |
+| 11 | ADV-009 skips a route "until an operator clears it" without a place to do so (closed: `clear_route` on `/health`) | 04 §8 |
+| 18 | No page for the proof settings, no route to rate a sent mail (closed in section 6) | 04 §6; reconciliation I10 |
+| 19 | No streaming route for Try-it; no route for the support-access grant (closed in section 6) | 04 §6 |
+| 21 | No path for the enrolment link (closed: `/auth/enrol/<token>`) | 04 §7 |
+| 30 | Form fields named by label only (closed: `SiteRequest`, values as in 03) | 04 §2 |
+| 02, 31 | Public API resources and key scopes not listed (closed in section 9) | 04 §9 |
+| 16, 31 | Webhook signature and retries named but not defined (closed in section 10) | 04 §10 |
+| 40 | The egress allow-list (OPS-006, exact hosts per role) has no rule for merchant webhook endpoints, which are arbitrary hosts [P3] (open: OPEN (owner) 6 in 40 10) | O44 (c); 40 §10 |
+| 40, 42 | No bodies for `/healthz` and `/readyz` (closed in section 11) | 04 §11 |
+| 10, 21 | Token-service timings, error code and state differ (closed: `shopify_token_busy`, section 17; reconciliation I13) | 04 §17; reconciliation I13; 10 §4.3 and 21 §4.8 aligned |
 
 ### Sections 12 to 20
 
-| Chapter | Gap (closed here or open) |
-| --- | --- |
-| 19 | The health checks „Widget sichtbar“ ("widget visible") and „Kundenimport“ ("customer import") of 7.3 have no alert code, so the notification of 4.7 for a failing check has no type for them (open: OPEN (owner) in 19 10) |
-| 19 | The switch "show test data" (ADM-019, `/settings/general`) has no storage: no `shop_settings` key, no `member_preferences` column (closed: default `member_preferences.show_test_data`, 19 5 and 7.4) |
-| 40 | The worker's token for project `prod-dns` and CI's write tokens per Hetzner project are unnamed (closed: `HCLOUD_DNS_TOKEN_MAIL`, section 20) |
-| 01, 40 | No variable for the PDF renderer's address; the values of `APP_ENV` undefined (closed: `PDF_RENDER_URL`, `APP_ENV`, section 20) |
-| 17 | The transactional fallback key is unnamed; "transactional provider down → alert" has no code (closed: `MAIL_PROVIDER_KEY_TRANSACTIONAL_SECOND`, `mail.provider_unavailable`) |
-| 10 | The audit entry of `withAdminClient` for mutations has no event name (closed: `shopify.mutation.sent`) |
-| 19 | ADM-046 audits every ops-console write but names no events (closed: sections 19.2 and 19.3) |
-| 22, 11, 17 | Billing intents "audited as `billing.*`", budget changes and the MSG-052 lift are audited without names (closed: section 19) |
-| 41 | The quarterly access review of SEC-023 has no event name (closed: `platform.access_review`) |
-| 15 | An erasure still failing after 24 hours alerts without a code (closed: `trust.erasure_failing`) |
-| 21 | The buckets `widget.session.shop`, `link.invalid` and `webhook.invalid` alert without a code (closed: `auth.session_flood`, `auth.invalid_flood`) |
-| 18 | A report still failing after 24 hourly retries alerts without a code (closed: `proof.report_failed`) |
-| 19 | The version watch of ADM-050 has no alert code (closed: `platform.deadline_near`) |
-| 10, 11, 13, 17, 20, 22 | Most module alert codes have no severity or audience (closed in section 18.2) |
-| 40, 31 | OPS-093 needs a runbook per alert code; seven runbooks named in section 18.4 still need their first five steps from their owner chapters (closed: 40 4.14 lists `platform-degraded` and `capacity-high` with default steps; 31 4.10 lists the other five with their owners, who write the content) |
-| 40 | The runbook `shop-restore` [P3] of 4.12 is missing from the table of 4.14 (closed: row added) |
-| 31 | In 4.15 a sentence splits the incident-level table between the `minor` and `major` rows (closed: 31 aligned) |
-| 13 and others | Events without a named internal consumer: `shop.purged`, `advisor.conversation.started`, `customers.customer.changed`, `customers.customer.merged`, `trust.person.erased`, `mail.domain.verified`, `mail.sending.paused`, `mail.sending.resumed`, `onboarding.step.completed`, `onboarding.wizard.completed`, `site.request.received` (closed: default in 01 9.4, each is emitted all the same for later consumers and webhooks) |
+| Chapter | Gap (closed here or open) | Status |
+| --- | --- | --- |
+| 19 | The health checks „Widget sichtbar“ ("widget visible") and „Kundenimport“ ("customer import") of 7.3 have no alert code, so the notification of 4.7 for a failing check has no type for them (open: OPEN (owner) in 19 10) | O44 (d); 19 §10; 04 §18.2 |
+| 19 | The switch "show test data" (ADM-019, `/settings/general`) has no storage: no `shop_settings` key, no `member_preferences` column (closed: default `member_preferences.show_test_data`, 19 5 and 7.4) | 19 §5, §7.4 |
+| 40 | The worker's token for project `prod-dns` and CI's write tokens per Hetzner project are unnamed (closed: `HCLOUD_DNS_TOKEN_MAIL`, section 20) | 04 §20; 01 §9.5 |
+| 01, 40 | No variable for the PDF renderer's address; the values of `APP_ENV` undefined (closed: `PDF_RENDER_URL`, `APP_ENV`, section 20) | 04 §20; 01 §9.5 |
+| 17 | The transactional fallback key is unnamed; "transactional provider down → alert" has no code (closed: `MAIL_PROVIDER_KEY_TRANSACTIONAL_SECOND`, `mail.provider_unavailable`) | 04 §18.2, §20; 17 |
+| 10 | The audit entry of `withAdminClient` for mutations has no event name (closed: `shopify.mutation.sent`) | 04 §19; 10 |
+| 19 | ADM-046 audits every ops-console write but names no events (closed: sections 19.2 and 19.3) | 04 §19.2, §19.3 |
+| 22, 11, 17 | Billing intents "audited as `billing.*`", budget changes and the MSG-052 lift are audited without names (closed: section 19) | 04 §19 |
+| 41 | The quarterly access review of SEC-023 has no event name (closed: `platform.access_review`) | 04 §19; 41 |
+| 15 | An erasure still failing after 24 hours alerts without a code (closed: `trust.erasure_failing`) | 04 §18.2; 15 |
+| 21 | The buckets `widget.session.shop`, `link.invalid` and `webhook.invalid` alert without a code (closed: `auth.session_flood`, `auth.invalid_flood`) | 04 §18.2; 21 §6 |
+| 18 | A report still failing after 24 hourly retries alerts without a code (closed: `proof.report_failed`) | 04 §18.2; 18 |
+| 19 | The version watch of ADM-050 has no alert code (closed: `platform.deadline_near`) | 04 §18.2; 19 |
+| 10, 11, 13, 17, 20, 22 | Most module alert codes have no severity or audience (closed in section 18.2) | 04 §18.2 |
+| 40, 31 | OPS-093 needs a runbook per alert code; seven runbooks named in section 18.4 still need their first five steps from their owner chapters (closed: 40 4.14 lists `platform-degraded` and `capacity-high` with default steps; 31 4.10 lists the other five with their owners, who write the content) | 40 §4.14; section 8 of 10, 17, 19, 20, 22; 31 §4.10 |
+| 40 | The runbook `shop-restore` [P3] of 4.12 is missing from the table of 4.14 (closed: row added) | 40 §4.14 |
+| 31 | In 4.15 a sentence splits the incident-level table between the `minor` and `major` rows (closed: 31 aligned) | 31 §4.15 |
+| 13 and others | Events without a named internal consumer: `shop.purged`, `advisor.conversation.started`, `customers.customer.changed`, `customers.customer.merged`, `trust.person.erased`, `mail.domain.verified`, `mail.sending.paused`, `mail.sending.resumed`, `onboarding.step.completed`, `onboarding.wizard.completed`, `site.request.received` (closed: default in 01 9.4, each is emitted all the same for later consumers and webhooks) | 01 §9.4 |
