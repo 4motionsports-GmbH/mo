@@ -806,6 +806,7 @@ The work packages follow in build order.
 - One image for `admin`, `edge` and `worker` and a static `site` image, built once by CI from `main` with SBOM, scans and cosign signature, promoted by digest (OPS-025, QA-038); the version of 42 §4.14 in every image (QA-048).
 - Kamal 2 configuration (`admin.yml`, `admin-ops.yml`, `edge.yml`, `worker.yml`, `site.yml`, `node.yml`) and `pnpm deploy:<env> <sha>` with one lock per environment, following the steps of 40 §4.5: signature, `pnpm db:migrate` under the migration lock with stop on failure (OPS-021), graceful worker stop, handover by health check with drain (OPS-023), smoke checks, `platform.deploy`.
 - Every `main` build deploys to staging, and its smoke tests (`tests/smoke`) gate promotion (QA-039).
+- `platform.smoke.ping`, enqueued by each deploy's smoke check, which fails the deploy (`platform.deploy_failed`) unless a worker completes the job within 30 seconds ([`42`](./42-quality.md)).
 - `kamal rollback <version>` per role without schema change (OPS-024); `/healthz` and `/readyz` on every role.
 
 **Done when:**
@@ -1917,6 +1918,7 @@ The work packages follow in build order.
 - `catalog_markets` and `variant_prices` per variant and market: a price change closes the current row, and closed rows are kept until 30 days before the current row's start so the 30-day lowest price stays provable (BRN-008); sold in a market only with a current row (BRN-009).
 - `advisor_visible = false` for gift cards and products matched by `catalog.exclusions` from the moment the setting is saved (BRN-010).
 - Hints coalesced into one `catalog.product.sync` per product within 30 seconds, and more than 200 hints in 10 minutes replaced by one incremental bulk run (BRN-011).
+- `catalog.collection.sync` for the `collections/*` webhooks, one per collection within 30 seconds, writing only on a change; membership changes of automated collections stay with the reconcile ([`10`](./10-shopify-app.md) §4.4, [`13`](./13-brain.md) §4.2).
 - `shop_pages`: pages and legal policies in sections of at most 2,000 characters, refreshed by every reconcile and re-import (BRN-012).
 - `catalog.freshness`: `stale` 26 hours after the last complete products reconcile, `unknown` before the first (BRN-013).
 
@@ -2172,6 +2174,7 @@ The work packages follow in build order.
 - Signed link tokens verified in constant time with their purpose's key and `kid`, expiry and the host's shop, carrying ids only (AUT-039); a `GET` never changes state (AUT-040); keys replaceable without downtime while mails signed with them exist (AUT-052).
 - Legal, data-request, `mailto:`, `tel:` and every transactional link never through the redirect (MSG-032).
 - `mail_images` and `/m/<key>`: JPEG or PNG, at most 1,200 px, served 24 months after the last referencing mail (MSG-034).
+- `mail.image.sweep` nightly removes images past their retention in 03 `mail_images` (brand images at the purge, product images 24 months after their last referencing mail); its first deletions fall due in phase 2.
 - `POST /webhooks/mail/<provider>` storing verified events in `webhook_inbox` and processing them with `mail.event.process`; `message_events` with one first stamp per kind and status moving only up (MSG-045, MSG-046).
 - Hard bounces and complaints suppress in the recording transaction, policy rejections never (MSG-047, MSG-048); a lookup for messages without a final event after 24 hours (MSG-049).
 - The link-page check of TRU-069 for the phase 1 link pages (`/c/`, `/d/`, `/d`, `link_invalid`, `shop_gone`): one page frame meeting WCAG 2.2 AA; axe in German and English and in every colour scheme a page offers, and a keyboard-only path, over every registered link page in CI; results kept per release for the widget's conformance statement (WGT-053). The pages join the check in the packages that build them: `/c/` in WP-1.52, `/d/` and `/d` in WP-1.53, `shop_gone` in WP-1.69 (TRU-069).
@@ -2196,6 +2199,7 @@ The work packages follow in build order.
 - `processing_agreements`; importing or storing customer, order or conversation data waits until an owner, or an admin who ticks that they may sign, has accepted the current version shown beside its summary (TRU-062); no own purpose beyond pooled figures (SEC-001).
 - Contract documents as immutable folders `packages/modules/trust/legal/<doc>/v<N>/` in German and English with `meta.json` (DOC-032); `material` unless recorded `editorial`, with CI refusing a material version effective under 30 days after its announcement (DOC-033); every version at a stable URL with a comparison (DOC-034).
 - Announcements of a new agreement version or sub-processor 30 days ahead with a way to object; chain changes within 3 working days (TRU-063, SEC-015).
+- The daily `trust.deadlines.check`: sends each announcement on its `announced_on` with the summary and the link to the objection, and warns 14 days before a consent text's `valid_until` ([`15`](./15-trust.md), [`31`](./31-docs.md) §4.13).
 - The objection on `/app/trust/agreement` (`object`, `withdraw_objection`) until an announced agreement version or sub-processor change takes effect, with its audit rows and the operator alert `trust.agreement_objected`, offering the charge-free end through the switching path of 41 §4.17 (TRU-071).
 - The attestation kind `terms`: `accept` takes the current terms and the current agreement in one act, writing both attestations, `trust.terms.accepted` and `trust.agreement.accepted`; a `material` terms version applies at `effective_on` after its notice, counts as accepted and is shown for acceptance at the next visit (TRU-062, 31 §4.13).
 - `packages/db/inventory.ts` mapping every personal table to a data class, CI failing on a gap (SEC-007, completing what WP-0.13 prepared).
@@ -3108,6 +3112,7 @@ The work packages follow in build order.
 - Test mode: in `advisor.state = test` visible only with a valid `WIDGET_TEST` token, the server flagging test traffic from the token alone (WGT-059); a static preview in the theme editor without API calls (WGT-060).
 - `window.ShopAdvisor` and the `shopadvisor:*` events exposing ids, enums and booleans only, with no way to send a message (WGT-061).
 - The brand probe in test sessions only, in idle time, sending computed styles and the logo address to `POST /v1/widget/brand-probe` (WGT-063).
+- `brand.logo.fetch`, started by the brand probe and by "Read again": fetches the logo only from the shop's own Shopify hosts, re-encodes it and serves it from our host; a failure keeps the previous logo token ([`17`](./17-messaging.md) §4.7).
 
 **Done when:**
 - Clicking `ask-product` opens the panel with the product named and no turn sent.
@@ -3559,6 +3564,7 @@ The work packages follow in build order.
 
 **Build:**
 - `sending_domains` and the wizard of 17 §4.4 in both modes, delegation and records, proposing a subdomain and never accepting the registrable domain itself (MSG-008).
+- In mode delegation, a removed domain's zone is replaced by a parked zone kept in `parked_zones`; `mail.domain.delegation_check` reads the parent's `NS` records 7 days after the removal, then monthly, and deletes the parked zone only once the delegation is gone (17 §8, Dangling DNS).
 - Every record shown targeting the platform's name servers or delegation zone, unless a provider's check demands a direct value (MSG-009).
 - The detected DNS host named with its steps, and each record stated as missing, wrong (with the value found) or correct (MSG-013).
 - The records mailed to another person, who sees them and their live state at `app.{{domain}}/setup/dns/<token>` without an account (MSG-014).
@@ -4469,7 +4475,7 @@ The work packages follow in build order.
 | Needs from the owner | Mistral's written zero retention and disabled training for the OCR endpoint, recorded in the register (O36 a) |
 
 **Build:**
-- Upload through `POST /app/api/brain/sources`, at most 20 MB and 50 pages, read by role `ocr` at call site `brain.ocr`, the file deleted from storage once its text is stored (BRN-030); the flag `brain.documents`.
+- Upload through `POST /app/api/brain/sources`, at most 20 MB and 50 pages, read by the job `brain.source.read` with role `ocr` at call site `brain.ocr`, the file deleted from storage once its text is stored (BRN-030); the flag `brain.documents`.
 - The intent `upload` of `/app/brain` and `/app/brain/edit` posting to that resource route, the only route with a 25 MB body limit at ingress (40 §4.3).
 - The scope `read_translations` and the shop's own translations as a document source behind `catalog.translations`.
 - The Mistral adapter's OCR endpoint added to its allowed calls, carrying documents only once the register records zero retention for that endpoint (ADV-004 from P3, SEC-014); until then `packages/ai` refuses the route at start-up and the upload stays off.
@@ -5066,7 +5072,7 @@ The work packages follow in build order.
 **Build:**
 - `integration_connections` with the Klaviyo key envelope-encrypted, and `packages/integrations` with the Klaviyo adapter behind `outreach.klaviyo` and the entitlement `campaigns.email_tool_route`.
 - The connector off until an owner attests Klaviyo as the merchant's own processor and names its country (SEC-016, attestation `email_tool_klaviyo`).
-- Every push a target-state row in `integration_outbox` with the Shopify outbox's retry policy (OUT-064), covering only persons whose consent is `subscribed`, a consent change removing the pushed values (OUT-062).
+- Every push a target-state row in `integration_outbox`, sent by `outreach.integration.push` with the Shopify outbox's retry policy (OUT-064), covering only persons whose consent is `subscribed`, a consent change removing the pushed values (OUT-062).
 - No push containing conversation text, mail text, profile text, an amount or a discount code (OUT-063).
 
 **Done when:**
